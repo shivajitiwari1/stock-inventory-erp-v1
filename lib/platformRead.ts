@@ -2,7 +2,6 @@ import {audit,query,check,poolCount} from './controlDb'
 import {entitlements,activeSQL} from './session'
 import {dependencies,core} from './modules'
 import {refresh} from './metrics'
-import fs from 'node:fs'
 
 
 const registry=" from companies c join registry r on r.companyId=c.id left join subscriptions s on s.companyId=c.id and s.status not in ('REPLACED','CANCELLED') "
@@ -13,8 +12,7 @@ const invoices="select p.id,p.companyId,c.name,s.plan,p.invoiceNo,p.amount,p.tax
 const jobs="select id,companyId,kind,state,created,completed from recovery_jobs "
 export const sections:Record<string,RegExp>={website:/^(hero\.|announcement\.)/,branding:/^(brand\.|seo\.)/,content:/^(legal\.|faqs$)/}
 function resources(){
- const disk=fs.statfsSync('storage')
- return {freeDiskMB:Math.floor(disk.bavail*disk.bsize/1048576),openPools:poolCount(),maxPools:9,connectionsPerTenant:3,controlConnections:8,workerConcurrency:1}
+ return {freeDiskMB:null,openPools:poolCount(),maxPools:50,connectionsPerTenant:0,controlConnections:Number(process.env.DB_POOL_MAX??5),workerConcurrency:1}
 }
 async function summary(){
  const [counts]=await query(`select count(*) registered,coalesce(sum(status='ACTIVE'),0) activeCompanies,coalesce(sum(status='SUSPENDED'),0) suspended,coalesce(sum(status='ARCHIVED'),0) archivedCompanies,

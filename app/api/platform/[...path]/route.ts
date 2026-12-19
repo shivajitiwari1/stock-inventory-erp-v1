@@ -39,7 +39,7 @@ export async function POST(r:NextRequest,route:Route){
   check(Object.hasOwn(actions,key)&&actions[key].includes(b.action))
   check(Object.values(b).every(v=>typeof v==='string'&&v.length<=10000))
   action=b.action
-  check(rateLimit('actions:'+actor,50,60000).ok,'Too many actions',429)
+  check((await rateLimit('actions:'+actor,50,60000)).ok,'Too many actions',429)
   return NextResponse.json(await platformWrite(page,id,b,actor))
  }catch(e){await audit(actor,action,company,'',{},'DENIED');return failure(e)}
 }

@@ -5,15 +5,15 @@ import {rateLimit} from '@/lib/rateLimit'
 import {isEmail,findTenantAccountsByEmail} from '@/lib/tenantAccounts'
 import {mailConfigured,sendMail} from '@/lib/mail'
 
-function appBaseUrl(){
+function appBaseUrl(request?:NextRequest){
  const raw=process.env.APP_URL?.trim().replace(/\/+$/,'')
- if(raw&&/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(raw))return raw
- return 'http://127.0.0.1:3000'
+ if(raw&&/^https?:\/\//i.test(raw))return raw
+ return request?.nextUrl.origin??'http://127.0.0.1:3000'
 }
 
 export async function POST(r:NextRequest){
  try{
-  if(!rateLimit('recovery',8,3600000).ok)return Response.json({error:'Try again later'},{status:429})
+  if(!(await rateLimit('recovery',8,3600000)).ok)return Response.json({error:'Try again later'},{status:429})
   let email=''
   try{
    const body=await r.json()
@@ -22,7 +22,7 @@ export async function POST(r:NextRequest){
    return Response.json({error:'Invalid request'},{status:400})
   }
   if(!isEmail(email))return Response.json({ok:true})
-  if(!rateLimit('recovery:'+email,5,3600000).ok)return Response.json({error:'Try again later'},{status:429})
+  if(!(await rateLimit('recovery:'+email,5,3600000)).ok)return Response.json({error:'Try again later'},{status:429})
   const accounts=await findTenantAccountsByEmail(email)
   if(accounts.length&&mailConfigured()){
    for(const {company,db,user} of accounts){
@@ -30,7 +30,7 @@ export async function POST(r:NextRequest){
     const tokenHash=hash(secret)
     await query('update password_resets set usedAt=utc_timestamp() where userId=? and usedAt is null',[user.id],db)
     await query('insert into password_resets(id,userId,tokenHash,expiresAt) values(uuid(),?,?,utc_timestamp()+interval 15 minute)',[user.id,tokenHash],db)
-    const link=appBaseUrl()+'/reset-password?token='+secret
+    const link=appBaseUrl(r)+'/reset-password?token='+secret
     const name=typeof user.name==='string'&&user.name.trim()?user.name.trim():'there'
     try{
      await sendMail({

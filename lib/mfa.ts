@@ -5,7 +5,7 @@ import {verifyPassword} from './auth'
 import {rateLimit} from './rateLimit'
 import {mailConfigured,maskEmail,sendMail} from './mail'
 import {NextRequest} from 'next/server'
-import type {ResultSetHeader} from 'mysql2/promise'
+import type {ResultSetHeader} from '@/lib/sql-types'
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const EMAIL_PENDING='emailotp:'
 function encode(bytes:Buffer){
@@ -57,7 +57,7 @@ function verificationEmail(code:string){
 }
 export async function begin(r:NextRequest){
  safeRequest(r)
- check(rateLimit('platform-login',12,900000).ok,'Try again later',429)
+ check((await rateLimit('platform-login',12,900000)).ok,'Try again later',429)
  const {email,password,method}=await r.json()
  check(typeof email==='string'&&typeof password==='string'&&password.length<=200)
  const [u]=await query('select * from principals where email=? and active=1',[email.trim().toLowerCase()])
@@ -67,7 +67,7 @@ export async function begin(r:NextRequest){
  }
  if(method==='email'){
   check(mailConfigured(),'Email delivery is not configured',503)
-  check(rateLimit('platform-email:'+u.id,5,900000).ok,'Try again later',429)
+  check((await rateLimit('platform-email:'+u.id,5,900000)).ok,'Try again later',429)
   const code=String(randomInt(0,1000000)).padStart(6,'0')
   try{
    await sendMail({
@@ -86,7 +86,7 @@ export async function begin(r:NextRequest){
 }
 export async function complete(r:NextRequest){
  const s=await session(r,'challenge')
- check(rateLimit('mfa:'+s.actor,10,300000).ok,'Try again later',429)
+ check((await rateLimit('mfa:'+s.actor,10,300000)).ok,'Try again later',429)
  const body=await r.json()
  const code=typeof body.code==='string'?body.code.trim():''
  check(code.length>0&&code.length<=40,'Enter your verification code',400)

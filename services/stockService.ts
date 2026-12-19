@@ -1,4 +1,4 @@
-import { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { PoolConnection, RowDataPacket } from '@/lib/sql-types';
 import crypto from 'crypto';
 
 /**
@@ -76,7 +76,7 @@ export async function postStockEvent(
       );
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
-      if (code !== 'ER_DUP_ENTRY') throw err;
+      if (code !== 'ER_DUP_ENTRY' && code !== '23505') throw err;
       const [existing] = await conn.query<RowDataPacket[]>(
         'SELECT payloadHash FROM idempotency_keys WHERE scopeKey = ?',
         [input.idempotencyScope]
@@ -92,7 +92,7 @@ export async function postStockEvent(
   await conn.query(
     `INSERT INTO inventory (id, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
      VALUES (?, ?, ?, 0, 0, 0, 0, 0, ?)
-     ON DUPLICATE KEY UPDATE id = id`,
+     ON CONFLICT DO NOTHING`,
     [newId('inv'), input.productId, input.warehouseId, new Date().toISOString()]
   );
 

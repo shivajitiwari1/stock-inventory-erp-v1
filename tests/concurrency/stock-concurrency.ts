@@ -1,11 +1,13 @@
 /**
  * Concurrency & integrity tests for the shared ERP engines.
- * Runs against the real local MariaDB instance (InnoDB), never mocks.
+ * Runs against the real Supabase PostgreSQL tenant schema, never mocks.
  *
+ * Required env: DATABASE_URL, TEST_TENANT_SCHEMA (e.g. erp_tenant_acme_1f03f6cb)
  * Run: npx ts-node --transpile-only --compiler-options {"module":"commonjs"} tests/concurrency/stock-concurrency.ts
  */
-import mysql, { PoolConnection } from 'mysql2/promise';
 import fs from 'fs';
+import { createPool, type Pool, type Connection } from '../../lib/sql';
+import type { RowDataPacket } from '../../lib/sql-types';
 import { postStockEvent, reconcileStock, StockError } from '../../services/stockService';
 import { allocateDocumentNumber, fiscalYearFor } from '../../services/sequenceService';
 import { submitForApproval, decideApproval, ApprovalError } from '../../services/approvalService';
@@ -17,15 +19,19 @@ if (fs.existsSync('.env')) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
   }
 }
-const cfg = {
-  host: process.env.DB_HOST ?? '127.0.0.1',
-  port: Number(process.env.DB_PORT ?? 3306),
-  user: process.env.DB_USER ?? 'root',
-  password: process.env.DB_PASSWORD ?? '',
-  database: process.env.DB_NAME ?? 'stock_inventory_erp',
-};
-const companyId = 'company_medhavya';
-const warehouseId = 'wh_main';
+
+const schema = process.env.TEST_TENANT_SCHEMA;
+if (!schema || !process.env.DATABASE_URL) {
+  console.error('DATABASE_URL and TEST_TENANT_SCHEMA are required');
+  process.exit(1);
+}
+const pool: Pool = createPool({
+  connectionString: process.env.DATABASE_URL,
+  schema,
+  ssl: { rejectUnauthorized: false },
+});
+const companyId = process.env.TEST_COMPANY_ID ?? 'company_qa';
+const warehouseId = process.env.TEST_WAREHOUSE_ID ?? 'wh_main';
 const productId = `prod_qa_conc_${Date.now()}`;
 
 let passed = 0;
@@ -35,8 +41,8 @@ function check(name: string, cond: boolean, detail?: unknown) {
   else { failed++; console.log(`FAIL ${name}`, detail ?? ''); }
 }
 
-async function withTx<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
-  const conn = (await mysql.createConnection(cfg)) as unknown as PoolConnection;
+async function withTx<T>(fn: (conn: Connection) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
     const value = await fn(conn);
@@ -46,19 +52,17 @@ async function withTx<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<{ ok
     try { await conn.rollback(); } catch { /* ignore */ }
     return { ok: false, error };
   } finally {
-    await conn.end();
+    conn.release();
   }
 }
 
 async function main() {
-  const setup = await mysql.createConnection(cfg);
   const now = new Date().toISOString();
-  await setup.query(
+  await pool.query(
     `INSERT INTO products (id, name, sku, category, unitType, price, minQuantity, createdAt, updatedAt)
      VALUES (?, 'QA Concurrency Product', ?, '', 'PCS', 0, 0, ?, ?)`,
     [productId, `QA-${productId.slice(-10)}`, now, now]
   );
-  await setup.end();
 
   try {
     // 1. Seed 100 units through the engine itself.
@@ -76,12 +80,12 @@ async function main() {
     const wins = [a, b].filter((r) => r.ok).length;
     check('exactly one concurrent issue succeeds', wins === 1, { a: a.ok, b: b.ok });
 
-    const conn = await mysql.createConnection(cfg);
-    const [bal] = await conn.query<import("mysql2/promise").RowDataPacket[]>('SELECT availableQuantity FROM inventory WHERE productId = ? AND warehouseId = ?', [productId, warehouseId]);
-    const remaining = Number(bal[0]?.availableQuantity ?? -1);
+    const conn = await pool.getConnection();
+    const [balRows] = await conn.query<RowDataPacket[]>('SELECT availableQuantity FROM inventory WHERE productId = ? AND warehouseId = ?', [productId, warehouseId]);
+    const remaining = Number(balRows[0]?.availableQuantity ?? -1);
     check('remaining stock is 20 or 50, never negative', remaining === 20 || remaining === 50, remaining);
 
-    const recon = await reconcileStock(conn as unknown as PoolConnection, { companyId, productId, warehouseId });
+    const recon = await reconcileStock(conn, { companyId, productId, warehouseId });
     check('balance reconciles with ledger', recon.ok, recon.diffs);
 
     // 3. Idempotency: same key twice = one effect; different payload = rejected.
@@ -95,7 +99,7 @@ async function main() {
     // 4. Over-issue is rejected and leaves no partial effect.
     const over = await withTx((c) => postStockEvent(c, { companyId, productId, warehouseId, qtyDelta: -100000, sourceType: 'MIS', sourceId: 'qa-over' }));
     check('over-issue rejected', !over.ok);
-    const recon2 = await reconcileStock(conn as unknown as PoolConnection, { companyId, productId, warehouseId });
+    const recon2 = await reconcileStock(conn, { companyId, productId, warehouseId });
     check('no partial effect after rejected issue', recon2.ok, recon2.diffs);
 
     // 5. Sequence allocation under concurrency: all numbers unique.
@@ -121,25 +125,17 @@ async function main() {
     const again = await withTx((c) => decideApproval(c, { requestId, approverId: 'usr_checker2', approverRole: 'ADMIN', decision: 'APPROVED' }));
     check('double approval rejected (409)', !again.ok && (again.error as ApprovalError).status === 409);
 
-    // 7. Non-local DB host guard.
-    process.env.DB_HOST = 'db.example.com';
-    let guardThrew = false;
-    try { const { getPool } = await import('../../lib/d1'); getPool(); } catch { guardThrew = true; }
-    process.env.DB_HOST = '127.0.0.1';
-    check('non-local DB host guard rejects cloud host', guardThrew);
-
-    await conn.end();
+    conn.release();
   } finally {
-    const cleanup = await mysql.createConnection(cfg);
-    await cleanup.query('DELETE FROM stock_ledger WHERE productId = ?', [productId]);
-    await cleanup.query('DELETE FROM stock_movements WHERE productId = ?', [productId]);
-    await cleanup.query('DELETE FROM inventory WHERE productId = ?', [productId]);
-    await cleanup.query('DELETE FROM products WHERE id = ?', [productId]);
-    await cleanup.query('DELETE FROM idempotency_keys WHERE scopeKey LIKE ?', [`QA:${productId}%`]);
-    await cleanup.query("DELETE FROM document_sequences WHERE docType = 'TST'");
-    await cleanup.query("DELETE FROM approval_steps WHERE requestId IN (SELECT id FROM approval_requests WHERE docType = 'QADOC')");
-    await cleanup.query("DELETE FROM approval_requests WHERE docType = 'QADOC'");
-    await cleanup.end();
+    await pool.query('DELETE FROM stock_ledger WHERE productId = ?', [productId]);
+    await pool.query('DELETE FROM stock_movements WHERE productId = ?', [productId]);
+    await pool.query('DELETE FROM inventory WHERE productId = ?', [productId]);
+    await pool.query('DELETE FROM products WHERE id = ?', [productId]);
+    await pool.query('DELETE FROM idempotency_keys WHERE scopeKey LIKE ?', [`QA:${productId}%`]);
+    await pool.query("DELETE FROM document_sequences WHERE docType = 'TST'");
+    await pool.query("DELETE FROM approval_steps WHERE requestId IN (SELECT id FROM approval_requests WHERE docType = 'QADOC')");
+    await pool.query("DELETE FROM approval_requests WHERE docType = 'QADOC'");
+    await pool.end();
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

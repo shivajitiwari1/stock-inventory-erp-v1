@@ -1,6 +1,6 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
-import { RowDataPacket } from 'mysql2/promise';
+import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
 import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { postStockEvent } from '@/services/stockService';
@@ -99,7 +99,7 @@ async function runPOST(request: NextRequest) {
         await conn.query(
           `INSERT INTO inventory (id, companyId, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
            VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?)
-           ON DUPLICATE KEY UPDATE id = id`,
+           ON CONFLICT DO NOTHING`,
           [invId, user.companyId, id, whId, now]
         );
 

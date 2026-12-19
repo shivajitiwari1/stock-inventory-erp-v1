@@ -167,7 +167,7 @@ export async function admitApiRequest(opts: {
   checks.push({ scope: 'ip', key: `cost:ip:${opts.clientIp}`, limit: s.ipPerMinute });
 
   for (const check of checks) {
-    const r = rateLimit(check.key, check.limit, 60_000);
+    const r = await rateLimit(check.key, check.limit, 60_000);
     if (!r.ok) {
       recordBlocked('rate');
       return { allowed: false, retryAfterSeconds: r.retryAfterSeconds, scope: check.scope };

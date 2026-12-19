@@ -5,7 +5,7 @@ import {verifyPassword,hashPassword} from '@/lib/auth'
 import {rateLimit} from '@/lib/rateLimit'
 async function runPOST(r:NextRequest){
  const {db,user}=context()
- check(rateLimit('password:'+user.id,6,600000).ok,'Try later',429)
+ check((await rateLimit('password:'+user.id,6,600000)).ok,'Try later',429)
  const {currentPassword,newPassword}=await r.json()
  check(typeof currentPassword==='string'&&typeof newPassword==='string'&&newPassword.length>=10&&Buffer.byteLength(newPassword)<=72&&newPassword!==currentPassword,'Choose a different password of 10 to 72 bytes',400)
  const [row]=await query('select password from users where id=?',[user.id],db)

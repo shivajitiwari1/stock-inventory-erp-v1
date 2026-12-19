@@ -1,11 +1,10 @@
 import {context as currentScope} from '@/lib/controlDb'
 import {tenantHandler} from '@/lib/tenantHandler';
-import {storageRootPath} from '@/lib/controlDb';
+import {documentKey, putObject, removeObject} from '@/lib/storage';
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { RowDataPacket } from 'mysql2/promise';
+import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, d1Run, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
@@ -19,10 +18,6 @@ const ALLOWED: Record<string, { mime: string; sig: number[] | 'riff' | 'tiff' }>
   '.tiff': { mime: 'image/tiff', sig: 'tiff' },
   '.pdf': { mime: 'application/pdf', sig: [0x25, 0x50, 0x44, 0x46] },
 };
-
-function storageRoot(): string {
-  return storageRootPath();
-}
 
 function matchesSignature(ext: string, buf: Buffer): boolean {
   const spec = ALLOWED[ext];
@@ -145,13 +140,8 @@ async function runPOST(request: NextRequest) {
     }
 
     const docId = `ocr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const safeBase = path.basename(file.name, ext).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60) || 'document';
-    const storedName = `${docId}-${safeBase}${ext}`;
-    const relDir = path.posix.join('ocr', user.companyId);
-    const absDir = path.join(storageRoot(), 'ocr', user.companyId);
-    fs.mkdirSync(absDir, { recursive: true });
-    const absPath = path.join(absDir, storedName);
-    fs.writeFileSync(absPath, buf, { mode: 0o600 });
+    const storedPath = documentKey(user.companyId, 'ocr', file.name);
+    await putObject(storedPath, buf, ext);
 
     try {
       await withTransaction(async (conn) => {
@@ -159,7 +149,7 @@ async function runPOST(request: NextRequest) {
           `INSERT INTO ocr_documents
              (id, companyId, fileName, storedPath, mimeType, sizeBytes, sha256, docType, status, pages, uploadedBy, uploadedByName)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?)`,
-          [docId, user.companyId, file.name.slice(0, 255), path.posix.join(relDir, storedName),
+          [docId, user.companyId, file.name.slice(0, 255), storedPath,
            ALLOWED[ext].mime, buf.length, sha256, docType, pages, user.id, user.name]
         );
         await conn.query(
@@ -168,17 +158,17 @@ async function runPOST(request: NextRequest) {
         );
       });
     } catch (err) {
-      fs.rmSync(absPath, { force: true });
+      await removeObject(storedPath).catch(() => {});
       throw err;
     }
 
     return NextResponse.json({
       id: docId, fileName: file.name, mimeType: ALLOWED[ext].mime, sizeBytes: buf.length,
-      sha256, status: 'QUEUED', url: `/api/files/${relDir}/${storedName}`,
+      sha256, status: 'QUEUED', url: `/api/files/${storedPath}`,
     }, { status: 201 });
   } catch (err) {
     const code = (err as { code?: string })?.code;
-    if (code === 'ER_DUP_ENTRY') return NextResponse.json({ error: 'This document was already uploaded' }, { status: 409 });
+    if (code === 'ER_DUP_ENTRY' || code === '23505') return NextResponse.json({ error: 'This document was already uploaded' }, { status: 409 });
     return handleApiError(err);
   }
 }

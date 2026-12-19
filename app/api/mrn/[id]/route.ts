@@ -1,7 +1,7 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool, d1Query, d1Run } from '@/lib/d1';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from '@/lib/sql-types';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 
 async function runGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

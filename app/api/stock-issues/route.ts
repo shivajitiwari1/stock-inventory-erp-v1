@@ -1,7 +1,7 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import { stockIssueNetOut } from '@/lib/issueQuantity';
 import { NextRequest, NextResponse } from 'next/server';
-import { RowDataPacket } from 'mysql2/promise';
+import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
 import { postStockEvent } from '@/services/stockService';

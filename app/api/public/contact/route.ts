@@ -7,7 +7,7 @@ import { asString } from '@/lib/validation';
 /** Public contact form - rate limited, honeypot-protected, stored locally. */
 export async function POST(request: NextRequest) {
   try {
-    const limit = rateLimit('public:contact', 10, 3600_000);
+    const limit = await rateLimit('public:contact', 10, 3600_000);
     if (!limit.ok) return NextResponse.json({ error: 'Too many messages. Try again later.' }, { status: 429 });
 
     const body = await request.json();

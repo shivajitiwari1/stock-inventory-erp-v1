@@ -9,7 +9,7 @@ export async function POST(r:NextRequest){
   check(!portal||portal==='tenant')
   check(typeof email==='string'&&typeof password==='string'&&password.length<=200&&email.length<=254&&email.trim().length>0,'Email and password required',400)
   const normalized=normalizeEmail(email)
-  check(rateLimit('login',120,900000).ok&&rateLimit('login:'+normalized,20,900000).ok,'Try again later',429)
+  check((await rateLimit('login',120,900000)).ok&&(await rateLimit('login:'+normalized,20,900000)).ok,'Try again later',429)
   const {account,ambiguous}=await resolveTenantLogin(normalized,password,typeof companyCode==='string'?companyCode:undefined)
   check(!ambiguous,'Multiple accounts match this email. Contact your administrator.',409)
   check(account,'Invalid credentials',401)

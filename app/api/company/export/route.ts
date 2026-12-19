@@ -4,22 +4,21 @@ import {verifyPassword} from '@/lib/auth'
 import {rateLimit} from '@/lib/rateLimit'
 import {hash,token} from '@/lib/session'
 import {createCipheriv,randomBytes,scryptSync,createDecipheriv} from 'node:crypto'
-import fs from 'node:fs'
-import {readFile} from 'node:fs/promises'
-import type {ResultSetHeader} from 'mysql2/promise'
+import type {ResultSetHeader} from '@/lib/sql-types'
 import {pool} from '@/lib/controlDb'
+import {backupKey,downloadObject,objectExists} from '@/lib/storage'
 
 export const GET=tenantHandler(async()=>{
  const {user}=context()
  check(user.role==='ADMIN')
  const [r]=await query('select backupId from registry where companyId=?',[user.companyId])
  const rows=await query('select kind,state,created,completed from recovery_jobs where companyId=? order by created desc limit 10',[user.companyId])
- return Response.json({rows,available:!!r.backupId&&fs.existsSync('backups/'+r.backupId+'.portable')})
+ return Response.json({rows,available:!!r.backupId&&await objectExists(backupKey(user.companyId,r.backupId))})
 })
 export const POST=tenantHandler(async r=>{
  const {user,db,digest}=context()
  check(user.role==='ADMIN')
- check(rateLimit('export:'+user.companyId,10,600000).ok,'Too many requests',429)
+ check((await rateLimit('export:'+user.companyId,10,600000)).ok,'Too many requests',429)
  const body=await r.json()
  const [c]=await query('select backupId,generation from registry where companyId=?',[user.companyId])
  if(body.action==='download'){
@@ -27,7 +26,7 @@ export const POST=tenantHandler(async r=>{
   const [grant]=await pool().query<ResultSetHeader>("delete from sessions where digest=? and audience='export' and actor=? and companyId=? and expires>utc_timestamp() and pending=?",[hash(body.token),user.id,user.companyId,digest+c.backupId])
   check(grant.affectedRows===1,'Request a fresh download authorization')
   check(/^[0-9a-f]{16}$/.test(c.backupId))
-  const data=await readFile('backups/'+c.backupId+'.portable')
+  const data=(await downloadObject(backupKey(user.companyId,c.backupId))).data
   const decipher=createDecipheriv('aes-256-gcm',Buffer.from(config().key,'hex'),data.subarray(0,12))
   decipher.setAuthTag(data.subarray(12,28))
   const plain=Buffer.concat([decipher.update(data.subarray(28)),decipher.final()])

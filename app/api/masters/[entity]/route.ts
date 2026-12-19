@@ -63,7 +63,7 @@ async function runPOST(request: NextRequest, context: { params: Promise<{ entity
     return NextResponse.json(row, { status: 201 });
   } catch (err) {
     const code = (err as { code?: string })?.code;
-    if (code === 'ER_DUP_ENTRY') return NextResponse.json({ error: 'Already exists' }, { status: 409 });
+    if (code === 'ER_DUP_ENTRY' || code === '23505') return NextResponse.json({ error: 'Already exists' }, { status: 409 });
     return handleApiError(err);
   }
 }

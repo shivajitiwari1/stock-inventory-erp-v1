@@ -1,24 +1,16 @@
 import {tenantHandler} from '@/lib/tenantHandler';
-import {storageRootPath} from '@/lib/controlDb';
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
 import path from 'path';
 import { d1Query } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
+import { downloadObject, mimeFor, ownsKey, signedUrl } from '@/lib/storage';
 
-const ALLOWED_EXTENSIONS: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-};
+const ALLOWED_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.xlsx', '.csv']);
 
 /**
- * Authorized download of privately stored files.
- * Files live outside public/ and are streamed only through this route
- * (protected by the session middleware). Path traversal and symlink escapes
- * are rejected.
+ * Authorized download of privately stored documents (Supabase Storage,
+ * private bucket). Object keys are company-scoped and every request is
+ * checked against the owning company before a signed URL / stream is issued.
  */
 async function runGET(
   request: NextRequest,
@@ -26,56 +18,46 @@ async function runGET(
 ) {
   try {
     const { path: segments } = await params;
-    const storageRoot = storageRootPath();
-    const requested = path.resolve(storageRoot, segments.join('/'));
-
-    if (!requested.startsWith(storageRoot + path.sep)) {
+    const key = segments.join('/');
+    if (segments.some((x) => !/^[A-Za-z0-9_.-]+$/.test(x) || x.startsWith('.'))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    if(segments.some(x=>!/^[A-Za-z0-9_.-]+$/.test(x)||x.startsWith('.')))return NextResponse.json({error:'Not found'},{status:404})
-    if(segments[0]==='receipts'){
-      const [receipt]=await d1Query('select id from supply_receipts where receiptFile=? and companyId=?',['/api/files/'+segments.join('/'),(await getAuthUser(request)).companyId])
-      if(!receipt)return NextResponse.json({error:'Not found'},{status:404})
-    }
-    const ext = path.extname(requested).toLowerCase();
-    const mime = ALLOWED_EXTENSIONS[ext];
-    if (!mime) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
+    const user = await getAuthUser(request);
+    if (!ownsKey(user.companyId, key)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    // Ownership: receipt attachments are only served to the owning company.
-    if (segments[0] === 'mrn' && segments[1]) {
-      const user = await getAuthUser(request);
-      const [grn] = await d1Query('SELECT id FROM receipt_attachments WHERE storedPath = ? AND companyId = ?', [segments.join('/'), user.companyId]);
-      if (!grn) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
-    // OCR documents: ownership is validated against the stored path in the DB.
-    if (segments[0] === 'ocr') {
-      const user = await getAuthUser(request);
-      const [doc] = await d1Query('SELECT id FROM ocr_documents WHERE storedPath = ? AND companyId = ?', [segments.join('/'), user.companyId]);
+    const ext = path.extname(key).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.has(ext)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    const [prefix] = segments;
+    if (prefix === 'receipts') {
+      const [receipt] = await d1Query('select id from supply_receipts where receiptFile = ? and companyId = ?', ['/api/files/' + key, user.companyId]);
+      if (!receipt) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    } else if (prefix === 'mrn') {
+      const [attachment] = await d1Query('SELECT id FROM receipt_attachments WHERE storedPath = ? AND companyId = ?', [key, user.companyId]);
+      const [mrnDoc] = attachment
+        ? [null]
+        : await d1Query('SELECT d.id FROM mrn_documents d JOIN mrn_receipts m ON m.id = d.mrnId WHERE d.filePath = ? AND m.companyId = ?', [key, user.companyId]);
+      if (!attachment && !mrnDoc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    } else if (prefix === 'ocr') {
+      const [doc] = await d1Query('SELECT id FROM ocr_documents WHERE storedPath = ? AND companyId = ?', [key, user.companyId]);
       if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
-
-    // Resolve symlinks/reparse points and re-check containment.
-    const real = fs.realpathSync(requested);
-    const realRoot = fs.realpathSync(storageRoot);
-    if (!real.startsWith(realRoot + path.sep)) {
+    } else {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const stat = fs.statSync(real);
-    if (!stat.isFile()) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    // Optional short-lived signed URL (for large files / direct downloads).
+    if (request.nextUrl.searchParams.get('signed') === '1') {
+      return NextResponse.json({ url: await signedUrl(key, 60), expiresIn: 60 }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
-    const data = fs.readFileSync(real);
+    const { data } = await downloadObject(key);
     return new NextResponse(new Uint8Array(data), {
       headers: {
-        'Content-Type': mime,
-        'Content-Length': String(stat.size),
+        'Content-Type': mimeFor(ext),
+        'Content-Length': String(data.length),
         'X-Content-Type-Options': 'nosniff',
-        'Content-Disposition': `inline; filename="${path.basename(real).replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+        'Content-Disposition': `inline; filename="${path.basename(key).replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
         'Cache-Control': 'private, no-store',
       },
     });

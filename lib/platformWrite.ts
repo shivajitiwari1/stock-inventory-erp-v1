@@ -1,11 +1,12 @@
 import {randomUUID,randomBytes} from 'node:crypto'
-import type {PoolConnection,RowDataPacket} from 'mysql2/promise'
+import type {PoolConnection,RowDataPacket} from '@/lib/sql-types'
 import {check,query,tenantDB,transaction,audit} from './controlDb'
 import {entitlements,hash,token,activeSQL} from './session'
 import {dependencies,core,effective} from './modules'
 import {sections} from './platformRead'
 import {hashPassword,verifyPassword} from './auth'
 import {rateLimit} from './rateLimit'
+import {newNamespace,provisionTenantSchema,bootstrapTenant} from '@/services/tenantProvisioning'
 
 type Input=Record<string,string>
 function text(value:unknown,max=200){
@@ -29,7 +30,7 @@ function plan(b:Input){
  return {name:text(b.name,100),planKey,currency:'INR',monthlyPrice:money(b.monthlyPrice),annualPrice:money(b.annualPrice),gstPercent:b.gstPercent,trialDays:number(b.trialDays,90),modulesJson:JSON.stringify(included),featuresJson:JSON.stringify(included),userLimit:number(b.userLimit,500),warehouseLimit:number(b.warehouseLimit,100),projectLimit:number(b.projectLimit,500),storageLimitMb:number(b.storageLimitMb,2048),ocrPageLimit:number(b.ocrPageLimit,5000),supportTier:text(b.supportTier,40)}
 }
 async function reset(c:RowDataPacket,actor:string){
- check(c.status==='ACTIVE'&&c.provisioning==='READY'&&rateLimit('reset:'+actor,5,3600000).ok)
+ check(c.status==='ACTIVE'&&c.provisioning==='READY'&&(await rateLimit('reset:'+actor,5,3600000)).ok)
  const db=await tenantDB(c.id,c.namespace),conn=await db.getConnection()
  try{
   await conn.beginTransaction()
@@ -70,9 +71,9 @@ async function changeAccess(b:Input,id:string,db:PoolConnection){
  }
  if(global){
   check(b.mode!=='inherit')
-  await query('replace into policies(name,value) values(?,?)',['disabled.'+k,b.mode==='disable'?'1':'0'],db)
+  await query('insert into policies(name,value) values(?,?) on conflict ("name") do update set value=excluded.value',['disabled.'+k,b.mode==='disable'?'1':'0'],db)
  }else if(b.mode==='inherit')await query('delete from company_modules where companyId=? and moduleKey=?',[id,k],db)
- else await query('insert into company_modules(id,companyId,moduleKey,enabled) values(uuid(),?,?,?) on duplicate key update enabled=values(enabled)',[id,k,b.mode==='enable'],db)
+ else await query('insert into company_modules(id,companyId,moduleKey,enabled) values(uuid(),?,?,?) on conflict ("companyId","moduleKey") do update set enabled=excluded.enabled',[id,k,b.mode==='enable'],db)
 }
 async function assign(c:RowDataPacket,b:Input,db:PoolConnection){
  const [v]=await query("select * from versions where id=? and state='PUBLISHED' for update",[b.target],db)
@@ -102,9 +103,19 @@ async function approval(b:Input,actor:string,db:PoolConnection){
   const terms=JSON.parse(v.terms)
   check(terms.trialDays&&terms.userLimit&&terms.warehouseLimit&&terms.storageLimitMb&&terms.modulesJson!=='[]','Plan requires configured trial and limits',409)
   id='co_'+randomBytes(12).toString('hex')
+  const namespace=newNamespace(reg.companyCode)
   await query("insert into companies(id,code,name,plan,address,country,gstin) values(?,?,?,?,?,?,?)",[id,reg.companyCode,reg.companyName,v.planKey,reg.address,reg.country,reg.gstin],db)
-  await query("insert into registry(companyId,namespace,adminName,adminEmail) values(?,?,?,?)",[id,randomBytes(8).toString('hex'),reg.adminName,reg.email],db)
+  await query("insert into registry(companyId,namespace,adminName,adminEmail) values(?,?,?,?)",[id,namespace,reg.adminName,reg.email],db)
   await query("insert into subscriptions(id,companyId,plan,terms,versionId,status,startedAt,expiresAt) values(uuid(),?,?,?,?,'TRIAL',utc_timestamp(),timestampadd(day,?,utc_timestamp()))",[id,v.planKey,v.terms,v.id,terms.trialDays],db)
+  await provisionTenantSchema(db,id,namespace)
+  await bootstrapTenant(db,id,namespace,{
+    companyId:id,companyCode:reg.companyCode,companyName:reg.companyName,
+    adminName:reg.adminName,adminEmail:reg.email,passwordHash:reg.passwordHash,plan:v.planKey,
+    modules: JSON.parse(terms.modulesJson), gstin: reg.gstin, address: reg.address, country: reg.country ?? undefined,
+  })
+  const [admin]=await query<{id:string}>('select id from users where companyId=? and email=? limit 1',[id,reg.email],db.withSchema('erp_tenant_'+namespace))
+  check(admin,'Tenant administrator missing',500)
+  await query("update registry set provisioning='READY',schemaVersion=23,migrated=utc_timestamp(),adminId=? where companyId=?",[admin.id,id],db)
  }
  await query("update registrations set companyId=?,status=?,notes=?,reviewedBy=?,reviewedAt=utc_timestamp() where id=?",[id,approval?'APPROVED':b.action==='reject'?'REJECTED':'CLARIFY',b.reason,actor,reg.id],db)
 }
@@ -198,7 +209,7 @@ export async function platformWrite(page:string,id:string,b:Input,actor:string){
     check(!blocked.some(x=>JSON.parse(terms.modulesJson).includes(x.name.slice(9))))
     await run("update versions set state='ARCHIVED' where planKey=? and state='PUBLISHED'",[v.planKey])
     const keys=Object.keys(terms)
-    await run('insert into site_plans(id,versionId,??) values(uuid(),?,?) on duplicate key update versionId=values(versionId),isActive=1,'+keys.map(k=>k+'=values('+k+')').join(','),[keys,v.id,Object.values(terms)])
+    await run('insert into site_plans(id,versionId,??) values(uuid(),?,?) on conflict ("planKey") do update set versionId=excluded.versionId,isActive=1,'+keys.map(k=>'"'+k+'"=excluded."'+k+'"').join(','),[keys,v.id,Object.values(terms)])
     await run("update versions set state='PUBLISHED' where id=?",[v.id])
    }else{
     await run("update versions set state='ARCHIVED' where id=?",[v.id])
@@ -209,7 +220,7 @@ export async function platformWrite(page:string,id:string,b:Input,actor:string){
    check(p,'Invoice no longer payable',409)
    companyId=p.companyId
    const paid=action==='verify'
-   await run("update payments set status=?,reference=?,verifier=?,paidAt=if(?,utc_timestamp(),null) where id=?",[paid?'VERIFIED':'REJECTED',text(b.reference,100),actor,paid,target])
+   await run("update payments set status=?,reference=?,verifier=?,paidAt=case when ?::int<>0 then utc_timestamp() else null end where id=?",[paid?'VERIFIED':'REJECTED',text(b.reference,100),actor,paid,target])
    if(paid)await run("update subscriptions set status='ACTIVE' where id=?",[p.relatedSubscriptionId])
   }else if(page==='support'){
    const [ticket]=await run('select * from support_tickets where id=? for update',[target])
@@ -219,7 +230,7 @@ export async function platformWrite(page:string,id:string,b:Input,actor:string){
    const transitions:Record<string,string[]>={OPEN:['ASSIGNED'],ASSIGNED:['IN_PROGRESS'],IN_PROGRESS:['WAITING_FOR_CUSTOMER','RESOLVED'],WAITING_FOR_CUSTOMER:['IN_PROGRESS'],RESOLVED:['CLOSED','IN_PROGRESS'],CLOSED:['OPEN']}
    if(action==='transition'){
     check(transitions[ticket.status]?.includes(b.mode),'Invalid transition',409)
-    await run("update support_tickets set status=?,assigned=?,resolvedAt=if(?='RESOLVED',utc_timestamp(),resolvedAt) where id=?",[b.mode,actor,b.mode,target])
+    await run("update support_tickets set status=?,assigned=?,resolvedAt=case when ?='RESOLVED' then utc_timestamp() else resolvedAt end where id=?",[b.mode,actor,b.mode,target])
    }
    if(action!=='transition'||b.mode==='RESOLVED')await run('insert into messages(id,ticket,actor,body,internal) values(uuid(),?,?,?,?)',[target,actor,text(b.body,3000),action==='note'])
   }else if(action==='contact'){

@@ -1,7 +1,7 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import {context as tenantContext} from '@/lib/controlDb';
 import { NextRequest, NextResponse } from 'next/server';
-import { RowDataPacket } from 'mysql2/promise';
+import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { decideApproval } from '@/services/approvalService';

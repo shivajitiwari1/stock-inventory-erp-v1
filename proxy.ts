@@ -15,7 +15,7 @@ export async function proxy(r:NextRequest){
  try{
   safeRequest(r)
   if([...r.headers.keys()].some(k=>/^x-(user-|company-|tenant-|portal$|database)/i.test(k)))return NextResponse.json({error:'Untrusted identity headers'},{status:403})
-  if(api&&!rateLimit('api',900,60000).ok)return NextResponse.json({error:'Too many requests'},{status:429})
+  if(api&&!(await rateLimit('api:'+(r.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||'unknown'),900,60000)).ok)return NextResponse.json({error:'Too many requests'},{status:429})
   if(p==='/superadmin'||p==='/super-admin')return redirect('/super-admin/dashboard')
   if(p.startsWith('/superadmin/')){
    const leaf=p.slice(12)

@@ -17,7 +17,7 @@ function validEmail(email: string): boolean {
  */
 export async function POST(request: NextRequest) {
   try {
-    const global = rateLimit('public:register', 30, 3600_000);
+    const global = await rateLimit('public:register', 30, 3600_000);
     if (!global.ok) return NextResponse.json({ error: 'Too many registration attempts. Try again later.' }, { status: 429, headers: { 'Retry-After': String(global.retryAfterSeconds) } });
 
     const body = await request.json();
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     if (!terms) return NextResponse.json({ error: 'Terms and privacy consent is required' }, { status: 400 });
     if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return NextResponse.json({ error: 'GSTIN format is invalid' }, { status: 400 });
 
-    const perEmail = rateLimit(`public:register:${email}`, 5, 3600_000);
+    const perEmail = await rateLimit(`public:register:${email}`, 5, 3600_000);
     if (!perEmail.ok) return NextResponse.json({ error: 'Too many registration attempts for this email.' }, { status: 429 });
 
     const code=String(body.companyCode||'').trim().toUpperCase()

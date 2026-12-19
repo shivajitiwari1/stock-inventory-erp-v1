@@ -1,4 +1,4 @@
-import { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { PoolConnection, RowDataPacket } from '@/lib/sql-types';
 
 /**
  * Atomic document number allocation.
@@ -16,7 +16,7 @@ export async function allocateDocumentNumber(
   await conn.query(
     `INSERT INTO document_sequences (id, companyId, docType, fiscalYear, prefix, nextNumber, width)
      VALUES (?, ?, ?, ?, ?, 1, 5)
-     ON DUPLICATE KEY UPDATE id = id`,
+     ON CONFLICT DO NOTHING`,
     [`seq_${companyId}_${docType}_${fiscalYear}`, companyId, docType, fiscalYear, prefix]
   );
 

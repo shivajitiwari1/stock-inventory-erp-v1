@@ -91,3 +91,6 @@ staff-*.png
 /public/uploads/**
 !/public/uploads/**/
 !/public/uploads/**/.gitkeep
+
+.vercel
+.env*

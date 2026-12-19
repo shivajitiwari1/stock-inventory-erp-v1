@@ -1,13 +1,11 @@
 import {tenantHandler} from '@/lib/tenantHandler';
-import {storageRootPath} from '@/lib/controlDb';
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
 import { d1Query } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
+import { BUCKET, storage } from '@/lib/storage';
 
 /**
- * Detailed local system health. Requires settings:view (admin-level).
+ * Detailed system health. Requires settings:view (admin-level).
  * Never returns secrets, connection strings or absolute paths.
  */
 async function runGET(request: NextRequest) {
@@ -24,9 +22,12 @@ async function runGET(request: NextRequest) {
       checks.push({ name: 'database', ok: false, detail: 'connection failed' });
     }
 
-    const storageRoot = storageRootPath();
-    const storageOk = fs.existsSync(storageRoot);
-    checks.push({ name: 'storage', ok: storageOk, detail: storageOk ? undefined : 'storage directory missing' });
+    try {
+      const { error } = await storage().storage.from(BUCKET).list('', { limit: 1 });
+      checks.push({ name: 'storage', ok: !error, detail: error ? 'bucket unavailable' : undefined });
+    } catch {
+      checks.push({ name: 'storage', ok: false, detail: 'storage not configured' });
+    }
 
     const migrations = await d1Query<{ id: string }>('SELECT id FROM schema_migrations ORDER BY id');
     const counts = await d1Query<Record<string, number>>(

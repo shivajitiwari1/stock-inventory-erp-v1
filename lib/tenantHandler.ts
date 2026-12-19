@@ -1,16 +1,15 @@
 import type {NextRequest} from 'next/server'
-import {scope,check,query,transaction,failure,storageRootPath,type Context} from './controlDb'
+import {scope,check,query,transaction,failure,type Context} from './controlDb'
 import {tenantActor} from './session'
 import {API_AUTH_ONLY,API_ROUTE_RULES,matchRule,actionForMethod} from './routePermissions'
 import {can} from './rbac'
 import {admitApiRequest,recordApiRequest} from './costProtection'
-import fs from 'node:fs'
-import path from 'node:path'
-import type {PoolConnection} from 'mysql2/promise'
+import type {PoolConnection} from '@/lib/sql-types'
 
 async function authorize(r:NextRequest,c:Context){
  const p=r.nextUrl.pathname
- const admission=await admitApiRequest({userId:c.user.id,companyId:c.company.id,clientIp:'loopback'})
+ const clientIp=r.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||r.headers.get('x-real-ip')||'unknown'
+ const admission=await admitApiRequest({userId:c.user.id,companyId:c.company.id,clientIp})
  check(admission.allowed,'Too many requests',429)
  recordApiRequest(c.company.id)
  if(API_AUTH_ONLY.includes(p))return
@@ -37,9 +36,13 @@ async function authorize(r:NextRequest,c:Context){
    check(row.n<Number(c.terms[target[1]]),'Plan limit reached',409)
   }
   if(r.headers.get('content-type')?.startsWith('multipart/form-data')){
-   const dir=storageRootPath()
-   const size=fs.readdirSync(dir,{recursive:true,encoding:'utf8'}).reduce((n,f)=>n+fs.statSync(path.join(dir,f)).size,0)
-   check(size+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
+   // Storage usage from document metadata (the bucket is the only file store).
+   const [usage]=await query(`select
+     coalesce((select sum("sizeBytes") from receipt_attachments where "companyId"=?),0)
+    +coalesce((select sum("sizeBytes") from ocr_documents where "companyId"=?),0)
+    +coalesce((select sum(d."fileSize") from mrn_documents d join mrn_receipts m on m.id=d."mrnId" where m."companyId"=?),0) used`,
+    [c.company.id,c.company.id,c.company.id],c.db)
+   check(Number(usage.used)+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
    if(p.startsWith('/api/ocr')){
     const [usage]=await query("select coalesce(sum(greatest(pages,1)),0) n from ocr_documents where createdAt>=date_format(utc_timestamp(),'%Y-%m-01')",[],c.db)
     check(usage.n<Number(c.terms.ocrPageLimit),'Page allowance reached',429)

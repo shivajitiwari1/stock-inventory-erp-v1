@@ -1,4 +1,4 @@
-import { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { PoolConnection, RowDataPacket } from '@/lib/sql-types';
 import crypto from 'crypto';
 
 /**

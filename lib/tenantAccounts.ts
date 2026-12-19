@@ -1,4 +1,4 @@
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, RowDataPacket } from '@/lib/sql-types';
 import { query, tenantDB } from './controlDb';
 import { companySQL } from './session';
 import { verifyPassword } from './auth';
@@ -35,6 +35,21 @@ export type TenantAccount = {
   user: RowDataPacket;
 };
 
+/** Runs fn over items with bounded concurrency. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      out[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 /**
  * Resolve a tenant account server-side. When no company code is supplied,
  * active memberships across active tenants are checked and the password is
@@ -57,7 +72,7 @@ export async function resolveTenantLogin(
   const companies = await activeCompanies();
   const matches: TenantAccount[] = [];
   let unavailable = 0;
-  for (const company of companies) {
+  await mapLimit(companies, 4, async (company) => {
     try {
       const db = await tenantDB(company.id, company.namespace);
       const user = await lookupUser(db, company.id, email);
@@ -68,7 +83,7 @@ export async function resolveTenantLogin(
       unavailable += 1;
       console.error('Tenant login lookup unavailable', company.code);
     }
-  }
+  });
   if (matches.length === 0 && companies.length > 0 && unavailable === companies.length) {
     throw new Error('Tenant directory unavailable');
   }
@@ -82,7 +97,7 @@ export async function findTenantAccountsByEmail(email: string): Promise<TenantAc
   const companies = await activeCompanies();
   const matches: TenantAccount[] = [];
   let unavailable = 0;
-  for (const company of companies) {
+  await mapLimit(companies, 4, async (company) => {
     try {
       const db = await tenantDB(company.id, company.namespace);
       const user = await lookupUser(db, company.id, email);
@@ -91,7 +106,7 @@ export async function findTenantAccountsByEmail(email: string): Promise<TenantAc
       unavailable += 1;
       console.error('Password recovery lookup unavailable', company.code);
     }
-  }
+  });
   if (matches.length === 0 && companies.length > 0 && unavailable === companies.length) {
     throw new Error('Tenant directory unavailable');
   }

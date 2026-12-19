@@ -1,5 +1,5 @@
 import { context } from './controlDb';
-import type { Pool,PoolConnection,ResultSetHeader } from 'mysql2/promise';
+import type { Pool,PoolConnection,ResultSetHeader } from '@/lib/sql-types';
 export function getPool():Pool {return context().db}
 
 /** Run a query and return rows (SELECT) or the raw result. */
@@ -56,7 +56,8 @@ export async function withTransaction<T>(
     } catch (err) {
       try { await conn.rollback(); } catch { /* connection already broken */ }
       const code = (err as { code?: string } | null)?.code;
-      const retryable = code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT';
+      // MySQL-era codes kept for compatibility; 40P01/40001 are Postgres deadlock/serialization.
+      const retryable = code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT' || code === '40P01' || code === '40001';
       if (!retryable || attempt >= maxAttempts) throw err;
       await new Promise((r) => setTimeout(r, Math.floor(Math.random() * 50 * attempt) + 20 * attempt));
     } finally {

@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server'
 import bcrypt from 'bcryptjs'
-import type {RowDataPacket,ResultSetHeader} from 'mysql2/promise'
+import type {RowDataPacket,ResultSetHeader} from '@/lib/sql-types'
 import {query,audit,failure} from '@/lib/controlDb'
 import {hash} from '@/lib/session'
 import {rateLimit} from '@/lib/rateLimit'
@@ -9,7 +9,7 @@ import {findPasswordResetByToken} from '@/lib/tenantAccounts'
 /** Complete a password reset with a single-use, expiring token. Revokes sessions. */
 export async function POST(request:NextRequest){
  try{
-  const limit=rateLimit('auth:reset',10,15*60_000)
+  const limit=await rateLimit('auth:reset',10,15*60_000)
   if(!limit.ok)return NextResponse.json({error:'Too many requests. Try again later.'},{status:429})
   const body=await request.json().catch(()=>null) as Record<string,unknown>|null
   const token=typeof body?.token==='string'?body.token.trim():''

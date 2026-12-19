@@ -2,18 +2,33 @@ import {NextRequest,NextResponse} from 'next/server'
 import {createHash,randomBytes,createHmac} from 'node:crypto'
 import {config,query,tenantDB,check,type Context} from './controlDb'
 import {effective} from './modules'
-import type {RowDataPacket,PoolConnection} from 'mysql2/promise'
+import type {RowDataPacket,PoolConnection} from '@/lib/sql-types'
 
 export type Portal='tenant'|'platform'|'challenge'
 export const token=()=>randomBytes(32).toString('hex')
 export const hash=(value:string)=>createHash('sha256').update(value).digest('hex')
 export const cookie=(aud:Portal)=>'erp_'+aud+'_v2'
 export const csrf=(digest:string)=>createHmac('sha256',config().key).update('csrf:'+digest).digest('hex')
+
+function requestOrigin(r:NextRequest){
+ const proto=r.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()||(process.env.NODE_ENV==='production'?'https':'http')
+ const host=r.headers.get('x-forwarded-host')?.split(',')[0]?.trim()||r.headers.get('host')||''
+ return {proto,host}
+}
+function allowedOrigins(){
+ const list=new Set<string>()
+ for(const raw of [process.env.APP_URL,process.env.VERCEL_URL&&'https://'+process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL&&'https://'+process.env.VERCEL_BRANCH_URL,process.env.VERCEL_PROJECT_PRODUCTION_URL&&'https://'+process.env.VERCEL_PROJECT_PRODUCTION_URL]){
+  if(!raw)continue
+  try{list.add(new URL(raw).origin)}catch{/* ignore malformed */}
+ }
+ return list
+}
 export function safeRequest(r:NextRequest){
- const host=r.headers.get('host')
- check(host&&/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host))
+ const {proto,host}=requestOrigin(r)
+ check(host&&/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host),'Invalid host',400)
  if(!['GET','HEAD'].includes(r.method)){
-  check(r.headers.get('origin')==='http://'+host,'Invalid origin')
+  const origin=r.headers.get('origin')
+  check(origin===proto+'://'+host||(origin?allowedOrigins().has(origin):false),'Invalid origin')
   const length=Number(r.headers.get('content-length')??-1)
   check(length>=0&&length<=(r.headers.get('content-type')?.startsWith('multipart/form-data')?12*1024*1024:512*1024),'Invalid request size',413)
  }
@@ -22,7 +37,7 @@ export async function issue(aud:Portal,actor:string,version:number,companyId:str
  const secret=token(),digest=hash(secret),age=aud==='challenge'?300:28800
  await query("insert into sessions(digest,audience,actor,companyId,version,epoch,expires,verified,pending,touched) values(?,?,?,?,?,?,timestampadd(second,?,utc_timestamp()),if(?='platform',utc_timestamp(),null),?,utc_timestamp())",[digest,aud,actor,companyId,version,epoch,age,aud,pending])
  const res=NextResponse.json({...body,csrf:csrf(digest)},{headers:{'Cache-Control':'private, no-store'}})
- res.cookies.set(cookie(aud),secret,{httpOnly:true,sameSite:'strict',path:'/',maxAge:age})
+ res.cookies.set(cookie(aud),secret,{httpOnly:true,sameSite:'strict',path:'/',maxAge:age,secure:process.env.NODE_ENV==='production'})
  return res
 }
 export async function session(r:NextRequest,aud:Portal){

@@ -2,10 +2,9 @@ import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { d1Query } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
-import { context } from '@/lib/controlDb';
+import { documentKey, putObject, removeObject, validFileContent } from '@/lib/storage';
 import { newId } from '@/services/stockService';
 import path from 'path';
-import fs from 'fs/promises';
 
 async function runGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -38,7 +37,9 @@ async function runPOST(request: NextRequest, { params }: { params: Promise<{ id:
 
     // Validate file type
     const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/tiff'];
-    if (!allowedTypes.includes(file.type)) {
+    const ext = path.extname(file.name).toLowerCase();
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!allowedTypes.includes(file.type) || !validFileContent(ext, buffer)) {
       return NextResponse.json({ error: 'Only PDF, JPEG, PNG, TIFF files allowed' }, { status: 400 });
     }
 
@@ -47,13 +48,9 @@ async function runPOST(request: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'File size must be less than 10MB' }, { status: 400 });
     }
 
-    // Save file
-    const uploadDir = path.join(process.cwd(), 'storage', 'tenants', context().namespace, 'mrn', id);
-    await fs.mkdir(uploadDir, { recursive: true });
-    const fileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-    const filePath = path.join(uploadDir, fileName);
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(filePath, buffer);
+    // Store in the private Supabase bucket, company-scoped key.
+    const filePath = documentKey(user.companyId, 'mrn', file.name);
+    await putObject(filePath, buffer, ext);
 
     // Save document record
     const docId = newId('mrndoc');
@@ -95,7 +92,7 @@ async function runDELETE(request: NextRequest) {
 
     // Delete file
     try {
-      await fs.unlink(doc[0].filePath);
+      await removeObject(doc[0].filePath);
     } catch {
       // File may not exist, continue
     }

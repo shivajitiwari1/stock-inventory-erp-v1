@@ -7,7 +7,7 @@ import { asString } from '@/lib/validation';
 /** Public demo booking request - rate limited and honeypot-protected. */
 export async function POST(request: NextRequest) {
   try {
-    const limit = rateLimit('public:demo', 10, 3600_000);
+    const limit = await rateLimit('public:demo', 10, 3600_000);
     if (!limit.ok) return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 });
 
     const body = await request.json();

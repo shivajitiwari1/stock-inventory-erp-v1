@@ -1,5 +1,5 @@
 import {query,tenantDB} from './controlDb'
-import type {PoolConnection} from 'mysql2/promise'
+import type {PoolConnection} from '@/lib/sql-types'
 // Fixed projections only. No user-selected SQL, predicates or business rows.
 export async function refresh(id:string,namespace:string,conn?:PoolConnection){
  const db=await tenantDB(id,namespace)

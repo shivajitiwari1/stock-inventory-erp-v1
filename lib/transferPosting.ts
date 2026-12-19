@@ -1,4 +1,4 @@
-import type {PoolConnection} from 'mysql2/promise';
+import type {PoolConnection} from '@/lib/sql-types';
 import {postStockEvent} from '@/services/stockService';
 export async function applyInventory(
   conn: PoolConnection,
