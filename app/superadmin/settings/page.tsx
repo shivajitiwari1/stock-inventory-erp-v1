@@ -1,0 +1,4 @@
+﻿'use client';
+export default function PlatformSettingsPage(){
+  return <div className="space-y-4"><div><h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Platform Settings</h1><p className="text-sm text-gray-500">Local platform configuration summary.</p></div><div className="bg-white dark:bg-slate-800 border rounded-xl p-6 text-sm text-gray-700 dark:text-slate-300 space-y-2"><p><span className="font-semibold">Environment:</span> Local development only (localhost)</p><p><span className="font-semibold">Database mode:</span> MariaDB local; per-company tenant DB provisioning is required by master spec and must be enabled by migration/provisioning flow.</p><p><span className="font-semibold">Payment gateway:</span> Disabled (manual/local records only)</p><p><span className="font-semibold">Cloud deployment:</span> Disabled/not authorized</p><p><span className="font-semibold">Secrets:</span> Stored in local .env (not displayed)</p></div></div>;
+}

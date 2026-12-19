@@ -1,0 +1,67 @@
+import {NextRequest,NextResponse} from 'next/server'
+import {createHash,randomBytes,createHmac} from 'node:crypto'
+import {config,query,tenantDB,check,type Context} from './controlDb'
+import {effective} from './modules'
+import type {RowDataPacket,PoolConnection} from 'mysql2/promise'
+
+export type Portal='tenant'|'platform'|'challenge'
+export const token=()=>randomBytes(32).toString('hex')
+export const hash=(value:string)=>createHash('sha256').update(value).digest('hex')
+export const cookie=(aud:Portal)=>'erp_'+aud+'_v2'
+export const csrf=(digest:string)=>createHmac('sha256',config().key).update('csrf:'+digest).digest('hex')
+export function safeRequest(r:NextRequest){
+ const host=r.headers.get('host')
+ check(host&&/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host))
+ if(!['GET','HEAD'].includes(r.method)){
+  check(r.headers.get('origin')==='http://'+host,'Invalid origin')
+  const length=Number(r.headers.get('content-length')??-1)
+  check(length>=0&&length<=(r.headers.get('content-type')?.startsWith('multipart/form-data')?12*1024*1024:512*1024),'Invalid request size',413)
+ }
+}
+export async function issue(aud:Portal,actor:string,version:number,companyId:string|null,epoch:number,body:object,pending:string|null=null){
+ const secret=token(),digest=hash(secret),age=aud==='challenge'?300:28800
+ await query("insert into sessions(digest,audience,actor,companyId,version,epoch,expires,verified,pending,touched) values(?,?,?,?,?,?,timestampadd(second,?,utc_timestamp()),if(?='platform',utc_timestamp(),null),?,utc_timestamp())",[digest,aud,actor,companyId,version,epoch,age,aud,pending])
+ const res=NextResponse.json({...body,csrf:csrf(digest)},{headers:{'Cache-Control':'private, no-store'}})
+ res.cookies.set(cookie(aud),secret,{httpOnly:true,sameSite:'strict',path:'/',maxAge:age})
+ return res
+}
+export async function session(r:NextRequest,aud:Portal){
+ safeRequest(r)
+ const raw=r.cookies.get(cookie(aud))?.value
+ check(raw&&/^[a-f0-9]{64}$/.test(raw),'Sign in required',401)
+ const digest=hash(raw)
+ const [s]=await query('select *,verified>utc_timestamp()-interval 10 minute recent from sessions where digest=? and audience=? and expires>utc_timestamp() and touched>utc_timestamp()-interval 30 minute',[digest,aud])
+ check(s,'Session expired',401)
+ if(!['GET','HEAD'].includes(r.method))check(r.headers.get('x-erp-csrf')===csrf(digest),'Invalid CSRF token')
+ await query('update sessions set touched=utc_timestamp() where digest=? and touched<utc_timestamp()-interval 1 minute',[digest])
+ return s
+}
+export async function platformActor(r:NextRequest,step=false){
+ const s=await session(r,'platform')
+ const [p]=await query('select id,name,email from principals where id=? and active=1 and version=? and mfa is not null',[s.actor,s.version])
+ check(p&&s.verified,'Platform sign in required',401)
+ check(!step||s.recent,'Sign in again with MFA to continue',403)
+ return {name:p.name,email:p.email,id:s.actor as string,digest:s.digest as string}
+}
+export async function entitlements(id:string,terms:RowDataPacket,conn?:PoolConnection){
+ const overrides=Object.fromEntries((await query('select moduleKey,enabled from company_modules where companyId=?',[id],conn)).map(m=>[m.moduleKey,!!m.enabled]))
+ const blocked=(await query("select name from policies where name like 'disabled.%' and value='1'",[],conn)).map(m=>m.name.slice(9))
+ const included=JSON.parse(terms.modulesJson) as string[]
+ return {included,blocked,overrides,modules:effective(included,overrides,blocked)}
+}
+export const activeSQL="c.status='ACTIVE' and r.provisioning='READY' and s.status in ('ACTIVE','TRIAL','DEMO','COMPLIMENTARY') and s.startedAt<=utc_timestamp() and (s.expiresAt is null or s.expiresAt>utc_timestamp())"
+export const companySQL="select c.id,c.name,c.code,c.status,s.plan,s.status subscription,s.startedAt,s.expiresAt,s.terms,s.cycle,r.namespace,r.epoch from companies c join registry r on r.companyId=c.id join subscriptions s on s.companyId=c.id where "+activeSQL
+export async function tenantActor(r:NextRequest,conn?:PoolConnection):Promise<Context>{
+ const s=await session(r,'tenant')
+ if(conn)await query('select companyId from registry where companyId=? for update',[s.companyId],conn)
+ const [c]=await query(companySQL+' and c.id=? and r.epoch=?',[s.companyId,s.epoch],conn)
+ check(c,'Company access unavailable')
+ const db=await tenantDB(c.id,c.namespace)
+ const [u]=await query("select u.id,u.email,u.name,u.role,u.permissions,u.mustChangePassword,u.status,m.isCompanyAdmin from users u join company_memberships m on m.userId=u.id and m.companyId=u.companyId and m.role=u.role where u.id=? and u.companyId=? and u.sessionVersion=? and u.status='ACTIVE' and m.status='ACTIVE'",[s.actor,c.id,s.version],db)
+ check(u&&(u.role!=='ADMIN'||u.isCompanyAdmin===1),'Session expired',401)
+ check(!u.mustChangePassword||['/change-password','/api/auth/change-password','/api/auth/logout','/api/auth/me'].includes(r.nextUrl.pathname),'Password change required',428)
+ const terms=JSON.parse(c.terms)
+ const {modules}=await entitlements(c.id,terms,conn)
+ return {db,namespace:c.namespace,digest:s.digest,terms,modules,company:c,user:{id:u.id,name:u.name,email:u.email,status:u.status,companyId:c.id,role:u.role,permissions:JSON.parse(u.permissions||'{}'),portal:'tenant'}}
+}
+

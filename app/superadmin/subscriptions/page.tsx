@@ -1,0 +1,7 @@
+﻿'use client';
+import { useEffect, useState } from 'react';
+export default function SubscriptionsPage(){
+  const [rows,setRows]=useState<any[]>([]);
+  useEffect(()=>{(async()=>{const r=await fetch('/api/admin/companies'); const d=await r.json(); if(r.ok) setRows((d.companies??[]).filter((c:any)=>c.subscription||c.plan));})();},[]);
+  return <div className="space-y-4"><div><h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Company Subscriptions</h1><p className="text-sm text-gray-500">Active plan assignments and manual subscription records.</p></div><div className="bg-white dark:bg-slate-800 border rounded-xl overflow-auto"><table className="w-full text-sm"><thead><tr className="text-left text-gray-500 border-b"><th className="p-3">Company</th><th className="p-3">Plan</th><th className="p-3">Status</th><th className="p-3">Price / month</th><th className="p-3">Expires</th></tr></thead><tbody>{rows.map((c)=><tr key={c.id} className="border-t"><td className="p-3 font-medium">{c.name}</td><td className="p-3">{c.subscription?.plan || c.plan}</td><td className="p-3">{c.status}</td><td className="p-3">{c.subscription ? `₹${Number(c.subscription.pricePerMonth).toLocaleString('en-IN')}` : '—'}</td><td className="p-3 text-xs">{c.subscription?.expiresAt ? new Date(c.subscription.expiresAt).toLocaleDateString() : '—'}</td></tr>)}{rows.length===0&&<tr><td className="p-4 text-gray-400" colSpan={5}>No subscriptions found.</td></tr>}</tbody></table></div></div>;
+}

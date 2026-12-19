@@ -1,0 +1,351 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { FiPlus, FiX, FiSearch, FiCheck, FiSend, FiTrash2, FiEye, FiPackage, FiFileText } from 'react-icons/fi';
+import { useAuth } from '@/components/AuthContext';
+
+interface PoRow {
+  id: string; docNo: string; supplierName: string; status: string; createdAt: string;
+  itemCount: number; orderedTotal: string; receivedTotal: string; projectSite: string | null;
+}
+interface PoItem {
+  id: string; productName: string; unit: string; orderedQty: string; rate: string; taxPercent: string;
+  receivedQty: string; acceptedQty: string; rejectedQty: string;
+}
+interface ApprovalStep { stepNo: number; requiredRole: string; decision: string | null; approverName: string | null }
+interface LinkedGrn { id: string; docNo: string; status: string; receiptDate: string | null }
+interface PoDetail extends PoRow {
+  paymentTerms: string | null; deliveryTerms: string | null; remarks: string | null;
+  items: PoItem[]; approvals: ApprovalStep[]; grns: LinkedGrn[];
+}
+interface Option { id: string; name: string }
+
+const STATUS_STYLES: Record<string, string> = {
+  DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+  SUBMITTED: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
+  APPROVED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  ISSUED: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+  PARTIAL_RECEIVED: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
+  RECEIVED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  REJECTED: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  CANCELLED: 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-400',
+};
+
+const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+
+export default function PoPage() {
+  const { canDo } = useAuth();
+  const [rows, setRows] = useState<PoRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sortKey, setSortKey] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [detail, setDetail] = useState<PoDetail | null>(null);
+  const [message, setMessage] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [suppliers, setSuppliers] = useState<Option[]>([]);
+  const [warehouses, setWarehouses] = useState<Option[]>([]);
+  const [products, setProducts] = useState<Option[]>([]);
+  const [form, setForm] = useState({ supplierId: '', warehouseId: '', projectSite: '', orderDate: '', expectedDate: '', paymentTerms: '', deliveryTerms: '', remarks: '' });
+  const [lines, setLines] = useState<Array<{ productId: string; orderedQty: string; rate: string; taxPercent: string }>>([{ productId: '', orderedQty: '', rate: '', taxPercent: '18' }]);
+  const [saving, setSaving] = useState(false);
+
+  const fetchRows = useCallback(async () => {
+    setLoading(true);
+    try {
+      const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
+      if (search.trim()) sp.set('search', search.trim());
+      if (status) sp.set('status', status);
+      const res = await fetch(`/api/po?${sp}`);
+      const data = await res.json();
+      setRows(data.rows ?? []);
+      setTotal(data.total ?? 0);
+    } finally { setLoading(false); }
+  }, [page, search, status]);
+
+  useEffect(() => {
+    const t = setTimeout(fetchRows, 250);
+  return () => clearTimeout(t);
+  }, [fetchRows]);
+
+  useEffect(() => {
+    fetch('/api/suppliers').then((r) => r.json()).then(setSuppliers).catch(() => {});
+    fetch('/api/warehouses').then((r) => r.json()).then(setWarehouses).catch(() => {});
+    fetch('/api/products').then((r) => r.json()).then(setProducts).catch(() => {});
+  }, []);
+
+  const openDetail = async (id: string) => {
+    const res = await fetch(`/api/po/${id}`);
+    if (res.ok) setDetail(await res.json());
+  };
+
+  const act = async (id: string, action: string) => {
+    setMessage('');
+    const res = await fetch(`/api/po/${id}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    setMessage(res.ok ? `PO ${action}: ${data.status}` : (data.error ?? 'Action failed'));
+    fetchRows();
+    if (detail?.id === id) openDetail(id);
+  };
+
+  const create = async () => {
+    setSaving(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/po', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          items: lines.filter((l) => l.productId && Number(l.orderedQty) > 0)
+            .map((l) => ({ productId: l.productId, orderedQty: Number(l.orderedQty), rate: Number(l.rate) || 0, taxPercent: Number(l.taxPercent) || 0 })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      setMessage(`Created ${data.docNo}`);
+      setShowCreate(false);
+      setLines([{ productId: '', orderedQty: '', rate: '', taxPercent: '18' }]);
+      fetchRows();
+    } finally { setSaving(false); }
+  };
+
+  const pages = Math.max(1, Math.ceil(total / 20));
+
+  const toggleSort = (key: string) => {
+    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    else { setSortKey(key); setSortDir('asc'); }
+  };
+  const sortedRows = (() => {
+    if (!sortKey) return rows;
+    return [...rows].sort((a, b) => {
+      const av = (a as any)[sortKey], bv = (b as any)[sortKey];
+      const an = Number(av), bn = Number(bv);
+      const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+      const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  })();
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Purchase Orders</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Create, approve, issue and track receipts</p>
+        </div>
+        {canDo('po', 'add') && (
+          <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+            <FiPlus /> New Purchase Order
+          </button>
+        )}
+      </div>
+
+      {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 flex flex-wrap gap-3 items-center">
+        <div className="relative max-w-md flex-1 min-w-52">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search PO no, supplier, site..." className={`${input} w-full pl-9`} />
+        </div>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+          <option value="">All statuses</option>
+          {['DRAFT', 'SUBMITTED', 'APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
+              <tr>
+                <th onClick={() => toggleSort('docNo')} aria-sort={sortKey === 'docNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">PO No<span className="sort-ind" aria-hidden="true">{sortKey === 'docNo' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('supplierName')} aria-sort={sortKey === 'supplierName' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Supplier<span className="sort-ind" aria-hidden="true">{sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('orderedTotal')} aria-sort={sortKey === 'orderedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Ordered<span className="sort-ind" aria-hidden="true">{sortKey === 'orderedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('receivedTotal')} aria-sort={sortKey === 'receivedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Received<span className="sort-ind" aria-hidden="true">{sortKey === 'receivedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('status')} aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Status<span className="sort-ind" aria-hidden="true">{sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('createdAt')} aria-sort={sortKey === 'createdAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Created<span className="sort-ind" aria-hidden="true">{sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th className="px-4 py-2.5 text-right">Invoice</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No purchase orders yet</td></tr>
+                : sortedRows.map((r) => (
+                  <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
+                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName}</td>
+                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(r.orderedTotal)}</td>
+                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(r.receivedTotal)}</td>
+                    <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleString()}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <a
+                        href={`/po/${r.id}/invoice`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 text-[11px] font-bold hover:bg-blue-200 dark:hover:bg-blue-800/60 transition-colors"
+                        title="Open printable invoice (PDF)"
+                      >
+                        <FiFileText className="w-3.5 h-3.5" /> PDF
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
+          <span>Page {page} of {pages} · {total} total</span>
+          <div className="flex gap-2">
+            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Prev</button>
+            <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <h2 className="font-bold text-gray-800 dark:text-slate-100">New Purchase Order</h2>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <select value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} className={input}>
+                  <option value="">Select supplier…</option>
+                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+                <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={input}>
+                  <option value="">Warehouse (optional)</option>
+                  {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+                <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
+                <input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={input} />
+                <input type="date" value={form.expectedDate} onChange={(e) => setForm({ ...form, expectedDate: e.target.value })} className={input} />
+                <input placeholder="Payment terms" value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className={input} />
+              </div>
+              <div className="space-y-2">
+                <div className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+                  <span>Product</span><span>Qty</span><span>Rate</span><span>Tax %</span><span />
+                </div>
+                {lines.map((line, idx) => (
+                  <div key={idx} className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2">
+                    <select value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={input}>
+                      <option value="">Select…</option>
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <input type="number" min="0.0001" step="any" value={line.orderedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, orderedQty: e.target.value } : l))} className={input} />
+                    <input type="number" min="0" step="any" value={line.rate} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, rate: e.target.value } : l))} className={input} />
+                    <input type="number" min="0" step="any" value={line.taxPercent} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, taxPercent: e.target.value } : l))} className={input} />
+                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
+                  </div>
+                ))}
+                <button onClick={() => setLines([...lines, { productId: '', orderedQty: '', rate: '', taxPercent: '18' }])} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><FiPlus /> Add line</button>
+              </div>
+              <p className="text-sm font-semibold text-gray-700 dark:text-slate-300 text-right">
+                Total: ₹{lines.reduce((sum, l) => sum + (Number(l.orderedQty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.taxPercent) || 0) / 100), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </p>
+            </div>
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100">{detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName}{detail.projectSite ? ` · ${detail.projectSite}` : ''}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.DRAFT}`}>{detail.status.replace(/_/g, ' ')}</span>
+                <a
+                  href={`/po/${detail.id}/invoice`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800/60"
+                >
+                  <FiFileText /> Invoice PDF
+                </a>
+                {detail.status === 'DRAFT' && canDo('po', 'edit') && <button onClick={() => act(detail.id, 'submit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg"><FiSend /> Submit</button>}
+                {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (
+                  <>
+                    <button onClick={() => act(detail.id, 'approve')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiCheck /> Approve</button>
+                    <button onClick={() => act(detail.id, 'reject')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg"><FiX /> Reject</button>
+                  </>
+                )}
+                {detail.status === 'APPROVED' && canDo('po', 'approve') && <button onClick={() => act(detail.id, 'issue')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg"><FiSend /> Issue PO</button>}
+                {['DRAFT', 'SUBMITTED'].includes(detail.status) && canDo('po', 'edit') && <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>}
+              </div>
+
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Ordered</th><th className="py-1.5 text-right">Received</th><th className="py-1.5 text-right">Accepted</th><th className="py-1.5 text-right">Outstanding</th><th className="py-1.5 text-right">Rate</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                  {detail.items.map((i) => (
+                    <tr key={i.id}>
+                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
+                      <td className="py-1.5 text-right">{Number(i.orderedQty)}</td>
+                      <td className="py-1.5 text-right">{Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-right">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-right font-medium">{Number(i.orderedQty) - Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-1">Approval history</h3>
+                  {detail.approvals.length === 0 ? <p className="text-sm text-gray-400">Not submitted</p> : (
+                    <ul className="space-y-1 text-sm">
+                      {detail.approvals.map((s) => (
+                        <li key={s.stepNo} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
+                          <span className="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-slate-700 text-xs">{s.stepNo}</span>
+                          <span>{s.requiredRole}</span>
+                          <span className={s.decision === 'APPROVED' ? 'text-green-600' : s.decision === 'REJECTED' ? 'text-red-600' : 'text-yellow-600'}>{s.decision ?? 'pending'}</span>
+                          {s.approverName && <span className="text-gray-400">by {s.approverName}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-1">Linked GRNs</h3>
+                  {detail.grns.length === 0 ? <p className="text-sm text-gray-400">No receipts yet</p> : (
+                    <ul className="space-y-1 text-sm">
+                      {detail.grns.map((g) => (
+                        <li key={g.id} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
+                          <FiPackage className="text-gray-400" /> {g.docNo}
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-700">{g.status.replace(/_/g, ' ')}</span>
+                          <a href="/grn" className="text-blue-600 text-xs hover:underline flex items-center gap-0.5"><FiEye /> open</a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

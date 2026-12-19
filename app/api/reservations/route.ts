@@ -1,0 +1,115 @@
+import {tenantHandler} from '@/lib/tenantHandler';
+import { NextRequest, NextResponse } from 'next/server';
+import { RowDataPacket } from 'mysql2/promise';
+import { d1Query, withTransaction } from '@/lib/d1';
+import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
+import { asString, asId, asPositiveNumber } from '@/lib/validation';
+import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
+import { postStockEvent, newId } from '@/services/stockService';
+
+/**
+ * Stock reservations: moves quantity from AVAILABLE to RESERVED (no physical
+ * change). Release reverses the two ledger lines idempotently.
+ */
+async function runGET(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'stock-issues', 'view');
+
+    const sp = request.nextUrl.searchParams;
+    const { page, pageSize, offset } = parsePagination(sp);
+    const conditions: string[] = ['r.companyId = ?'];
+    const params: (string | number)[] = [user.companyId];
+    const status = asString(sp.get('status'), 20);
+    if (status) { conditions.push('r.status = ?'); params.push(status); }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+    const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM stock_reservations r ${where}`, params);
+    const rows = await d1Query(
+      `SELECT r.*, (SELECT COUNT(*) FROM stock_reservation_items i WHERE i.reservationId = r.id) AS itemCount,
+              (SELECT COALESCE(SUM(i.quantity - i.releasedQty), 0) FROM stock_reservation_items i WHERE i.reservationId = r.id) AS remainingQty
+       FROM stock_reservations r ${where} ORDER BY r.createdAt DESC LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset]
+    );
+    return NextResponse.json({ rows, total, page, pageSize });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+async function runPOST(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'stock-issues', 'add');
+
+    const body = await request.json();
+    const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
+    if (!rawItems.length || rawItems.length > 50) {
+      return NextResponse.json({ error: 'Provide 1-50 line items' }, { status: 400 });
+    }
+
+    interface Line { productId: string; warehouseId: string; quantity: number }
+    const lines: Line[] = [];
+    for (const raw of rawItems) {
+      const r = raw as Record<string, unknown>;
+      const productId = asId(r.productId);
+      const warehouseId = asId(r.warehouseId);
+      const quantity = asPositiveNumber(r.quantity);
+      if (!productId || !warehouseId || !quantity) {
+        return NextResponse.json({ error: 'Each item needs productId, warehouseId and positive quantity' }, { status: 400 });
+      }
+      lines.push({ productId, warehouseId, quantity });
+    }
+
+    const result = await withTransaction(async (conn) => {
+      const reservationId = newId('rsv');
+      const docNo = await allocateDocumentNumber(conn, {
+        companyId: user.companyId, docType: 'RSV', fiscalYear: fiscalYearFor(), prefix: 'RSV-',
+      });
+
+      await conn.query(
+        `INSERT INTO stock_reservations (id, companyId, docNo, referenceType, referenceId, referenceNo, projectSite, expiresAt, status, remarks, createdBy, createdByName)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
+        [reservationId, user.companyId, docNo, asString(body.referenceType, 30), asId(body.referenceId),
+         asString(body.referenceNo, 100), asString(body.projectSite, 100),
+         body.expiresAt ? new Date(String(body.expiresAt)) : null,
+         asString(body.remarks, 500), user.id, user.name]
+      );
+
+      let lineNo = 0;
+      for (const line of lines) {
+        const [productRows] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND companyId = ?', [line.productId, user.companyId]);
+        if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
+        const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
+        if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
+
+        lineNo += 1;
+        const itemId = newId('rsvi');
+        const common = {
+          companyId: user.companyId, productId: line.productId, warehouseId: line.warehouseId,
+          sourceType: 'RESERVATION', sourceId: reservationId, sourceLineId: itemId,
+          actorId: user.id, actorName: user.name,
+        } as const;
+        await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: -line.quantity, idempotencyScope: `RSV:${reservationId}:${lineNo}:A` });
+        await postStockEvent(conn, { ...common, bucket: 'RESERVED', qtyDelta: line.quantity, idempotencyScope: `RSV:${reservationId}:${lineNo}:R` });
+
+        await conn.query(
+          `INSERT INTO stock_reservation_items (id, reservationId, productId, warehouseId, quantity, releasedQty)
+           VALUES (?, ?, ?, ?, ?, 0)`,
+          [itemId, reservationId, line.productId, line.warehouseId, line.quantity]
+        );
+      }
+
+      return { id: reservationId, docNo };
+    });
+
+    return NextResponse.json(result, { status: 201 });
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status) return NextResponse.json({ error: (err as Error).message }, { status });
+    return handleApiError(err);
+  }
+}
+
+export const GET=tenantHandler(runGET)
+export const POST=tenantHandler(runPOST)

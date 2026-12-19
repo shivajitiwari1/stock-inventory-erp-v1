@@ -1,0 +1,152 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+interface RfqOption { id: string; docNo: string; title: string | null; status: string }
+interface RfqItem { id: string; productName: string; unit: string; quantity: string }
+interface QuoteRef {
+  id: string; docNo: string; supplierName: string | null; status: string;
+  totalAmount: string; quotationDate: string | null; validUntil: string | null;
+}
+interface QuoteItem { id: string; quotationId: string; rfqItemId: string | null; rate: string; amount: string; taxPercent: string | null }
+interface ComparisonData { rfq: { docNo: string; title: string | null }; items: RfqItem[]; quotations: QuoteRef[]; quotationItems: QuoteItem[] }
+
+const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+
+export default function QuotationComparisonPage() {
+  const [rfqs, setRfqs] = useState<RfqOption[]>([]);
+  const [rfqId, setRfqId] = useState('');
+  const [data, setData] = useState<ComparisonData | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch('/api/rfqs?pageSize=100')
+      .then((r) => r.json())
+      .then((d) => setRfqs(d.rows ?? []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setData(null);
+    setError('');
+    if (!rfqId) return;
+    fetch(`/api/rfqs/${rfqId}/comparison`)
+      .then(async (r) => {
+        const json = await r.json();
+        if (!r.ok) throw new Error(json.error ?? String(r.status));
+        return json;
+      })
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [rfqId]);
+
+  /** Lowest quoted rate for a line, across suppliers (only comparable when unit matches). */
+  const lowestRate = (rfqItemId: string): number | null => {
+    if (!data) return null;
+    const rates = data.quotationItems
+      .filter((qi) => qi.rfqItemId === rfqItemId && Number(qi.rate) > 0)
+      .map((qi) => Number(qi.rate));
+    return rates.length ? Math.min(...rates) : null;
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Quotation Comparison</h1>
+        <p className="text-sm text-gray-500 dark:text-slate-400">Compare supplier offers line by line for an RFQ</p>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+        <select value={rfqId} onChange={(e) => setRfqId(e.target.value)} className={`${input} max-w-md`}>
+          <option value="">Select an RFQ…</option>
+          {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo} {r.title ? `- ${r.title}` : ''} ({r.status})</option>)}
+        </select>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {data && (
+        data.quotations.length === 0 ? (
+          <p className="text-sm text-gray-500 dark:text-slate-400">No quotations recorded for {data.rfq.docNo} yet.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
+                <h2 className="font-semibold text-gray-800 dark:text-slate-200">Line comparison · {data.rfq.docNo}</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-4 py-2.5">Product</th>
+                      <th className="px-4 py-2.5 text-right">RFQ Qty</th>
+                      {data.quotations.map((q) => (
+                        <th key={q.id} className="px-4 py-2.5 text-right">{q.supplierName ?? q.docNo}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                    {data.items.map((item) => {
+                      const best = lowestRate(item.id);
+                      return (
+                        <tr key={item.id}>
+                          <td className="px-4 py-2.5 text-gray-700 dark:text-slate-300">{item.productName} <span className="text-gray-400">({item.unit})</span></td>
+                          <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(item.quantity)}</td>
+                          {data.quotations.map((q) => {
+                            const qi = data.quotationItems.find((x) => x.quotationId === q.id && x.rfqItemId === item.id);
+                            const rate = qi ? Number(qi.rate) : null;
+                            const isBest = rate !== null && best !== null && rate === best;
+                            return (
+                              <td key={q.id} className={`px-4 py-2.5 text-right ${isBest ? 'font-bold text-green-600' : 'text-gray-700 dark:text-slate-300'}`}>
+                                {rate === null ? <span className="text-gray-400">No quote</span> : (
+                                  <span>
+                                    ₹{rate.toLocaleString('en-IN')}
+                                    {isBest && <span className="ml-1 text-[10px] uppercase bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 rounded px-1 py-0.5">best</span>}
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
+                <h2 className="font-semibold text-gray-800 dark:text-slate-200">Quotation summary</h2>
+              </div>
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-2.5">Quote No</th><th className="px-4 py-2.5">Supplier</th>
+                    <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Valid until</th>
+                    <th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                  {data.quotations.map((q, idx) => (
+                    <tr key={q.id}>
+                      <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">
+                        {q.docNo} {idx === 0 && <span className="ml-1 text-[10px] uppercase bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 rounded px-1 py-0.5">lowest</span>}
+                      </td>
+                      <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.supplierName ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.quotationDate ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.validUntil ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
+                      <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="px-4 py-2 text-[11px] text-gray-400">Comparison is informational only - no stock or PO is created here. Select the winner from Supplier Quotations.</p>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

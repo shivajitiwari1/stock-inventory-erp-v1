@@ -1,0 +1,12 @@
+.env
+.env.*
+tmp/
+backups/
+storage/
+data/
+docs/private/
+simulation-videos/
+.playwright-mcp/
+.next/
+node_modules/
+*.tsbuildinfo

@@ -1,0 +1,362 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { FiPlus, FiX, FiSearch, FiCheckCircle, FiPackage } from 'react-icons/fi';
+import { useAuth } from '@/components/AuthContext';
+
+interface GrnRow {
+  id: string; docNo: string; supplierName: string | null; poId: string | null; status: string;
+  receiptDate: string | null; createdAt: string; itemCount: number; billNo: string | null;
+}
+interface GrnItem {
+  id: string; productName: string; unit: string; orderedQty: string; previousReceivedQty: string;
+  receivedQty: string; acceptedQty: string; rejectedQty: string; damagedQty: string; rate: string;
+}
+interface GrnDetail extends GrnRow { challanNo: string | null; vehicleNo: string | null; gateEntryNo: string | null; items: GrnItem[] }
+interface PoOption { id: string; docNo: string; supplierName: string; status: string }
+interface PoLine { id: string; productId: string; productName: string; unit: string; orderedQty: string; receivedQty: string; rate: string }
+interface PoDetail { id: string; docNo: string; warehouseId: string | null; items: PoLine[] }
+interface Option { id: string; name: string }
+
+const STATUS_STYLES: Record<string, string> = {
+  DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+  POSTED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  CANCELLED: 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-400',
+};
+
+const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+
+interface DraftLine { poItemId: string; productId: string; productName: string; unit: string; orderedQty: number; prevReceived: number; rate: number; receivedQty: string; acceptedQty: string; rejectedQty: string; damagedQty: string }
+
+export default function GrnPage() {
+  const { canDo } = useAuth();
+  const [rows, setRows] = useState<GrnRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<GrnDetail | null>(null);
+  const [message, setMessage] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [pos, setPos] = useState<PoOption[]>([]);
+  const [warehouses, setWarehouses] = useState<Option[]>([]);
+  const [selectedPo, setSelectedPo] = useState('');
+  const [header, setHeader] = useState({ warehouseId: '', billNo: '', challanNo: '', vehicleNo: '', gateEntryNo: '', receiptDate: '' });
+  const [draftLines, setDraftLines] = useState<DraftLine[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [attachments, setAttachments] = useState<Array<{ id: string; category: string; fileName: string; storedPath: string; mimeType: string }>>([]);
+  const [uploadCategory, setUploadCategory] = useState('ORIGINAL_MRN');
+  const [uploading, setUploading] = useState(false);
+
+  const fetchRows = useCallback(async () => {
+    setLoading(true);
+    try {
+      const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
+      if (search.trim()) sp.set('search', search.trim());
+      if (status) sp.set('status', status);
+      const res = await fetch(`/api/grn?${sp}`);
+      const data = await res.json();
+      setRows(data.rows ?? []);
+      setTotal(data.total ?? 0);
+    } finally { setLoading(false); }
+  }, [page, search, status]);
+
+  useEffect(() => {
+    const t = setTimeout(fetchRows, 250);
+    return () => clearTimeout(t);
+  }, [fetchRows]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/po?status=ISSUED').then((r) => r.json()),
+      fetch('/api/po?status=PARTIAL_RECEIVED').then((r) => r.json()),
+      fetch('/api/warehouses').then((r) => r.json()),
+    ]).then(([issued, partial, whs]) => {
+      setPos([...(issued.rows ?? []), ...(partial.rows ?? [])]);
+      setWarehouses(whs ?? []);
+    }).catch(() => {});
+  }, []);
+
+  const selectPo = async (poId: string) => {
+    setSelectedPo(poId);
+    setDraftLines([]);
+    if (!poId) return;
+    const res = await fetch(`/api/po/${poId}`);
+    if (!res.ok) return;
+    const po: PoDetail = await res.json();
+    if (!header.warehouseId && po.warehouseId) setHeader((h) => ({ ...h, warehouseId: po.warehouseId ?? '' }));
+    setDraftLines(po.items.map((i) => ({
+      poItemId: i.id, productId: i.productId, productName: i.productName, unit: i.unit,
+      orderedQty: Number(i.orderedQty), prevReceived: Number(i.receivedQty), rate: Number(i.rate),
+      receivedQty: '', acceptedQty: '', rejectedQty: '', damagedQty: '',
+    })));
+  };
+
+  const openDetail = async (id: string) => {
+    const res = await fetch(`/api/grn/${id}`);
+    if (res.ok) setDetail(await res.json());
+    const att = await fetch(`/api/grn/${id}/attachments`);
+    setAttachments(att.ok ? await att.json() : []);
+  };
+
+  const uploadFile = async (file: File) => {
+    if (!detail) return;
+    setUploading(true);
+    setMessage('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', uploadCategory);
+      const res = await fetch(`/api/grn/${detail.id}/attachments`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) { setMessage(data.error ?? 'Upload failed'); return; }
+      setMessage(`Uploaded ${file.name}`);
+      const att = await fetch(`/api/grn/${detail.id}/attachments`);
+      if (att.ok) setAttachments(await att.json());
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const post = async (id: string) => {
+    setMessage('');
+    const res = await fetch(`/api/grn/${id}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'post' }),
+    });
+    const data = await res.json();
+    setMessage(res.ok ? `GRN posted (${data.lines} lines)` : (data.error ?? 'Posting failed'));
+    fetchRows();
+    if (detail?.id === id) openDetail(id);
+  };
+
+  const create = async () => {
+    setSaving(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/grn', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          poId: selectedPo || undefined,
+          ...header,
+          items: draftLines.filter((l) => Number(l.receivedQty) > 0).map((l) => ({
+            poItemId: l.poItemId, productId: l.productId,
+            receivedQty: Number(l.receivedQty), acceptedQty: Number(l.acceptedQty) || 0,
+            rejectedQty: Number(l.rejectedQty) || 0, damagedQty: Number(l.damagedQty) || 0,
+            rate: l.rate,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      setMessage(`Created ${data.docNo} - post it to update stock`);
+      setShowCreate(false);
+      setDraftLines([]);
+      setSelectedPo('');
+      fetchRows();
+      openDetail(data.id);
+    } finally { setSaving(false); }
+  };
+
+  const pages = Math.max(1, Math.ceil(total / 20));
+  const setLine = (idx: number, field: keyof DraftLine, value: string) =>
+    setDraftLines(draftLines.map((l, i) => i === idx ? { ...l, [field]: value } : l));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Goods Receipt Notes</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Receive against PO, inspect quantities, then post stock</p>
+        </div>
+        {canDo('grn', 'add') && (
+          <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+            <FiPlus /> New GRN
+          </button>
+        )}
+      </div>
+
+      {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 flex flex-wrap gap-3 items-center">
+        <div className="relative max-w-md flex-1 min-w-52">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search GRN no, supplier, bill, challan..." className={`${input} w-full pl-9`} />
+        </div>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+          <option value="">All statuses</option>
+          <option value="DRAFT">DRAFT</option>
+          <option value="POSTED">POSTED</option>
+        </select>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-2.5">GRN No</th>
+                <th className="px-4 py-2.5">Supplier</th>
+                <th className="px-4 py-2.5">Bill</th>
+                <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Date</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No GRNs yet</td></tr>
+                : rows.map((r) => (
+                  <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
+                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.billNo ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.receiptDate ?? new Date(r.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
+          <span>Page {page} of {pages} · {total} total</span>
+          <div className="flex gap-2">
+            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Prev</button>
+            <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <h2 className="font-bold text-gray-800 dark:text-slate-100">New Goods Receipt Note</h2>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <select value={selectedPo} onChange={(e) => selectPo(e.target.value)} className={input}>
+                  <option value="">Against PO…</option>
+                  {pos.map((p) => <option key={p.id} value={p.id}>{p.docNo} - {p.supplierName}</option>)}
+                </select>
+                <select value={header.warehouseId} onChange={(e) => setHeader({ ...header, warehouseId: e.target.value })} className={input}>
+                  <option value="">Select warehouse…</option>
+                  {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+                <input type="date" value={header.receiptDate} onChange={(e) => setHeader({ ...header, receiptDate: e.target.value })} className={input} />
+                <input placeholder="Bill No" value={header.billNo} onChange={(e) => setHeader({ ...header, billNo: e.target.value })} className={input} />
+                <input placeholder="Challan No" value={header.challanNo} onChange={(e) => setHeader({ ...header, challanNo: e.target.value })} className={input} />
+                <input placeholder="Vehicle No" value={header.vehicleNo} onChange={(e) => setHeader({ ...header, vehicleNo: e.target.value })} className={input} />
+              </div>
+
+              {draftLines.length === 0 ? (
+                <p className="text-sm text-gray-400 py-6 text-center">Select a purchase order first - line items will load automatically.</p>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-[1fr_70px_70px_70px_70px_70px_60px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+                    <span>Product</span><span>Ordered</span><span>Prev recd</span><span>Received</span><span>Accepted</span><span>Rejected</span><span>Damaged</span>
+                  </div>
+                  {draftLines.map((l, idx) => (
+                    <div key={l.poItemId} className="grid grid-cols-[1fr_70px_70px_70px_70px_70px_60px] gap-2 items-center">
+                      <span className="text-sm text-gray-700 dark:text-slate-300 truncate">{l.productName} <span className="text-gray-400">({l.unit})</span></span>
+                      <span className="text-sm text-gray-500 text-right">{l.orderedQty}</span>
+                      <span className="text-sm text-gray-500 text-right">{l.prevReceived}</span>
+                      <input type="number" min="0" step="any" value={l.receivedQty} onChange={(e) => setLine(idx, 'receivedQty', e.target.value)} className={input} />
+                      <input type="number" min="0" step="any" value={l.acceptedQty} onChange={(e) => setLine(idx, 'acceptedQty', e.target.value)} className={input} />
+                      <input type="number" min="0" step="any" value={l.rejectedQty} onChange={(e) => setLine(idx, 'rejectedQty', e.target.value)} className={input} />
+                      <input type="number" min="0" step="any" value={l.damagedQty} onChange={(e) => setLine(idx, 'damagedQty', e.target.value)} className={input} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiPackage /> {detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''}{detail.vehicleNo ? ` · ${detail.vehicleNo}` : ''}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.DRAFT}`}>{detail.status.replace(/_/g, ' ')}</span>
+                <a href={`/grn/${detail.id}/mrn`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800/60">
+                  MRN Print
+                </a>
+                {detail.status === 'DRAFT' && canDo('grn', 'approve') && (
+                  <button onClick={() => post(detail.id)} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg">
+                    <FiCheckCircle /> Post to Stock
+                  </button>
+                )}
+              </div>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Received</th><th className="py-1.5 text-right">Accepted</th><th className="py-1.5 text-right">Rejected</th><th className="py-1.5 text-right">Damaged</th><th className="py-1.5 text-right">Rate</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                  {detail.items.map((i) => (
+                    <tr key={i.id}>
+                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
+                      <td className="py-1.5 text-right">{Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-right text-green-600">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-right text-red-500">{Number(i.rejectedQty)}</td>
+                      <td className="py-1.5 text-right text-yellow-600">{Number(i.damagedQty)}</td>
+                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">Attachments ({attachments.length})</h3>
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <select value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className={input}>
+                    <option value="ORIGINAL_MRN">Original MRN</option>
+                    <option value="SUPPLIER_INVOICE">Supplier Invoice</option>
+                    <option value="DELIVERY_CHALLAN">Delivery Challan</option>
+                    <option value="GATE_ENTRY">Gate Entry</option>
+                    <option value="MATERIAL_PHOTO">Material Photo</option>
+                    <option value="QUALITY_REPORT">Quality Report</option>
+                  </select>
+                  <label className={`px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer ${uploading ? 'bg-gray-300 text-gray-500 dark:bg-slate-600 dark:text-slate-400' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                    {uploading ? 'Uploading…' : 'Upload file'}
+                    <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden" disabled={uploading}
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFile(f); e.target.value = ''; }} />
+                  </label>
+                  <span className="text-[11px] text-gray-400">JPG, PNG, WEBP, PDF · max 15MB</span>
+                </div>
+                {attachments.length === 0 ? <p className="text-sm text-gray-400">No attachments</p> : (
+                  <ul className="space-y-1">
+                    {attachments.map((a) => (
+                      <li key={a.id} className="flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-1.5">
+                        <span className="truncate">
+                          <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 mr-2">{a.category.replace(/_/g, ' ')}</span>
+                          {a.fileName}
+                        </span>
+                        <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium shrink-0">view</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

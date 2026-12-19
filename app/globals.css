@@ -1,0 +1,883 @@
+@import "tailwindcss";
+
+/* Enable .dark class-based dark mode for Tailwind v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ================================================================
+   DESIGN TOKENS — unified palette shared by all UI components.
+   Light mode by default; dark mode overrides applied via .dark.
+   ================================================================ */
+:root {
+  --erp-background: #ffffff;
+  --erp-foreground: #111827;
+  --erp-card: #ffffff;
+  --erp-card-foreground: #111827;
+  --erp-popover: #ffffff;
+  --erp-popover-foreground: #111827;
+  --erp-primary: #2563eb;
+  --erp-primary-foreground: #ffffff;
+  --erp-secondary: #f3f4f6;
+  --erp-secondary-foreground: #111827;
+  --erp-muted: #f3f4f6;
+  --erp-muted-foreground: #6b7280;
+  --erp-accent: #f3f4f6;
+  --erp-accent-foreground: #111827;
+  --erp-destructive: #dc2626;
+  --erp-destructive-foreground: #ffffff;
+  --erp-border: #e5e7eb;
+  --erp-input: #e5e7eb;
+  --erp-ring: #2563eb;
+  --erp-radius: 0.75rem;
+  --erp-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --erp-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --erp-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --erp-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --erp-success: #16a34a;
+  --erp-warning: #ca8a04;
+  --erp-info: #2563eb;
+}
+
+.dark {
+  --erp-background: #0b1220;
+  --erp-foreground: #f1f5f9;
+  --erp-card: #111c2e;
+  --erp-card-foreground: #f1f5f9;
+  --erp-popover: #111c2e;
+  --erp-popover-foreground: #f1f5f9;
+  --erp-primary: #3b82f6;
+  --erp-primary-foreground: #ffffff;
+  --erp-secondary: #1e293b;
+  --erp-secondary-foreground: #f1f5f9;
+  --erp-muted: #1e293b;
+  --erp-muted-foreground: #94a3b8;
+  --erp-accent: #1e293b;
+  --erp-accent-foreground: #f1f5f9;
+  --erp-destructive: #ef4444;
+  --erp-destructive-foreground: #ffffff;
+  --erp-border: #2a3b57;
+  --erp-input: #2a3b57;
+  --erp-ring: #60a5fa;
+  --erp-radius: 0.75rem;
+  --erp-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4);
+  --erp-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.4);
+  --erp-shadow-md: 0 10px 15px -3px rgb(0 0 0 / 0.4);
+  --erp-shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.5);
+  --erp-success: #4ade80;
+  --erp-warning: #fcd34d;
+  --erp-info: #60a5fa;
+}
+
+body {
+  background-color: var(--erp-background);
+  color: var(--erp-foreground);
+}
+
+/* ================================================================
+   GLOBAL TYPE SCALE
+   One place to manage font sizes across the whole website.
+   All Tailwind text-* utilities are rem-based, so they scale
+   proportionally with the root size below.
+   ================================================================ */
+:root {
+  --app-font-scale: 0.9375; /* 15px base - compact ERP density */
+}
+
+html {
+  font-size: calc(16px * var(--app-font-scale));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-size: 0.875rem;      /* 14px - default body text */
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/* Form controls follow the global scale instead of browser defaults */
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Tables stay compact and readable */
+table { font-size: 0.875rem; }
+
+/* Small helper text */
+.text-helper { font-size: 0.75rem; }
+
+@media print {
+  html { font-size: 16px; }
+}
+
+:root {
+  --background: var(--erp-background);
+  --foreground: var(--erp-foreground);
+}
+
+.dark .erp-shell {
+  color-scheme: dark;
+  --background: var(--erp-background);
+  --foreground: var(--erp-foreground);
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ================================================================
+   DARK MODE OVERRIDES
+   Only targets neutral/gray classes — leaves color badges intact
+   ================================================================ */
+
+/* --- Gradient from/to colors (gray scale) --- */
+.dark .erp-shell .from-gray-50  { --tw-gradient-from: #0f172a !important; }
+.dark .erp-shell .from-gray-100 { --tw-gradient-from: #1e293b !important; }
+.dark .erp-shell .from-gray-200 { --tw-gradient-from: #334155 !important; }
+.dark .erp-shell .to-gray-50    { --tw-gradient-to:   #0f172a !important; }
+.dark .erp-shell .to-gray-100   { --tw-gradient-to:   #1e293b !important; }
+.dark .erp-shell .to-gray-200   { --tw-gradient-to:   #334155 !important; }
+.dark .erp-shell .via-gray-100  { --tw-gradient-via:  #1e293b !important; }
+
+/* --- Backgrounds --- */
+.dark .erp-shell .bg-white          { background-color: #111c2e !important; }
+.dark .erp-shell .bg-gray-50        { background-color: #0b1220 !important; }
+.dark .erp-shell .bg-gray-100       { background-color: #17233a !important; }
+.dark .erp-shell .bg-gray-200       { background-color: #334155 !important; }
+.dark .erp-shell .min-h-screen.bg-gradient-to-br.from-blue-50 { background: #0b1220 !important; }
+
+/* --- Text (neutral scale — fully readable against #1e293b card bg) --- */
+.dark .erp-shell .text-gray-900     { color: #f1f5f9 !important; }  /* slate-100  ~13:1 */
+.dark .erp-shell .text-gray-800     { color: #e2e8f0 !important; }  /* slate-200  ~11:1 */
+.dark .erp-shell .text-gray-700     { color: #cbd5e1 !important; }  /* slate-300  ~8:1  */
+.dark .erp-shell .text-gray-600     { color: #94a3b8 !important; }  /* slate-400  ~4.5:1 */
+.dark .erp-shell .text-gray-500     { color: #94a3b8 !important; }  /* slate-400  ~4.5:1 */
+.dark .erp-shell .text-gray-400     { color: #94a3b8 !important; }  /* slate-400  ~4.5:1 – was too dark */
+.dark .erp-shell .text-gray-300     { color: #64748b !important; }  /* slate-500  dim/disabled */
+
+/* --- Purple text (dark purples invisible on dark bg) --- */
+.dark .erp-shell .text-purple-900   { color: #e9d5ff !important; }
+.dark .erp-shell .text-purple-800   { color: #ddd6fe !important; }
+.dark .erp-shell .text-purple-700   { color: #c4b5fd !important; }
+.dark .erp-shell .text-purple-600   { color: #a78bfa !important; }
+.dark .erp-shell .text-purple-500   { color: #a78bfa !important; }
+
+/* --- Blue dark shades --- */
+.dark .erp-shell .text-blue-800     { color: #bfdbfe !important; }
+.dark .erp-shell .text-blue-900     { color: #dbeafe !important; }
+
+/* --- Green dark shades --- */
+.dark .erp-shell .text-green-800    { color: #bbf7d0 !important; }
+.dark .erp-shell .text-green-900    { color: #dcfce7 !important; }
+
+/* --- Red dark shades --- */
+.dark .erp-shell .text-red-800      { color: #fecaca !important; }
+.dark .erp-shell .text-red-900      { color: #fee2e2 !important; }
+
+/* --- Yellow/amber dark shades --- */
+.dark .erp-shell .text-yellow-800   { color: #fde68a !important; }
+.dark .erp-shell .text-yellow-900   { color: #fef3c7 !important; }
+
+/* --- Borders --- */
+.dark .erp-shell .border-gray-200   { border-color: #1e2d45 !important; }
+.dark .erp-shell .border-gray-100   { border-color: #17233a !important; }
+.dark .erp-shell .border-gray-300   { border-color: #334863 !important; }
+
+/* --- Hover states --- */
+.dark .erp-shell .hover\:bg-gray-50:hover   { background-color: #1e293b !important; }
+.dark .erp-shell .hover\:bg-gray-100:hover  { background-color: #334155 !important; }
+.dark .erp-shell .hover\:bg-gray-400:hover  { background-color: #475569 !important; }
+
+/* --- Divide lines (table rows) --- */
+.dark .erp-shell .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .erp-shell .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1e293b !important; }
+
+/* --- Form inputs --- */
+.dark .erp-shell input:not([type="checkbox"]):not([type="radio"]),
+.dark .erp-shell textarea,
+.dark .erp-shell select {
+  background-color: #101b2e !important;
+  color: #f1f5f9 !important;
+  border-color: #2a3b57 !important;
+}
+
+.dark .erp-shell input::placeholder,
+.dark .erp-shell textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* --- Gray buttons --- */
+.dark .erp-shell .bg-gray-300 { background-color: #64748b !important; }
+.dark .erp-shell .hover\:bg-gray-300:hover  { background-color: #64748b !important; }
+.dark .erp-shell .hover\:bg-gray-200:hover  { background-color: #475569 !important; }
+
+/* --- Shadows --- */
+.dark .erp-shell .shadow-sm   { box-shadow: 0 1px 3px rgba(0,0,0,0.4) !important; }
+.dark .erp-shell .shadow-md   { box-shadow: 0 4px 6px rgba(0,0,0,0.4) !important; }
+.dark .erp-shell .shadow-lg   { box-shadow: 0 10px 20px rgba(0,0,0,0.5) !important; }
+.dark .erp-shell .shadow-xl   { box-shadow: 0 20px 40px rgba(0,0,0,0.5) !important; }
+.dark .erp-shell .shadow-2xl  { box-shadow: 0 25px 50px rgba(0,0,0,0.6) !important; }
+
+/* --- Modal overlay --- */
+.dark .erp-shell .bg-black.bg-opacity-50 { background-color: rgba(0,0,0,0.7) !important; }
+
+/* --- Gradient stat cards in Dashboard — keep their colors, just slightly darken --- */
+.dark .erp-shell .from-blue-500   { --tw-gradient-from: #1d4ed8; }
+.dark .erp-shell .from-green-500  { --tw-gradient-from: #15803d; }
+.dark .erp-shell .from-yellow-500 { --tw-gradient-from: #b45309; }
+.dark .erp-shell .from-red-500    { --tw-gradient-from: #b91c1c; }
+
+/* --- Purple section backgrounds (variant distribution box, etc.) --- */
+.dark .erp-shell .bg-purple-50  { background-color: #1e1b4b !important; }
+.dark .erp-shell .border-purple-200 { border-color: #4338ca !important; }
+.dark .erp-shell .bg-purple-200 { background-color: #312e81 !important; }
+
+/* --- Other light tinted backgrounds that should darken --- */
+.dark .erp-shell .bg-blue-50    { background-color: #172554 !important; }
+.dark .erp-shell .bg-green-50   { background-color: #052e16 !important; }
+.dark .erp-shell .bg-yellow-50  { background-color: #1c1917 !important; }
+.dark .erp-shell .bg-red-50     { background-color: #450a0a !important; }
+
+/* --- Inner ERP dark navy palette (matches the approved reference) ---
+   Tailwind dark:* slate utilities are remapped to deep navy surfaces:
+   canvas #0b1220 · panels #111c2e · raised #17233a · hairlines rgba(white,8%) */
+.dark .erp-shell .dark\:bg-slate-900 { background-color: #0b1220 !important; }
+.dark .erp-shell .dark\:bg-slate-800 { background-color: #111c2e !important; }
+.dark .erp-shell .dark\:bg-slate-700 { background-color: #111c2e !important; }
+.dark .erp-shell .dark\:bg-slate-600 { background-color: #17233a !important; }
+.dark .erp-shell .dark\:hover\:bg-slate-700:hover { background-color: rgba(255,255,255,0.07) !important; }
+.dark .erp-shell .dark\:hover\:bg-slate-600:hover { background-color: rgba(255,255,255,0.10) !important; }
+.dark .erp-shell .dark\:border-slate-700 { border-color: rgba(255,255,255,0.08) !important; }
+.dark .erp-shell .dark\:border-slate-600 { border-color: #2a3b57 !important; }
+.dark .erp-shell .dark\:border-slate-500 { border-color: rgba(255,255,255,0.08) !important; }
+.dark .erp-shell .dark\:divide-slate-700 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255,255,255,0.08) !important; }
+
+/* Sidebar sits on a slightly deeper navy than the content canvas */
+.dark .erp-shell .erp-sidebar { background-color: #080d19 !important; border-color: rgba(255,255,255,0.08) !important; }
+
+/* --- Tinted borders in dark mode --- */
+.dark .erp-shell .border-purple-200 { border-color: #4338ca !important; }
+.dark .erp-shell .border-blue-200   { border-color: #1d4ed8 !important; }
+.dark .erp-shell .border-green-200  { border-color: #166534 !important; }
+.dark .erp-shell .border-yellow-200 { border-color: #92400e !important; }
+.dark .erp-shell .border-red-200    { border-color: #991b1b !important; }
+
+/* --- Scrollbar (webkit) --- */
+.dark .erp-shell ::-webkit-scrollbar             { background: #0f172a; }
+.dark .erp-shell ::-webkit-scrollbar-thumb       { background: #334155; border-radius: 4px; }
+.dark .erp-shell ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+/* ================================================================
+   LOGIN CREDIT BADGE ("Product of Medhavya")
+   Pill badge with pulsing dot + sweeping shine animation
+   ================================================================ */
+@keyframes credit-sheen {
+  0%   { transform: translateX(-150%) skewX(-18deg); }
+  55%  { transform: translateX(260%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+
+@keyframes credit-glow {
+  0%, 100% { box-shadow: 0 0 6px rgba(52, 211, 153, 0.15), inset 0 0 4px rgba(52, 211, 153, 0.05); }
+  50%      { box-shadow: 0 0 18px rgba(52, 211, 153, 0.45), inset 0 0 10px rgba(52, 211, 153, 0.12); }
+}
+
+.credit-sheen {
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(167, 243, 208, 0.55) 50%,
+    transparent 70%
+  );
+  animation: credit-sheen 3.5s ease-in-out infinite;
+}
+
+.credit-glow {
+  animation: credit-glow 3.5s ease-in-out infinite;
+}
+
+/* ================================================================
+   PUBLIC SITE ANIMATION LAYER
+   Pure CSS, no dependencies. All motion respects reduced-motion.
+   ================================================================ */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+@keyframes scan-line {
+  0%   { top: 0%; opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+  70%  { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes slide-arrow {
+  0%, 100% { transform: translateX(0); opacity: 0.6; }
+  50%      { transform: translateX(4px); opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: -400px 0; }
+  to   { background-position: 400px 0; }
+}
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+
+.animate-fade-up   { animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fade-in   { animation: fade-in 0.8s ease-out both; }
+.animate-float     { animation: float-y 6s ease-in-out infinite; }
+.animate-float-slow { animation: float-y 9s ease-in-out infinite; }
+.animate-pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
+.animate-scan      { animation: scan-line 3.2s ease-in-out infinite; }
+.animate-arrow     { animation: slide-arrow 2s ease-in-out infinite; }
+.animate-bar       { transform-origin: bottom; animation: bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* ── Home motion layer: drifting glows, gradient pan, glow pulse, button sheen ── */
+@keyframes blob-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(34px, -26px) scale(1.08); }
+  66%      { transform: translate(-28px, 18px) scale(0.95); }
+}
+@keyframes gradient-pan {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+@keyframes btn-sheen {
+  0%, 55% { transform: translateX(-160%) skewX(-18deg); }
+  100%    { transform: translateX(280%) skewX(-18deg); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50%      { opacity: 0.9; transform: scale(1.15); }
+}
+
+.animate-blob       { animation: blob-drift 18s ease-in-out infinite; }
+.animate-gradient   { background-size: 200% 200%; animation: gradient-pan 7s ease-in-out infinite; }
+.animate-glow-pulse { animation: glow-pulse 5.5s ease-in-out infinite; }
+.animate-twinkle    { animation: twinkle 4s ease-in-out infinite; }
+
+.btn-shine { position: relative; overflow: hidden; }
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.38) 50%, transparent 65%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: btn-sheen 4.8s ease-in-out infinite;
+}
+
+/* Scroll reveal (only hidden when JS has activated motion via .home-motion) */
+.home-motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.home-motion [data-reveal].is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.delay-75  { animation-delay: 75ms; }
+.delay-150 { animation-delay: 150ms; }
+.delay-225 { animation-delay: 225ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-450 { animation-delay: 450ms; }
+.delay-600 { animation-delay: 600ms; }
+
+/* Hover lift used on cards */
+.lift { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .animate-fade-in, .animate-float, .animate-float-slow, .animate-pulse-ring,
+  .animate-scan, .animate-arrow, .animate-bar, .animate-blob, .animate-gradient,
+  .animate-glow-pulse, .animate-twinkle, .credit-sheen, .credit-glow, .btn-shine::after {
+    animation: none !important;
+  }
+  .home-motion [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .lift:hover { transform: none; }
+}
+
+/* ================================================================
+   ERP SHELL DESIGN SYSTEM — refined dark-navy workspace (v2)
+   Scoped under .erp-shell so public/auth pages keep their own look.
+   ================================================================ */
+.erp-shell {
+  --erp-panel: #111c2e;
+  --erp-panel-2: #0e1829;
+  --erp-panel-3: #16243a;
+  --erp-panel-bg: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  --erp-panel-border: #e2e8f0;
+  --erp-panel-shadow: 0 14px 34px -22px rgba(15, 23, 42, 0.22);
+  --erp-text: #0f172a;
+  --erp-text-muted: #64748b;
+  --erp-track: rgba(148, 163, 184, 0.22);
+  --erp-hairline: rgba(148, 163, 184, 0.14);
+  background:
+    radial-gradient(1100px 560px at 4% -10%, rgba(59, 130, 246, 0.10), transparent 62%),
+    radial-gradient(900px 520px at 98% -6%, rgba(124, 58, 237, 0.08), transparent 58%),
+    linear-gradient(180deg, #f1f5fb 0%, #e9eef7 100%);
+}
+.dark .erp-shell {
+  --erp-panel-bg: linear-gradient(180deg, #121e33 0%, #0f1a2c 100%);
+  --erp-panel-border: rgba(148, 163, 184, 0.14);
+  --erp-panel-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --erp-text: #eef4ff;
+  --erp-text-muted: #8ea3c2;
+  --erp-track: rgba(148, 163, 184, 0.16);
+  --erp-hairline: rgba(148, 163, 184, 0.12);
+  background:
+    radial-gradient(1100px 560px at 4% -10%, rgba(59, 130, 246, 0.16), transparent 62%),
+    radial-gradient(900px 520px at 98% -6%, rgba(124, 58, 237, 0.13), transparent 58%),
+    radial-gradient(700px 420px at 50% 110%, rgba(14, 165, 233, 0.07), transparent 60%),
+    linear-gradient(180deg, #0b1322 0%, #090f1b 100%) !important;
+}
+.erp-shell > main { background: transparent !important; }
+
+/* --- Dark surfaces: rich navy gradient + hairline highlight --- */
+.dark .erp-shell .bg-white {
+  background-color: #111c2e !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 72px);
+}
+.dark .erp-shell :is(.rounded-xl, .rounded-2xl).bg-white {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  box-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.dark .erp-shell .shadow-sm,
+.dark .erp-shell .shadow-md {
+  box-shadow: 0 18px 38px -26px rgba(2, 6, 23, 0.9), 0 1px 0 rgba(255, 255, 255, 0.03) inset !important;
+}
+.dark .erp-shell .shadow-lg,
+.dark .erp-shell .shadow-xl {
+  box-shadow: 0 26px 54px -30px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.04) inset !important;
+}
+.dark .erp-shell .shadow-2xl {
+  box-shadow: 0 34px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(148, 163, 184, 0.14) !important;
+}
+
+/* --- Tables: unified dark header, hairlines, hover --- */
+.dark .erp-shell table thead,
+.dark .erp-shell table thead[class] {
+  background: rgba(148, 163, 184, 0.055) !important;
+}
+.dark .erp-shell table thead th,
+.dark .erp-shell table thead th[class] {
+  color: #8fa5c5 !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+  background: transparent !important;
+}
+.dark .erp-shell table thead th:hover { background: rgba(148, 163, 184, 0.06) !important; }
+.dark .erp-shell table tbody tr,
+.dark .erp-shell table tbody tr[class] { border-color: rgba(148, 163, 184, 0.08) !important; }
+.dark .erp-shell table tbody tr:hover,
+.dark .erp-shell table tbody tr[class]:hover { background: rgba(96, 165, 250, 0.06) !important; }
+.dark .erp-shell table tbody td { border-color: rgba(148, 163, 184, 0.075) !important; }
+.dark .erp-shell table tbody tr:last-child td { border-bottom-color: transparent !important; }
+
+/* --- Inputs, selects, textareas --- */
+.dark .erp-shell input:not([type="checkbox"]):not([type="radio"]),
+.dark .erp-shell textarea,
+.dark .erp-shell select {
+  background-color: rgba(8, 15, 28, 0.72) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  color: #e8f0fd !important;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+.dark .erp-shell input:not([type="checkbox"]):not([type="radio"]):focus,
+.dark .erp-shell textarea:focus,
+.dark .erp-shell select:focus {
+  border-color: #60a5fa !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+  outline: none !important;
+}
+.dark .erp-shell select option { background-color: #0f1a2c; color: #e8f0fd; }
+.erp-shell input[type="checkbox"],
+.erp-shell input[type="radio"] { accent-color: #3b82f6; }
+
+/* --- Status / badge tints readable on dark navy --- */
+.dark .erp-shell :is(.bg-green-100, .bg-emerald-100) { background-color: rgba(34, 197, 94, 0.14) !important; }
+.dark .erp-shell :is(.bg-red-100, .bg-rose-100) { background-color: rgba(248, 113, 113, 0.14) !important; }
+.dark .erp-shell :is(.bg-yellow-100, .bg-amber-100) { background-color: rgba(251, 191, 36, 0.14) !important; }
+.dark .erp-shell .bg-orange-100 { background-color: rgba(251, 146, 60, 0.15) !important; }
+.dark .erp-shell .bg-blue-100 { background-color: rgba(96, 165, 250, 0.15) !important; }
+.dark .erp-shell .bg-sky-100 { background-color: rgba(56, 189, 248, 0.15) !important; }
+.dark .erp-shell .bg-cyan-100 { background-color: rgba(34, 211, 238, 0.14) !important; }
+.dark .erp-shell .bg-teal-100 { background-color: rgba(45, 212, 191, 0.14) !important; }
+.dark .erp-shell :is(.bg-purple-100, .bg-violet-100) { background-color: rgba(167, 139, 250, 0.16) !important; }
+.dark .erp-shell .bg-indigo-100 { background-color: rgba(129, 140, 248, 0.16) !important; }
+.dark .erp-shell .bg-pink-100 { background-color: rgba(244, 114, 182, 0.15) !important; }
+.dark .erp-shell .bg-slate-100,
+.dark .erp-shell .bg-gray-100 { background-color: rgba(148, 163, 184, 0.12) !important; }
+
+.dark .erp-shell :is(.text-green-600, .text-green-700, .text-green-800, .text-emerald-600, .text-emerald-700) { color: #6ee7a8 !important; }
+.dark .erp-shell :is(.text-red-600, .text-red-700, .text-red-800, .text-rose-600, .text-rose-700) { color: #fca5a5 !important; }
+.dark .erp-shell :is(.text-yellow-600, .text-yellow-700, .text-yellow-800, .text-amber-600, .text-amber-700) { color: #fcd34d !important; }
+.dark .erp-shell .text-orange-600, .dark .erp-shell .text-orange-700 { color: #fdba74 !important; }
+.dark .erp-shell :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-sky-600, .text-sky-700) { color: #7cb8ff !important; }
+.dark .erp-shell .text-cyan-600, .dark .erp-shell .text-cyan-700 { color: #67e8f9 !important; }
+.dark .erp-shell .text-teal-600, .dark .erp-shell .text-teal-700 { color: #5eead4 !important; }
+.dark .erp-shell :is(.text-purple-600, .text-purple-700, .text-purple-800, .text-violet-600, .text-violet-700) { color: #c4b5fd !important; }
+.dark .erp-shell .text-indigo-600, .dark .erp-shell .text-indigo-700 { color: #a5b4fc !important; }
+.dark .erp-shell .text-pink-600, .dark .erp-shell .text-pink-700 { color: #f9a8d4 !important; }
+
+.dark .erp-shell :is(.border-emerald-200, .border-green-200) { border-color: rgba(34, 197, 94, 0.3) !important; }
+.dark .erp-shell :is(.border-red-200, .border-rose-200) { border-color: rgba(248, 113, 113, 0.3) !important; }
+.dark .erp-shell :is(.border-yellow-200, .border-amber-200) { border-color: rgba(251, 191, 36, 0.3) !important; }
+.dark .erp-shell .border-orange-200 { border-color: rgba(251, 146, 60, 0.3) !important; }
+.dark .erp-shell .border-blue-200 { border-color: rgba(96, 165, 250, 0.3) !important; }
+.dark .erp-shell :is(.border-purple-200, .border-violet-200) { border-color: rgba(167, 139, 250, 0.3) !important; }
+.dark .erp-shell .border-indigo-200 { border-color: rgba(129, 140, 248, 0.3) !important; }
+.dark .erp-shell :is(.border-teal-200, .border-cyan-200) { border-color: rgba(45, 212, 191, 0.3) !important; }
+
+/* --- Primary actions: gradient blue/green with soft glow --- */
+.erp-shell .bg-blue-600:not(.erp-no-grad) {
+  background-image: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  box-shadow: 0 10px 20px -10px rgba(37, 99, 235, 0.75);
+}
+.erp-shell .bg-green-600:not(.erp-no-grad) {
+  background-image: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+  box-shadow: 0 10px 20px -10px rgba(21, 128, 61, 0.7);
+}
+.erp-shell .bg-red-600:not(.erp-no-grad) {
+  background-image: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 10px 20px -10px rgba(185, 28, 28, 0.65);
+}
+.erp-shell .bg-purple-600:not(.erp-no-grad),
+.erp-shell .bg-indigo-600:not(.erp-no-grad) {
+  background-image: linear-gradient(135deg, #8b5cf6 0%, #4338ca 100%);
+  box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.65);
+}
+.erp-shell :is(.bg-blue-600, .bg-green-600, .bg-red-600, .bg-purple-600, .bg-indigo-600):hover { filter: brightness(1.07); }
+
+/* --- Scrollbars --- */
+.erp-shell ::-webkit-scrollbar { width: 10px; height: 10px; }
+.erp-shell ::-webkit-scrollbar-track { background: transparent; }
+.erp-shell ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.erp-shell ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); background-clip: content-box; }
+.dark .erp-shell ::-webkit-scrollbar-track { background: transparent; }
+.dark .erp-shell ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.dark .erp-shell ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); background-clip: content-box; }
+.dark .erp-shell ::selection { background: rgba(59, 130, 246, 0.38); color: #fff; }
+
+/* ================================================================
+   SHARED ERP UI CLASSES (used by redesigned pages)
+   ================================================================ */
+.erp-panel {
+  background: var(--erp-panel-bg);
+  border: 1px solid var(--erp-panel-border);
+  border-radius: 18px;
+  box-shadow: var(--erp-panel-shadow);
+  overflow: hidden;
+  min-width: 0;
+}
+.erp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--erp-panel-border);
+}
+.erp-panel-title { margin: 0; font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; color: var(--erp-text); }
+.erp-panel-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--erp-text-muted); }
+.erp-panel-body { padding: 20px; }
+
+.erp-kpi-grid { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.erp-kpi-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.erp-kpi-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.erp-kpi-grid.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1180px) {
+  .erp-kpi-grid, .erp-kpi-grid.cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .erp-kpi-grid, .erp-kpi-grid.cols-2, .erp-kpi-grid.cols-3, .erp-kpi-grid.cols-5 { grid-template-columns: 1fr; }
+}
+.erp-kpi {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 18px;
+  min-height: 130px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 36px -20px rgba(2, 8, 23, 0.55);
+  min-width: 0;
+}
+.erp-kpi::after {
+  content: "";
+  position: absolute;
+  right: -34px;
+  top: -46px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.11);
+  pointer-events: none;
+}
+.erp-kpi-blue { background: linear-gradient(135deg, #2f6bf5 0%, #1d4ed8 100%); }
+.erp-kpi-green { background: linear-gradient(135deg, #19a85a 0%, #15803d 100%); }
+.erp-kpi-amber { background: linear-gradient(135deg, #e58a0c 0%, #b45309 100%); }
+.erp-kpi-red { background: linear-gradient(135deg, #e5484d 0%, #b91c1c 100%); }
+.erp-kpi-violet { background: linear-gradient(135deg, #8b5cf6 0%, #5b21b6 100%); }
+.erp-kpi-teal { background: linear-gradient(135deg, #0ea5a5 0%, #0f766e 100%); }
+.erp-kpi-slate { background: linear-gradient(135deg, #3b4d6b 0%, #1e293b 100%); }
+.erp-kpi-copy { position: relative; z-index: 1; min-width: 0; }
+.erp-kpi-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255, 255, 255, 0.82); line-height: 1.35; }
+.erp-kpi-value { margin-top: 8px; font-size: clamp(24px, 2.2vw, 32px); font-weight: 750; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.erp-kpi-sub { margin-top: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.78); line-height: 1.4; }
+.erp-kpi-icon {
+  position: relative;
+  z-index: 1;
+  width: 50px;
+  height: 50px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.4);
+}
+
+.erp-chart-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .erp-chart-grid { grid-template-columns: 1fr; } }
+.erp-chart-grid > * { min-width: 0; }
+.erp-chart-wrap { width: 100%; height: 260px; min-width: 0; }
+.erp-chart-wrap.tall { height: 300px; }
+
+.erp-bar-list { display: grid; gap: 12px; }
+.erp-bar-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 56px; gap: 12px; align-items: center; font-size: 12.5px; }
+.erp-bar-label { color: var(--erp-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-bar-track { height: 10px; border-radius: 999px; background: var(--erp-track); overflow: hidden; }
+.erp-bar-fill { display: block; height: 100%; border-radius: 999px; min-width: 0; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.erp-bar-value { color: var(--erp-text); font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+.erp-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--erp-track);
+  border: 1px solid var(--erp-panel-border);
+  width: fit-content;
+  max-width: 100%;
+}
+.erp-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 8px 15px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--erp-text-muted);
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.erp-seg:hover { color: var(--erp-text); }
+.erp-seg-active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #fff !important;
+  box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.65);
+}
+
+.erp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--erp-panel-bg);
+  border: 1px solid var(--erp-panel-border);
+  box-shadow: var(--erp-panel-shadow);
+}
+.erp-toolbar .erp-search { position: relative; flex: 1 1 240px; min-width: 0; }
+.erp-toolbar .erp-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--erp-text-muted); pointer-events: none; }
+.erp-toolbar .erp-search input { padding-left: 36px !important; width: 100%; }
+.erp-toolbar :is(input, select) { min-height: 40px; }
+
+.erp-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 42px 20px; text-align: center; color: var(--erp-text-muted); }
+.erp-empty-icon { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--erp-track); color: var(--erp-text-muted); margin-bottom: 6px; }
+.erp-empty-title { font-size: 15px; font-weight: 650; color: var(--erp-text); }
+.erp-empty-text { font-size: 12.5px; max-width: 320px; }
+
+.erp-donut-wrap { position: relative; }
+.erp-donut-center { position: absolute; inset: 0 0 36px; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.erp-donut-center strong { display: block; font-size: 26px; font-weight: 750; line-height: 1.05; color: var(--erp-text); font-variant-numeric: tabular-nums; }
+.erp-donut-center span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--erp-text-muted); margin-top: 4px; }
+
+.erp-page-title { margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 750; letter-spacing: -0.025em; line-height: 1.15; color: var(--erp-text); }
+.erp-page-sub { margin: 6px 0 0; font-size: 13.5px; color: var(--erp-text-muted); }
+.erp-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #60a5fa; margin-bottom: 6px; }
+
+/* ================================================================
+   ERP DESIGN SYSTEM — v2.1 additions (status pills, rings, actions)
+   ================================================================ */
+.erp-shell { --erp-hole: #ffffff; }
+.dark .erp-shell { --erp-hole: #111c2e; }
+
+/* Generic dark surface/text fallbacks for legacy utility markup */
+.dark .erp-shell :where(.bg-gray-50, .bg-slate-50) { background-color: rgba(148, 163, 184, 0.06) !important; }
+.dark .erp-shell :where(.bg-gray-100, .bg-slate-100) { background-color: rgba(148, 163, 184, 0.1) !important; }
+.dark .erp-shell :where(.bg-gray-200, .bg-slate-200) { background-color: rgba(148, 163, 184, 0.14) !important; }
+.dark .erp-shell :where(.border-gray-200, .border-slate-200, .border-gray-300, .border-slate-300) { border-color: rgba(148, 163, 184, 0.16) !important; }
+.dark .erp-shell :where(.text-gray-900, .text-gray-800, .text-slate-900, .text-slate-800) { color: #eef4ff !important; }
+.dark .erp-shell :where(.text-gray-700, .text-gray-600, .text-slate-700) { color: #c3d2e8 !important; }
+.dark .erp-shell :where(.text-gray-500, .text-gray-400, .text-slate-500, .text-slate-400) { color: #8ea3c2 !important; }
+
+/* Status pills */
+.erp-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  white-space: nowrap; border: 1px solid transparent; line-height: 1.35;
+}
+.erp-pill-good { background: #eafaf0; color: #15803d; border-color: #bbf7d0; }
+.erp-pill-warn { background: #fff7e6; color: #b45309; border-color: #fde68a; }
+.erp-pill-bad { background: #fef1f2; color: #b91c1c; border-color: #fecaca; }
+.erp-pill-info { background: #eaf2ff; color: #1d4ed8; border-color: #bfdbfe; }
+.erp-pill-violet { background: #f3eeff; color: #6d28d9; border-color: #ddd6fe; }
+.erp-pill-neutral { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+.dark .erp-pill-good { background: rgba(34, 197, 94, 0.15); color: #86efac; border-color: rgba(34, 197, 94, 0.26); }
+.dark .erp-pill-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.28); }
+.dark .erp-pill-bad { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.28); }
+.dark .erp-pill-info { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.28); }
+.dark .erp-pill-violet { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3); }
+.dark .erp-pill-neutral { background: rgba(148, 163, 184, 0.12); color: #c3d2e8; border-color: rgba(148, 163, 184, 0.18); }
+
+/* Compact icon action buttons */
+.erp-icon-btn {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+  color: var(--erp-text-muted); border: 1px solid transparent; transition: all 0.15s ease; cursor: pointer;
+}
+.erp-icon-btn:hover { background: var(--erp-track); color: var(--erp-text); }
+.erp-icon-btn.info:hover { background: rgba(59, 130, 246, 0.14); color: #2563eb; }
+.erp-icon-btn.warn:hover { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.erp-icon-btn.danger:hover { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+.dark .erp-icon-btn.info:hover { color: #93c5fd; }
+.dark .erp-icon-btn.warn:hover { color: #fcd34d; }
+.dark .erp-icon-btn.danger:hover { color: #fca5a5; }
+.erp-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Graphical stock health card: ring + legend bars */
+.erp-health-card { display: grid; grid-template-columns: minmax(190px, 220px) minmax(0, 1fr); gap: 24px; align-items: center; }
+@media (max-width: 720px) { .erp-health-card { grid-template-columns: 1fr; gap: 18px; } }
+.erp-ring { position: relative; width: 168px; height: 168px; margin: 4px auto; }
+.erp-ring-visual { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14); }
+.erp-ring::after {
+  content: ""; position: absolute; inset: 24px; border-radius: 50%; background: var(--erp-hole);
+  box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.dark .erp-ring::after { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.erp-ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1; }
+.erp-ring-center strong { display: block; font-size: 28px; font-weight: 750; line-height: 1.05; color: var(--erp-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.erp-ring-center span { display: block; margin-top: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--erp-text-muted); }
+
+.erp-legend { display: grid; gap: 13px; }
+.erp-legend-row { display: grid; grid-template-columns: 10px minmax(78px, 112px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12.5px; }
+.erp-legend-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
+.erp-legend-label { color: var(--erp-text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-legend-value { color: var(--erp-text); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.erp-legend-value small { margin-left: 4px; font-size: 11px; font-weight: 500; color: var(--erp-text-muted); }
+
+/* Soft pastel summary tiles (light + dark aware) */
+.erp-soft-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+.erp-soft {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+  padding: 16px 18px; border-radius: 16px; border: 1px solid transparent;
+}
+.erp-soft-value { font-size: 24px; font-weight: 750; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.erp-soft-label { margin-top: 4px; font-size: 12px; font-weight: 600; opacity: 0.88; }
+.erp-soft-icon { width: 42px; height: 42px; flex: 0 0 auto; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.75); }
+.erp-soft-blue { background: linear-gradient(135deg, #e8f1ff, #d7e6ff); border-color: #bfd6ff; color: #1d4ed8; }
+.erp-soft-green { background: linear-gradient(135deg, #e9fbf1, #d3f6e2); border-color: #b3ecc9; color: #15803d; }
+.erp-soft-amber { background: linear-gradient(135deg, #fff7df, #ffeec2); border-color: #ffe2a0; color: #b45309; }
+.erp-soft-violet { background: linear-gradient(135deg, #f2edff, #e5dbff); border-color: #d6c7ff; color: #6d28d9; }
+.erp-soft-red { background: linear-gradient(135deg, #ffecef, #ffd9e0); border-color: #ffc2cd; color: #be123c; }
+.dark .erp-soft-blue { background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(37, 99, 235, 0.08)); border-color: rgba(96, 165, 250, 0.24); color: #93c5fd; }
+.dark .erp-soft-green { background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(21, 128, 61, 0.08)); border-color: rgba(74, 222, 128, 0.24); color: #86efac; }
+.dark .erp-soft-amber { background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(180, 83, 9, 0.08)); border-color: rgba(251, 191, 36, 0.24); color: #fcd34d; }
+.dark .erp-soft-violet { background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(109, 40, 217, 0.08)); border-color: rgba(167, 139, 250, 0.26); color: #c4b5fd; }
+.dark .erp-soft-red { background: linear-gradient(135deg, rgba(244, 63, 94, 0.16), rgba(190, 18, 60, 0.08)); border-color: rgba(251, 113, 133, 0.24); color: #fda4af; }
+.dark .erp-soft-icon { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
+
+/* Small chip / counter */
+.erp-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 650; color: var(--erp-text-muted);
+  background: var(--erp-track); border: 1px solid var(--erp-panel-border); white-space: nowrap;
+}
+.erp-chip strong { color: var(--erp-text); font-weight: 700; }
+
+/* Detail tiles (settings / profile) */
+.erp-detail-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.erp-detail-tile {
+  padding: 15px 16px; border-radius: 14px; min-width: 0;
+  background: color-mix(in srgb, var(--erp-track) 55%, transparent);
+  border: 1px solid var(--erp-panel-border);
+}
+.erp-detail-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.075em; color: var(--erp-text-muted); }
+.erp-detail-value { margin-top: 6px; font-size: 13.5px; font-weight: 550; line-height: 1.45; color: var(--erp-text); overflow-wrap: anywhere; }
+
+/* Section card spacing */
+.erp-section-stack { display: grid; gap: 18px; }
+
+/* Page-enter polish (opacity only: a transform here would make `fixed`
+   modals position against the page container instead of the viewport) */
+@keyframes erpFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.erp-shell main > div { animation: erpFadeIn 0.28s ease both; }
+@media (prefers-reduced-motion: reduce) { .erp-shell main > div { animation: none; } }
+
+/* Sortable table headers */
+.erp-shell th.sortable{cursor:pointer;user-select:none;transition:color .15s ease}
+.erp-shell th.sortable:hover{color:var(--erp-text)}
+.erp-shell .sort-ind{display:inline-block;margin-left:6px;font-size:9px;opacity:.4;vertical-align:middle}
+.erp-shell th[aria-sort="ascending"] .sort-ind,.erp-shell th[aria-sort="descending"] .sort-ind{opacity:.95;color:#60a5fa}
+
+/* DMR / general form field */
+.erp-field { display: grid; gap: 6px; min-width: 0; }
+.erp-field > span { font-size: 11px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--erp-text-muted); }
+.erp-field :is(input, select, textarea) { width: 100%; min-height: 40px; }

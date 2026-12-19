@@ -1,0 +1,93 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+.vercel
+.env*.local
+
+# Playwright / automation artifacts
+.playwright-mcp/
+simulation-videos/
+
+# Local runtime data (never commit)
+/storage/
+/backups/
+/docs/private/
+/data/
+/tmp/
+
+# Claude / AI tool dirs
+.claude/
+.superpowers/
+
+# Screenshot & debug images
+*.png
+admin-*.png
+login-*.png
+manager-*.png
+staff-*.png
+
+# Logs
+*.log
+
+# Ad-hoc debug / probe scripts at repo root (not part of the app)
+/check_memory.mjs
+/create_test_*.mjs
+/fix_*.mjs
+/provision_*.mjs
+/run_control*
+/run_next_build.bat
+/run_tsc.*
+/test_*.mjs
+/test_register.json
+/login_probe*.json
+/fp.json
+/query
+/tmp_*
+/tmp-*
+
+# AI tool worktrees / caches
+.kilo/
+
+# Runtime uploads (generated while the app runs, never commit)
+/public/uploads/**
+!/public/uploads/**/
+!/public/uploads/**/.gitkeep

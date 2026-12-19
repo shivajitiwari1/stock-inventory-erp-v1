@@ -1,0 +1,118 @@
+[
+  {
+    "route": "/",
+    "status": 200,
+    "finalUrl": "/",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/features",
+    "status": 200,
+    "finalUrl": "/features",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/industries",
+    "status": 200,
+    "finalUrl": "/industries",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/pricing",
+    "status": 200,
+    "finalUrl": "/pricing",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/about",
+    "status": 200,
+    "finalUrl": "/about",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/support",
+    "status": 200,
+    "finalUrl": "/support",
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "failedRequests": [
+      "401 /api/support/tickets"
+    ]
+  },
+  {
+    "route": "/contact",
+    "status": 200,
+    "finalUrl": "/contact",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/register",
+    "status": 200,
+    "finalUrl": "/register",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/login",
+    "status": 200,
+    "finalUrl": "/login",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/demo",
+    "status": 200,
+    "finalUrl": "/demo",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/privacy",
+    "status": 200,
+    "finalUrl": "/legal/privacy",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/terms",
+    "status": 200,
+    "finalUrl": "/legal/terms",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/subscription",
+    "status": 200,
+    "finalUrl": "/legal/subscription",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/refund",
+    "status": 200,
+    "finalUrl": "/legal/refund",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/cookie",
+    "status": 200,
+    "finalUrl": "/legal/cookie",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/legal/retention",
+    "status": 200,
+    "finalUrl": "/legal/retention",
+    "consoleErrors": [],
+    "failedRequests": []
+  }
+]

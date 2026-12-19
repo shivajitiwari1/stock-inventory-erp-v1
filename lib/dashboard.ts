@@ -1,0 +1,143 @@
+import { d1Query } from '@/lib/d1';
+
+export interface DashboardStats {
+  totalStock: number;
+  availableStock: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  lastUpdated: string;
+}
+
+export interface DashboardErpStats {
+  pendingApprovals: number;
+  openPurchaseOrders: number;
+  totalPurchaseOrders: number;
+  postedGrns: number;
+  totalGrns: number;
+  openMreqs: number;
+  totalPrs: number;
+  invoiceApprovedTotal: number;
+  pendingInvoices: number;
+  openCounts: number;
+  dmr: { lines: number; mrns: number; billTotal: number };
+}
+
+export interface DashboardData {
+  stats: DashboardStats;
+  erp: DashboardErpStats;
+  stockTrend: Array<{ date: string; quantity: number; product: string }>;
+  warehouseDistribution: Array<{ name: string; value: number }>;
+  recentMovements: Array<any>;
+  products: Array<any>;
+}
+
+/**
+ * Dashboard data, strictly company-scoped.
+ * Quantities are per inventory row and never summed across incompatible units.
+ */
+export const getDashboardData = async (companyId: string): Promise<DashboardData> => {
+  const products = await d1Query('SELECT * FROM products WHERE companyId = ?', [companyId]);
+  const inventory = await d1Query('SELECT * FROM inventory WHERE companyId = ?', [companyId]);
+  const movements = await d1Query('SELECT * FROM stock_movements WHERE companyId = ? ORDER BY createdAt DESC LIMIT 100', [companyId]);
+  const warehouses = await d1Query('SELECT * FROM warehouses WHERE companyId = ?', [companyId]);
+
+  const [erpRow] = await d1Query<Record<string, unknown>>(
+    `SELECT
+       (SELECT COUNT(*) FROM approval_requests  WHERE companyId = ? AND status = 'PENDING')                             AS pendingApprovals,
+       (SELECT COUNT(*) FROM purchase_orders    WHERE companyId = ? AND status IN ('ISSUED','PARTIAL_RECEIVED'))         AS openPurchaseOrders,
+       (SELECT COUNT(*) FROM purchase_orders    WHERE companyId = ?)                                                    AS totalPurchaseOrders,
+       (SELECT COUNT(*) FROM grn_receipts       WHERE companyId = ? AND status = 'POSTED')                              AS postedGrns,
+       (SELECT COUNT(*) FROM grn_receipts       WHERE companyId = ?)                                                    AS totalGrns,
+       (SELECT COUNT(*) FROM mreq_requests      WHERE companyId = ? AND status IN ('SUBMITTED','APPROVED'))              AS openMreqs,
+       (SELECT COUNT(*) FROM purchase_requisitions WHERE companyId = ?)                                                 AS totalPrs,
+       (SELECT COALESCE(SUM(totalAmount),0) FROM supplier_invoices WHERE companyId = ? AND status IN ('APPROVED','PAID')) AS invoiceApprovedTotal,
+       (SELECT COUNT(*) FROM supplier_invoices  WHERE companyId = ? AND status = 'SUBMITTED')                           AS pendingInvoices,
+       (SELECT COUNT(*) FROM stock_counts       WHERE companyId = ? AND status IN ('COUNTING','SUBMITTED'))              AS openCounts`,
+    Array(10).fill(companyId)
+  );
+  const [dmrRow] = await d1Query<Record<string, unknown>>(
+    `SELECT COUNT(*) AS lineCount, COUNT(DISTINCT r.legacyMrnNo) AS mrns, COALESCE(SUM(r.billAmount), 0) AS billTotal
+     FROM dmr_import_rows r JOIN dmr_import_batches b ON b.id = r.batchId
+     WHERE b.companyId = ?`,
+    [companyId]
+  );
+
+  const totalStock = inventory.reduce((sum: number, item: any) => sum + (item.totalQuantity || 0), 0);
+  const availableStock = inventory.reduce((sum: number, item: any) => sum + (item.availableQuantity || 0), 0);
+  const lowStockCount = inventory.reduce((count: number, item: any) => {
+    const product = products.find((p: any) => p.id === item.productId);
+    return count + ((product?.minQuantity ?? 0) > 0 && item.availableQuantity <= (product?.minQuantity ?? 0) && item.availableQuantity > 0 ? 1 : 0);
+  }, 0);
+  const outOfStockCount = inventory.filter((item: any) => item.availableQuantity === 0).length;
+
+  const warehouseDistributionMap = warehouses.reduce((map: any, wh: any) => {
+    const whStock = inventory
+      .filter((item: any) => item.warehouseId === wh.id)
+      .reduce((sum: number, item: any) => sum + (item.availableQuantity || 0), 0);
+    map[wh.name] = whStock;
+    return map;
+  }, {} as Record<string, number>);
+
+  const warehouseDistribution = Object.entries(warehouseDistributionMap)
+    .map(([name, value]) => ({ name, value: value as number }))
+    .sort((a, b) => b.value - a.value);
+
+  const stockTrend = inventory
+    .map((item: any) => {
+      const product = products.find((p: any) => p.id === item.productId);
+      return {
+        date: new Date(item.lastUpdated).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        quantity: item.availableQuantity,
+        product: product?.name || 'Unknown',
+      };
+    })
+    .slice(-6);
+
+  const recentMovements = movements
+    .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 8)
+    .map((movement: any) => {
+      const product = products.find((p: any) => p.id === movement.productId);
+      const warehouse = warehouses.find((w: any) => w.id === movement.warehouseId);
+      return {
+        ...movement,
+        productName: product?.name || 'Unknown Product',
+        sku: product?.sku || '',
+        warehouseName: warehouse?.name || movement.warehouseId || 'Unknown Warehouse',
+      };
+    });
+
+  return {
+    stats: {
+      totalStock,
+      availableStock,
+      lowStockCount,
+      outOfStockCount,
+      lastUpdated: inventory.reduce((latest: string, item: any) => {
+        const current = new Date(item.lastUpdated).toISOString();
+        return current > latest ? current : latest;
+      }, new Date(0).toISOString()),
+    },
+    erp: {
+      pendingApprovals: Number(erpRow?.pendingApprovals ?? 0),
+      openPurchaseOrders: Number(erpRow?.openPurchaseOrders ?? 0),
+      totalPurchaseOrders: Number(erpRow?.totalPurchaseOrders ?? 0),
+      postedGrns: Number(erpRow?.postedGrns ?? 0),
+      totalGrns: Number(erpRow?.totalGrns ?? 0),
+      openMreqs: Number(erpRow?.openMreqs ?? 0),
+      totalPrs: Number(erpRow?.totalPrs ?? 0),
+      invoiceApprovedTotal: Number(erpRow?.invoiceApprovedTotal ?? 0),
+      pendingInvoices: Number(erpRow?.pendingInvoices ?? 0),
+      openCounts: Number(erpRow?.openCounts ?? 0),
+      dmr: {
+        lines: Number(dmrRow?.lineCount ?? 0),
+        mrns: Number(dmrRow?.mrns ?? 0),
+        billTotal: Number(dmrRow?.billTotal ?? 0),
+      },
+    },
+    stockTrend,
+    warehouseDistribution,
+    recentMovements,
+    products,
+  };
+};

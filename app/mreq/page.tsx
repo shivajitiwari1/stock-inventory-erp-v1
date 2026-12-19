@@ -1,0 +1,262 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { FiPlus, FiX, FiSearch, FiCheck, FiSend, FiTrash2 } from 'react-icons/fi';
+import { useAuth } from '@/components/AuthContext';
+
+interface MreqRow {
+  id: string; docNo: string; projectSite: string | null; requestorName: string | null;
+  status: string; createdAt: string; itemCount: number;
+}
+interface MreqItem { id: string; productName: string; unit: string; requestedQty: string; approvedQty: string }
+interface ApprovalStep { stepNo: number; requiredRole: string; decision: string | null; approverName: string | null; comment: string | null }
+interface MreqDetail extends MreqRow { department: string | null; purpose: string | null; priority: string; items: MreqItem[]; approvals: ApprovalStep[] }
+interface Product { id: string; name: string; unitType: string }
+
+const STATUS_STYLES: Record<string, string> = {
+  DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+  SUBMITTED: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
+  APPROVED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  REJECTED: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  CANCELLED: 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-400',
+};
+
+export default function MreqPage() {
+  const { canDo } = useAuth();
+  const [rows, setRows] = useState<MreqRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<MreqDetail | null>(null);
+  const [message, setMessage] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [form, setForm] = useState({ projectSite: '', department: '', purpose: '', requiredDate: '' });
+  const [lines, setLines] = useState<Array<{ productId: string; requestedQty: string }>>([{ productId: '', requestedQty: '' }]);
+  const [saving, setSaving] = useState(false);
+
+  const fetchRows = useCallback(async () => {
+    setLoading(true);
+    try {
+      const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
+      if (search.trim()) sp.set('search', search.trim());
+      const res = await fetch(`/api/mreq?${sp}`);
+      const data = await res.json();
+      setRows(data.rows ?? []);
+      setTotal(data.total ?? 0);
+    } finally { setLoading(false); }
+  }, [page, search]);
+
+  useEffect(() => {
+    const t = setTimeout(fetchRows, 250);
+    return () => clearTimeout(t);
+  }, [fetchRows]);
+
+  useEffect(() => { fetch('/api/products').then((r) => r.json()).then(setProducts).catch(() => {}); }, []);
+
+  const openDetail = async (id: string) => {
+    const res = await fetch(`/api/mreq/${id}`);
+    if (res.ok) setDetail(await res.json());
+  };
+
+  const act = async (id: string, action: string) => {
+    setMessage('');
+    const res = await fetch(`/api/mreq/${id}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok) setMessage(data.error ?? 'Action failed');
+    else { setMessage(`MREQ ${action}: ${data.status}`); }
+    fetchRows();
+    if (detail?.id === id) openDetail(id);
+  };
+
+  const create = async () => {
+    setSaving(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/mreq', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          items: lines.filter((l) => l.productId && Number(l.requestedQty) > 0)
+            .map((l) => ({ productId: l.productId, requestedQty: Number(l.requestedQty) })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      setMessage(`Created ${data.docNo}`);
+      setShowCreate(false);
+      setLines([{ productId: '', requestedQty: '' }]);
+      setForm({ projectSite: '', department: '', purpose: '', requiredDate: '' });
+      fetchRows();
+    } finally { setSaving(false); }
+  };
+
+  const pages = Math.max(1, Math.ceil(total / 20));
+  const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Material Requisitions</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400">MREQ - request, approve, then issue material</p>
+        </div>
+        {canDo('mreq', 'add') && (
+          <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+            <FiPlus /> New Requisition
+          </button>
+        )}
+      </div>
+
+      {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+        <div className="relative max-w-md">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search MREQ no, requestor, site..." className={`${input} w-full pl-9`} />
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-2.5">MREQ No</th>
+                <th className="px-4 py-2.5">Site / Dept</th>
+                <th className="px-4 py-2.5">Requestor</th>
+                <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No requisitions yet</td></tr>
+                : rows.map((r) => (
+                  <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
+                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{[r.projectSite, (r as MreqRow & { department?: string }).department].filter(Boolean).join(' / ') || '—'}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.requestorName ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleString()}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
+          <span>Page {page} of {pages} · {total} total</span>
+          <div className="flex gap-2">
+            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Prev</button>
+            <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <h2 className="font-bold text-gray-800 dark:text-slate-100">New Material Requisition</h2>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
+                <input placeholder="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
+                <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
+                <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={input} />
+              </div>
+              <div className="space-y-2">
+                {lines.map((line, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <select value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={`${input} flex-1`}>
+                      <option value="">Select product…</option>
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <input type="number" min="0.0001" step="any" placeholder="Qty" value={line.requestedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, requestedQty: e.target.value } : l))} className={`${input} w-28`} />
+                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
+                  </div>
+                ))}
+                <button onClick={() => setLines([...lines, { productId: '', requestedQty: '' }])} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><FiPlus /> Add line</button>
+              </div>
+            </div>
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100">{detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{[detail.projectSite, detail.department, detail.purpose].filter(Boolean).join(' · ') || 'No details'}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.DRAFT}`}>{detail.status.replace(/_/g, ' ')}</span>
+                {detail.status === 'DRAFT' && canDo('mreq', 'edit') && (
+                  <button onClick={() => act(detail.id, 'submit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg"><FiSend /> Submit</button>
+                )}
+                {detail.status === 'SUBMITTED' && canDo('mreq', 'approve') && (
+                  <>
+                    <button onClick={() => act(detail.id, 'approve')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiCheck /> Approve</button>
+                    <button onClick={() => act(detail.id, 'reject')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg"><FiX /> Reject</button>
+                  </>
+                )}
+                {['DRAFT', 'SUBMITTED'].includes(detail.status) && canDo('mreq', 'edit') && (
+                  <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
+                )}
+              </div>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5">Unit</th><th className="py-1.5 text-right">Requested</th><th className="py-1.5 text-right">Approved</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                  {detail.items.map((i) => (
+                    <tr key={i.id}>
+                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName}</td>
+                      <td className="py-1.5 text-gray-500">{i.unit}</td>
+                      <td className="py-1.5 text-right">{Number(i.requestedQty)}</td>
+                      <td className="py-1.5 text-right">{Number(i.approvedQty)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-1">Approval history</h3>
+                {detail.approvals.length === 0 ? <p className="text-sm text-gray-400">Not submitted yet</p> : (
+                  <ul className="space-y-1 text-sm">
+                    {detail.approvals.map((s) => (
+                      <li key={s.stepNo} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
+                        <span className="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-slate-700 text-xs">{s.stepNo}</span>
+                        <span>{s.requiredRole}</span>
+                        <span className={s.decision === 'APPROVED' ? 'text-green-600' : s.decision === 'REJECTED' ? 'text-red-600' : 'text-yellow-600'}>{s.decision ?? 'pending'}</span>
+                        {s.approverName && <span className="text-gray-400">by {s.approverName}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

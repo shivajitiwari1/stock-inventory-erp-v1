@@ -1,0 +1,172 @@
+import { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import crypto from 'crypto';
+
+/**
+ * Central atomic stock posting service.
+ *
+ * All stock changes (GRN, MIS, returns, transfers, adjustments) must go through
+ * postStockEvent inside ONE InnoDB transaction on ONE connection. It:
+ *  - enforces idempotency (unique scope key + payload hash),
+ *  - locks the inventory row (SELECT ... FOR UPDATE),
+ *  - rejects negative buckets,
+ *  - keeps totalQuantity = available + reserved + damaged + lost,
+ *  - appends to the immutable stock_ledger and legacy stock_movements.
+ */
+
+export class StockError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+const BUCKET_COLUMNS: Record<string, string> = {
+  AVAILABLE: 'availableQuantity',
+  RESERVED: 'reservedQuantity',
+  DAMAGED: 'damagedQuantity',
+  LOST: 'lostQuantity',
+};
+
+export interface StockEventInput {
+  companyId: string;
+  productId: string;
+  warehouseId: string;
+  bucket?: keyof typeof BUCKET_COLUMNS;
+  qtyDelta: number;
+  unitCost?: number | null;
+  sourceType: string;
+  sourceId: string;
+  sourceLineId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+  /** Unique per logical operation, e.g. `GRN:${grnId}:${lineId}:POST`. */
+  idempotencyScope?: string | null;
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+}
+
+function assertFiniteQuantity(qty: number): void {
+  if (!Number.isFinite(qty) || qty === 0) throw new StockError(400, 'Quantity must be a non-zero finite number');
+  if (Math.abs(qty) > 1e12) throw new StockError(400, 'Quantity out of range');
+}
+
+export async function postStockEvent(
+  conn: PoolConnection,
+  input: StockEventInput
+): Promise<{ duplicate: boolean; ledgerId: string }> {
+  const bucket = input.bucket ?? 'AVAILABLE';
+  const column = BUCKET_COLUMNS[bucket];
+  if (!column) throw new StockError(400, `Unsupported bucket: ${bucket}`);
+  assertFiniteQuantity(input.qtyDelta);
+
+  // Idempotency: one effect per scope key; same key with a different payload is rejected.
+  if (input.idempotencyScope) {
+    const payloadHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify([
+        input.companyId, input.productId, input.warehouseId, bucket,
+        input.qtyDelta, input.sourceType, input.sourceId, input.sourceLineId ?? null,
+      ]))
+      .digest('hex');
+    try {
+      await conn.query(
+        'INSERT INTO idempotency_keys (id, scopeKey, payloadHash, status) VALUES (?, ?, ?, ?)',
+        [newId('idem'), input.idempotencyScope, payloadHash, 'DONE']
+      );
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code !== 'ER_DUP_ENTRY') throw err;
+      const [existing] = await conn.query<RowDataPacket[]>(
+        'SELECT payloadHash FROM idempotency_keys WHERE scopeKey = ?',
+        [input.idempotencyScope]
+      );
+      if (existing[0]?.payloadHash !== payloadHash) {
+        throw new StockError(409, 'Idempotency key reused with a different payload');
+      }
+      return { duplicate: true, ledgerId: '' };
+    }
+  }
+
+  // Ensure the balance row exists (safe under concurrency), then lock it.
+  await conn.query(
+    `INSERT INTO inventory (id, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
+     VALUES (?, ?, ?, 0, 0, 0, 0, 0, ?)
+     ON DUPLICATE KEY UPDATE id = id`,
+    [newId('inv'), input.productId, input.warehouseId, new Date().toISOString()]
+  );
+
+  const [locked] = await conn.query<RowDataPacket[]>(
+    `SELECT availableQuantity, reservedQuantity, damagedQuantity, lostQuantity
+     FROM inventory WHERE productId = ? AND warehouseId = ? FOR UPDATE`,
+    [input.productId, input.warehouseId]
+  );
+  const balance = locked[0];
+  if (!balance) throw new StockError(500, 'Inventory row missing after upsert');
+
+  const current = Number(balance[column] ?? 0);
+  const next = current + input.qtyDelta;
+  if (next < 0) {
+    throw new StockError(409, `Insufficient ${bucket.toLowerCase()} stock (have ${current}, need ${Math.abs(input.qtyDelta)})`);
+  }
+
+  // Assignment order matters: update the bucket first, then recompute total from new values.
+  await conn.query(
+    `UPDATE inventory
+     SET ${column} = ${column} + ?,
+         totalQuantity = availableQuantity + reservedQuantity + damagedQuantity + lostQuantity,
+         lastUpdated = ?
+     WHERE productId = ? AND warehouseId = ?`,
+    [input.qtyDelta, new Date().toISOString(), input.productId, input.warehouseId]
+  );
+
+  // Legacy movement row (existing UI/reports read this table).
+  await conn.query(
+    `INSERT INTO stock_movements (id, companyId, productId, warehouseId, type, quantity, reason, reference, performedBy, notes, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [newId('mv'), input.companyId, input.productId, input.warehouseId, input.sourceType,
+     Math.abs(input.qtyDelta), bucket, input.sourceId, input.actorName ?? null, null, new Date().toISOString()]
+  );
+
+  const ledgerId = newId('led');
+  await conn.query(
+    `INSERT INTO stock_ledger (id, companyId, productId, warehouseId, bucket, qtyDelta, unitCost, sourceType, sourceId, sourceLineId, event, actorId, actorName)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'POST', ?, ?)`,
+    [ledgerId, input.companyId, input.productId, input.warehouseId, bucket, input.qtyDelta,
+     input.unitCost ?? null, input.sourceType, input.sourceId, input.sourceLineId ?? null,
+     input.actorId ?? null, input.actorName ?? null]
+  );
+
+  return { duplicate: false, ledgerId };
+}
+
+/** Balance-vs-ledger reconciliation for one product/warehouse pair. */
+export async function reconcileStock(
+  conn: PoolConnection,
+  opts: { companyId: string; productId: string; warehouseId: string }
+): Promise<{ ok: boolean; diffs: Record<string, { balance: number; ledger: number }> }> {
+  const [balances] = await conn.query<RowDataPacket[]>(
+    `SELECT availableQuantity, reservedQuantity, damagedQuantity, lostQuantity
+     FROM inventory WHERE productId = ? AND warehouseId = ?`,
+    [opts.productId, opts.warehouseId]
+  );
+  const [ledger] = await conn.query<RowDataPacket[]>(
+    `SELECT bucket, COALESCE(SUM(qtyDelta), 0) AS total FROM stock_ledger
+     WHERE companyId = ? AND productId = ? AND warehouseId = ?
+     GROUP BY bucket`,
+    [opts.companyId, opts.productId, opts.warehouseId]
+  );
+
+  const map: Record<string, string> = {
+    AVAILABLE: 'availableQuantity', RESERVED: 'reservedQuantity',
+    DAMAGED: 'damagedQuantity', LOST: 'lostQuantity',
+  };
+  const ledgerTotals = Object.fromEntries(ledger.map((l) => [l.bucket, Number(l.total)]));
+  const diffs: Record<string, { balance: number; ledger: number }> = {};
+  for (const [bucket, col] of Object.entries(map)) {
+    const balance = Number(balances[0]?.[col] ?? 0);
+    const led = ledgerTotals[bucket] ?? 0;
+    if (Math.abs(balance - led) > 1e-6) diffs[bucket] = { balance, ledger: led };
+  }
+  return { ok: Object.keys(diffs).length === 0, diffs };
+}

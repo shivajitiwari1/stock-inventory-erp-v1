@@ -1,0 +1,4 @@
+﻿'use client';
+export default function RetentionPage(){
+  return <div className="space-y-4"><div><h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Deleted Company Retention</h1><p className="text-sm text-gray-500">Retention lifecycle for deleted company databases/backups.</p></div><div className="bg-white dark:bg-slate-800 border rounded-xl p-6 text-sm text-gray-700 dark:text-slate-300 space-y-2"><p><span className="font-semibold">Policy:</span> Deleted company data is retained for 6 calendar months before permanent cleanup (per master spec).</p><p><span className="font-semibold">Current local state:</span> No deleted-company retention jobs are scheduled in this local dev environment.</p><p><span className="font-semibold">Safety:</span> Real deletion/purge is disabled by default in development. Destructive cleanup requires explicit operational approval.</p></div></div>;
+}

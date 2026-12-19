@@ -1,0 +1,473 @@
+[
+  {
+    "route": "/dashboard",
+    "status": 200,
+    "finalUrl": "/dashboard",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/approvals",
+    "status": 200,
+    "finalUrl": "/approvals",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/pending-approvals",
+    "status": 200,
+    "finalUrl": "/pending-approvals",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/approval-history",
+    "status": 200,
+    "finalUrl": "/approval-history",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/mreq",
+    "status": 200,
+    "finalUrl": "/mreq",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/pr",
+    "status": 200,
+    "finalUrl": "/pr",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/rfq",
+    "status": 200,
+    "finalUrl": "/rfq",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/quotations",
+    "status": 200,
+    "finalUrl": "/quotations",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/quotation-comparison",
+    "status": 200,
+    "finalUrl": "/quotation-comparison",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/po",
+    "status": 200,
+    "finalUrl": "/po",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/purchase-return",
+    "status": 200,
+    "finalUrl": "/purchase-return",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/gate-entry",
+    "status": 200,
+    "finalUrl": "/gate-entry",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/mrn",
+    "status": 200,
+    "finalUrl": "/mrn",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/grn",
+    "status": 200,
+    "finalUrl": "/grn",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/quality-inspection",
+    "status": 200,
+    "finalUrl": "/quality-inspection",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/inventory",
+    "status": 200,
+    "finalUrl": "/inventory",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/stock-ledger",
+    "status": 200,
+    "finalUrl": "/stock-ledger",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/reservations",
+    "status": 200,
+    "finalUrl": "/reservations",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/stock-transfers",
+    "status": 200,
+    "finalUrl": "/stock-transfers",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/physical-verification",
+    "status": 200,
+    "finalUrl": "/physical-verification",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/stock-adjustment",
+    "status": 200,
+    "finalUrl": "/stock-adjustment",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/scrap-management",
+    "status": 200,
+    "finalUrl": "/scrap-management",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/stock-issues",
+    "status": 200,
+    "finalUrl": "/stock-issues",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/material-return",
+    "status": 200,
+    "finalUrl": "/material-return",
+    "consoleErrors": [
+      "Failed to load data: TypeError: Failed to fetch\n    at AuthProvider.useEffect (http://127.0.0.1:3000/_next/static/chunks/_0cmr7uz._.js:153:36)\n    at StockIssuesPage.useEffect (http://127.0.0.1:3000/_next/static/chunks/app_stock-issues_page_tsx_0ccv_7.._.js:73:17)\n    at Object.react_stack_bottom_frame (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:15087:22)\n    at runWithFiberInDEV (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:965:74)\n    at commitHookEffectListMount (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:7255:167)\n    at commitHookPassiveMountEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:7290:60)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8779:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8793:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)\n    at reconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8778:17)\n    at recursivelyTraverseReconnectPassiveEffects (http://127.0.0.1:3000/_next/static/chunks/node_modules_next_dist_compiled_react-dom_058-ah~._.js:8766:13)"
+    ],
+    "failedRequests": []
+  },
+  {
+    "route": "/consumption",
+    "status": 200,
+    "finalUrl": "/consumption",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/upload-receipt",
+    "status": 200,
+    "finalUrl": "/upload-receipt",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/ocr",
+    "status": 200,
+    "finalUrl": "/ocr",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/dashboard",
+    "status": 200,
+    "finalUrl": "/dmr/dashboard",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr",
+    "status": 200,
+    "finalUrl": "/dmr",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/import",
+    "status": 200,
+    "finalUrl": "/dmr/import",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/import-history",
+    "status": 200,
+    "finalUrl": "/dmr/import-history",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/reconciliation",
+    "status": 200,
+    "finalUrl": "/dmr/reconciliation",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/exceptions",
+    "status": 200,
+    "finalUrl": "/dmr/exceptions",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/mapping",
+    "status": 200,
+    "finalUrl": "/dmr/mapping",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/dmr/reports",
+    "status": 200,
+    "finalUrl": "/dmr/reports",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/supplier-invoices",
+    "status": 200,
+    "finalUrl": "/supplier-invoices",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/reports",
+    "status": 200,
+    "finalUrl": "/reports",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/purchase-reports",
+    "status": 200,
+    "finalUrl": "/purchase-reports",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/stock-valuation",
+    "status": 200,
+    "finalUrl": "/stock-valuation",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/supplier-reports",
+    "status": 200,
+    "finalUrl": "/supplier-reports",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/project-consumption",
+    "status": 200,
+    "finalUrl": "/project-consumption",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/gst-freight-reports",
+    "status": 200,
+    "finalUrl": "/gst-freight-reports",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/products",
+    "status": 200,
+    "finalUrl": "/products",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=categories",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=categories",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/uoms",
+    "status": 200,
+    "finalUrl": "/uoms",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=brands",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=brands",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/contractors",
+    "status": 200,
+    "finalUrl": "/contractors",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/suppliers",
+    "status": 200,
+    "finalUrl": "/suppliers",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/warehouses",
+    "status": 200,
+    "finalUrl": "/warehouses",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=bins",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=bins",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/projects",
+    "status": 200,
+    "finalUrl": "/projects",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/departments",
+    "status": 200,
+    "finalUrl": "/departments",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=cost_centres",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=cost_centres",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=taxes",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=taxes",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=payment-terms",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=payment-terms",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/users",
+    "status": 200,
+    "finalUrl": "/users",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/roles",
+    "status": 200,
+    "finalUrl": "/admin/roles",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/approval-config",
+    "status": 200,
+    "finalUrl": "/approval-config",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/sequences",
+    "status": 200,
+    "finalUrl": "/admin/sequences",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/company-settings",
+    "status": 200,
+    "finalUrl": "/company-settings",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/admin/masters?entity=financial_years",
+    "status": 200,
+    "finalUrl": "/admin/masters?entity=financial_years",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/backup-restore",
+    "status": 200,
+    "finalUrl": "/backup-restore",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/audit-logs",
+    "status": 200,
+    "finalUrl": "/audit-logs",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/company-settings?tab=subscription",
+    "status": 200,
+    "finalUrl": "/company-settings?tab=subscription",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/company-settings?tab=usage",
+    "status": 200,
+    "finalUrl": "/company-settings?tab=usage",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/company-support",
+    "status": 200,
+    "finalUrl": "/company-support",
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  {
+    "route": "/company-settings?tab=profile",
+    "status": 200,
+    "finalUrl": "/company-settings?tab=profile",
+    "consoleErrors": [],
+    "failedRequests": []
+  }
+]

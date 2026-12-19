@@ -1,0 +1,46 @@
+import {NextRequest,NextResponse} from 'next/server'
+import {safeRequest,tenantActor,platformActor,cookie} from '@/lib/session'
+import {Rejection,failure} from '@/lib/controlDb'
+import {PAGE_ROUTE_RULES,matchRule} from '@/lib/routePermissions'
+import {can} from '@/lib/rbac'
+import {rateLimit} from '@/lib/rateLimit'
+
+const publicPaths=['/','/login','/forgot-password','/reset-password','/features','/pricing','/register','/industries','/demo','/about','/support','/contact','/super-admin/login','/robots.txt','/sitemap.xml','/icon.svg','/favicon.ico','/api/auth/login','/api/auth/forgot-password','/api/auth/reset-password','/api/public/contact','/api/public/demo','/api/public/content','/api/public/register','/api/platform/login','/api/platform/mfa']
+const aliases:Record<string,string>={overview:'dashboard',admins:'audit',tickets:'support',pricing:'plans',payments:'billing',invoices:'billing',revenue:'billing',databases:'health',usage:'health',retention:'backups',announcements:'branding'}
+export async function proxy(r:NextRequest){
+ const p=r.nextUrl.pathname
+ const redirect=(url:string)=>NextResponse.redirect(new URL(url,r.url))
+ const platform=p.startsWith('/super-admin/')||p.startsWith('/api/platform/')
+ const api=p.startsWith('/api/')
+ try{
+  safeRequest(r)
+  if([...r.headers.keys()].some(k=>/^x-(user-|company-|tenant-|portal$|database)/i.test(k)))return NextResponse.json({error:'Untrusted identity headers'},{status:403})
+  if(api&&!rateLimit('api',900,60000).ok)return NextResponse.json({error:'Too many requests'},{status:429})
+  if(p==='/superadmin'||p==='/super-admin')return redirect('/super-admin/dashboard')
+  if(p.startsWith('/superadmin/')){
+   const leaf=p.slice(12)
+   return redirect('/super-admin/'+(Object.hasOwn(aliases,leaf)?aliases[leaf]:leaf)+r.nextUrl.search)
+  }
+  if(!publicPaths.includes(p)&&!p.startsWith('/legal/')){
+   if(api){
+    if(/^\/api\/(migrate|admin\/(companies|backups|website|cost-settings|metrics|ocr-settings)|platform\/(admins|audit-logs))(\/|$)/.test(p))return NextResponse.json({error:'Not found'},{status:404})
+    if(!r.cookies.has(cookie(platform?'platform':'tenant')))return NextResponse.json({error:'Sign in required'},{status:401})
+   }else if(platform)await platformActor(r)
+   else{
+    const c=await tenantActor(r)
+    const rule=matchRule(p,PAGE_ROUTE_RULES)
+    const profile=p==='/company-settings'&&r.nextUrl.searchParams.get('tab')==='profile'
+    if(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey)))return new NextResponse('Access denied',{status:403})
+   }
+  }
+  const res=NextResponse.next()
+  if(api||!publicPaths.includes(p))res.headers.set('Cache-Control','private, no-store')
+  return res
+ }catch(e){
+  if(api||!(e instanceof Rejection)||e.message==='Invalid origin')return failure(e)
+  if(e.status===428)return redirect('/change-password')
+  return redirect(platform?'/super-admin/login':'/login')
+ }
+}
+export const config={matcher:['/((?!_next/static|_next/image|_next/webpack-hmr).*)']}
+
