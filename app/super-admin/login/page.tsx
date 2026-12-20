@@ -10,7 +10,7 @@ export default function Login(){
  const [codes,setCodes]=useState<string[]>([])
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
- const [useEmail,setUseEmail]=useState(false)
+ const [useEmail,setUseEmail]=useState(true)
 
  async function submit(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setError('')

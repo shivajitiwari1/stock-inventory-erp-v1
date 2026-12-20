@@ -54,7 +54,11 @@ async function run(sql) {
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 const passwordHash = await bcrypt.hash(password, 12);
 
-const modules = ['dashboard', 'masters', 'users', 'backup', 'support', 'approvals', 'warehouses', 'inventory'];
+const modules = [
+  'dashboard', 'masters', 'users', 'backup', 'support', 'notifications', 'approvals', 'warehouses',
+  'inventory', 'suppliers', 'mreq', 'pr', 'rfq', 'po', 'grn', 'mrn', 'gate-entry', 'quality', 'mis',
+  'mrtn', 'transfers', 'adjustments', 'counts', 'purchase-returns', 'invoices', 'dmr', 'reports', 'ocr',
+];
 const terms = {
   name: 'Starter', planKey: 'STARTER', currency: 'INR', monthlyPrice: '2999.00', annualPrice: '29990.00',
   gstPercent: '18', trialDays: 14, modulesJson: JSON.stringify(modules), featuresJson: JSON.stringify(modules),

@@ -12,11 +12,11 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   const resetAt = new Date(Date.now() + windowMs).toISOString().slice(0, 19).replace('T', ' ');
   try {
     const [row] = await query<{ count: number; resetAt: string }>(
-      `INSERT INTO rate_limits(bucket, count, "resetAt") VALUES (?, 1, ?)
-       ON CONFLICT ("bucket") DO UPDATE SET
-         count = CASE WHEN rate_limits."resetAt" <= utc_timestamp() THEN 1 ELSE rate_limits.count + 1 END,
-         "resetAt" = CASE WHEN rate_limits."resetAt" <= utc_timestamp() THEN EXCLUDED."resetAt" ELSE rate_limits."resetAt" END
-       RETURNING count, "resetAt"`,
+      `INSERT INTO rate_limits(bucket, count, resetAt) VALUES (?, 1, ?)
+       ON CONFLICT (bucket) DO UPDATE SET
+         count = CASE WHEN rate_limits.resetAt <= utc_timestamp() THEN 1 ELSE rate_limits.count + 1 END,
+         resetAt = CASE WHEN rate_limits.resetAt <= utc_timestamp() THEN EXCLUDED.resetAt ELSE rate_limits.resetAt END
+       RETURNING count, resetAt`,
       [bucket, resetAt]
     );
     if (row && Number(row.count) > limit) {

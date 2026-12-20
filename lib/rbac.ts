@@ -47,7 +47,8 @@ export function handleApiError(err: unknown): NextResponse {
       { status }
     );
   }
-  console.error('API error:', (err as {code?: string})?.code ?? 'unknown');
+  const pg = err as { code?: string; message?: string; detail?: string; constraint?: string };
+  console.error('API error:', pg?.code ?? 'unknown', pg?.message ?? '', pg?.detail ?? '', pg?.constraint ?? '');
   return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
 }
 

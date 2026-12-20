@@ -29,7 +29,7 @@ async function runGET(
     const ext = path.extname(key).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    const [prefix] = segments;
+    const prefix = segments[1];
     if (prefix === 'receipts') {
       const [receipt] = await d1Query('select id from supply_receipts where receiptFile = ? and companyId = ?', ['/api/files/' + key, user.companyId]);
       if (!receipt) return NextResponse.json({ error: 'Not found' }, { status: 404 });

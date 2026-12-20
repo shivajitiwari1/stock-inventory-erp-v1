@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { d1Query, d1Run } from '@/lib/d1'
+import { context } from '@/lib/controlDb'
 
 interface AuditEntry {
   action: 'CREATE' | 'UPDATE' | 'DELETE'
@@ -31,12 +32,15 @@ export async function getAuditUser(request: NextRequest): Promise<{ userId: stri
 
 export async function writeAuditLog(entry: AuditEntry): Promise<void> {
   const id = `${Date.now()}${Math.random().toString(36).slice(2)}`
+  let companyId: string | null = null
+  try { companyId = context().user.companyId } catch { /* outside tenant context */ }
   try {
     await d1Run(
-      `INSERT INTO audit_logs (id, action, entityType, entityId, userId, userName, changes, timestamp, ipAddress, details)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (id, companyId, action, entityType, entityId, userId, userName, changes, timestamp, ipAddress, details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
+        companyId,
         entry.action,
         entry.entityType,
         entry.entityId,

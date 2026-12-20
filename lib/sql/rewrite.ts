@@ -246,7 +246,11 @@ export function rewrite(sql: string, params: SqlParam[], schema: string): Rewrit
     if (tok.t === 'iparam') {
       // mysql2 identifier placeholder: an array expands to a quoted column list.
       const val = params[paramIndex++];
-      if (Array.isArray(val)) out.push(val.map((v) => quoteIdent(String(v))).join(', '));
+      if (expectTable) {
+        expectTable = false;
+        const qualify = (v: unknown) => quoteIdent(schema) + '.' + quoteIdent(String(v).toLowerCase());
+        out.push(Array.isArray(val) ? val.map(qualify).join(', ') : qualify(val));
+      } else if (Array.isArray(val)) out.push(val.map((v) => quoteIdent(String(v))).join(', '));
       else out.push(quoteIdent(String(val)));
       continue;
     }

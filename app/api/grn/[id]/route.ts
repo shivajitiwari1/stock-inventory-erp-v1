@@ -120,9 +120,9 @@ async function runPOST(request: NextRequest, { params }: { params: Promise<{ id:
 
       // Audit entry in the same transaction.
       await conn.query(
-        `INSERT INTO audit_logs (id, action, entityType, entityId, userId, userName, changes, timestamp, details)
-         VALUES (?, 'POST', 'GRN', ?, ?, ?, ?, ?, ?)`,
-        [newId('aud'), id, user.id, user.name, JSON.stringify({ status: { from: 'DRAFT', to: 'POSTED' } }),
+        `INSERT INTO audit_logs (id, companyId, action, entityType, entityId, userId, userName, changes, timestamp, details)
+         VALUES (?, ?, 'POST', 'GRN', ?, ?, ?, ?, ?, ?)`,
+        [newId('aud'), user.companyId, id, user.id, user.name, JSON.stringify({ status: { from: 'DRAFT', to: 'POSTED' } }),
          new Date().toISOString(), `GRN posted with ${items.length} line(s)`]
       );
 

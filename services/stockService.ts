@@ -90,10 +90,10 @@ export async function postStockEvent(
 
   // Ensure the balance row exists (safe under concurrency), then lock it.
   await conn.query(
-    `INSERT INTO inventory (id, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
-     VALUES (?, ?, ?, 0, 0, 0, 0, 0, ?)
+    `INSERT INTO inventory (id, companyId, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
+     VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?)
      ON CONFLICT DO NOTHING`,
-    [newId('inv'), input.productId, input.warehouseId, new Date().toISOString()]
+    [newId('inv'), input.companyId, input.productId, input.warehouseId, new Date().toISOString()]
   );
 
   const [locked] = await conn.query<RowDataPacket[]>(

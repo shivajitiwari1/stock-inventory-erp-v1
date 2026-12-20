@@ -86,5 +86,9 @@ eq('identifier placeholder + array expansion',
   'insert into site_plans(id,??) values(?,?)', [['planKey', 'monthlyPrice'], 'p', 1], P,
   'insert into "platform"."site_plans"("id","planKey", "monthlyPrice") values($1,$2)');
 
+eq('identifier placeholder after FROM is schema qualified',
+  "select count(*) n from ?? where status='ACTIVE'", ['warehouses'], T,
+  'select count(*) "n" from "erp_tenant_acme_1f03f6cb"."warehouses" where "status"=\'ACTIVE\'');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

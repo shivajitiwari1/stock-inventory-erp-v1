@@ -38,9 +38,9 @@ async function authorize(r:NextRequest,c:Context){
   if(r.headers.get('content-type')?.startsWith('multipart/form-data')){
    // Storage usage from document metadata (the bucket is the only file store).
    const [usage]=await query(`select
-     coalesce((select sum("sizeBytes") from receipt_attachments where "companyId"=?),0)
-    +coalesce((select sum("sizeBytes") from ocr_documents where "companyId"=?),0)
-    +coalesce((select sum(d."fileSize") from mrn_documents d join mrn_receipts m on m.id=d."mrnId" where m."companyId"=?),0) used`,
+     coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
+    +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
+    +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0) used`,
     [c.company.id,c.company.id,c.company.id],c.db)
    check(Number(usage.used)+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
    if(p.startsWith('/api/ocr')){
@@ -52,7 +52,7 @@ async function authorize(r:NextRequest,c:Context){
  check(can(c.user,rule.page,action))
  if(p==='/api/analytics/dmr')check(c.modules.includes('dmr'))
  if(p.includes('/attachments'))check(c.modules.includes('mrn'))
- if(p.startsWith('/api/files/'))check(can(c.user,rule.page,'download'))
+ if(p.startsWith('/api/files/'))check(can(c.user,rule.page,'view'))
 }
 
 // Hold the registry row through each write. Suspension, quota allocation and

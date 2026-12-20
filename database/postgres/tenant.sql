@@ -67,7 +67,7 @@ CREATE TABLE "audit_logs" (
   "timestamp" extensions.citext NOT NULL,
   "ipAddress" extensions.citext,
   "details" extensions.citext,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_audit_logs" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_audit_logs_idx_audit_company" ON "audit_logs" ("companyId");
@@ -197,7 +197,7 @@ CREATE TABLE "contractors" (
   "company" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_contractors" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_contractors_idx_contractors_company" ON "contractors" ("companyId");
@@ -473,7 +473,7 @@ CREATE TABLE "inventory" (
   "damagedQuantity" integer DEFAULT 0,
   "lostQuantity" integer DEFAULT 0,
   "lastUpdated" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_inventory" PRIMARY KEY ("id"),
   CONSTRAINT "uq_inventory_uq_inventory_product_wh" UNIQUE ("productId", "warehouseId")
 );
@@ -660,7 +660,7 @@ CREATE TABLE "notifications" (
   "createdByName" extensions.citext,
   "dismissedBy" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_notifications" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_notifications_idx_notifications_company" ON "notifications" ("companyId");
@@ -816,7 +816,7 @@ CREATE TABLE "products" (
   "supplierName" extensions.citext DEFAULT '',
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_products" PRIMARY KEY ("id"),
   CONSTRAINT "uq_products_uq_products_company_sku" UNIQUE ("companyId", "sku")
 );
@@ -1101,7 +1101,7 @@ CREATE TABLE "roles" (
   "permissions" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_roles" PRIMARY KEY ("id"),
   CONSTRAINT "uq_roles_uq_roles_key" UNIQUE ("key")
 );
@@ -1199,7 +1199,7 @@ CREATE TABLE "stock_issues" (
   "issueDate" extensions.citext NOT NULL,
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_stock_issues" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_issues_idx_issues_company" ON "stock_issues" ("companyId");
@@ -1241,7 +1241,7 @@ CREATE TABLE "stock_movements" (
   "performedBy" extensions.citext,
   "notes" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_stock_movements" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_movements_idx_movements_company" ON "stock_movements" ("companyId");
@@ -1292,7 +1292,7 @@ CREATE TABLE "stock_transfers" (
   "quantity" integer NOT NULL,
   "status" extensions.citext DEFAULT 'PENDING',
   "date" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_stock_transfers" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_transfers_idx_transfers_company" ON "stock_transfers" ("companyId");
@@ -1379,7 +1379,7 @@ CREATE TABLE "suppliers" (
   "country" extensions.citext,
   "status" extensions.citext DEFAULT 'ACTIVE',
   "createdAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_suppliers" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_suppliers_idx_suppliers_company" ON "suppliers" ("companyId");
@@ -1397,7 +1397,7 @@ CREATE TABLE "supply_receipts" (
   "items" extensions.citext,
   "receiptFile" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   CONSTRAINT "pk_supply_receipts" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_supply_receipts_idx_receipts_company" ON "supply_receipts" ("companyId");
@@ -1493,7 +1493,7 @@ CREATE TABLE "warehouses" (
   "status" extensions.citext DEFAULT 'ACTIVE',
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
-  "companyId" extensions.citext DEFAULT 'company_medhavya' NOT NULL,
+  "companyId" extensions.citext NOT NULL,
   "archivedAt" extensions.citext,
   CONSTRAINT "pk_warehouses" PRIMARY KEY ("id")
 );
