@@ -10,6 +10,7 @@
  */
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { normalizeStorageUrl } from './storageConfig';
 
 export const BUCKET = process.env.SUPABASE_DOCUMENTS_BUCKET || 'erp-documents';
 export const DOCUMENT_TYPES = new Set(['receipts', 'mrn', 'ocr', 'invoice', 'po', 'mis', 'dmr', 'imports', 'misc']);
@@ -32,9 +33,9 @@ const MIME: Record<string, string> = {
 let client: SupabaseClient | null = null;
 
 export function storage(): SupabaseClient {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error('Supabase Storage is not configured');
+  const url = normalizeStorageUrl(process.env.SUPABASE_URL);
+  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (!key) throw new Error('Supabase Storage secret key is not configured');
   client ??= createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return client;
 }

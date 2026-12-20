@@ -12,7 +12,14 @@ async function runGET(request: NextRequest, { params }: { params: Promise<{ id: 
     requirePermission(user, 'grn', 'view');
     const { id } = await params;
 
-    const [header] = await d1Query('SELECT * FROM grn_receipts WHERE id = ? AND companyId = ?', [id, user.companyId]);
+    const [header] = await d1Query(
+      `SELECT g.*, w.name AS warehouseName, p.docNo AS poDocNo
+       FROM grn_receipts g
+       LEFT JOIN warehouses w ON w.id = g.warehouseId AND w.companyId = g.companyId
+       LEFT JOIN purchase_orders p ON p.id = g.poId AND p.companyId = g.companyId
+       WHERE g.id = ? AND g.companyId = ?`,
+      [id, user.companyId]
+    );
     if (!header) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const [company] = await d1Query(
       'SELECT name, legalName, address, city, state, pincode, gstin, phone, email FROM companies WHERE id = ?',
