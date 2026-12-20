@@ -16,17 +16,19 @@
 .platform .stack{display:grid;gap:12px}
 .platform .side{position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;width:282px;padding:18px 14px;background:linear-gradient(180deg,#0b1326,#0f1a31);color:#e6efff;--card:#14213a;--line:#2a3a5a;z-index:50;border-right:1px solid #22314f;box-shadow:8px 0 30px rgba(0,0,0,.12)}
 .platform .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px;margin-bottom:6px;border-bottom:1px solid #243250;color:#f3f7ff;font-weight:650;letter-spacing:-.01em}
-.platform .brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#2f6bf5,#7a4ae2);box-shadow:0 8px 18px rgba(47,107,245,.35);flex:0 0 auto}
-.platform .side nav{flex:1;display:block;overflow-y:auto;margin:14px 0;min-height:0;padding-right:2px}
+.platform .brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#2f6bf5,#7a4ae2);box-shadow:0 8px 18px rgba(47,107,245,.35);flex:0 0 auto;overflow:hidden}
+.platform .brand-mark img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.platform .side nav{flex:1;display:block;overflow-y:auto;margin:16px 0;min-height:0;padding-right:2px}
 .platform .side nav::-webkit-scrollbar{width:8px}
 .platform .side nav::-webkit-scrollbar-thumb{background:#2a3a5a;border-radius:99px}
-.platform .side :is(a,button){justify-content:flex-start;display:flex;width:100%;align-items:center;gap:10px;padding:10px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:#dce7fb;min-height:42px}
+.platform .side nav>*+*{margin-top:8px}
+.platform .side :is(a,button){justify-content:flex-start;display:flex;width:100%;align-items:center;gap:11px;padding:11px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:#dce7fb;min-height:44px}
 .platform .side a{font-size:13px;color:#becee6;padding-left:14px}
-.platform .side nav div{display:grid;gap:2px;margin:4px 0 8px 8px;padding-left:10px;border-left:1px solid #2a3a5a}
-.platform .side nav div a{padding-left:12px}
+.platform .side nav div{display:grid;gap:6px;margin:8px 0 10px 10px;padding-left:12px;border-left:1px solid #2a3a5a}
+.platform .side nav div a{padding:10px 12px 10px 14px;min-height:40px;border-radius:9px}
 .platform .side :is(a,button):hover,.platform .side .ancestor{background:#182847;color:#fff}
 .platform .side nav .active{background:linear-gradient(135deg,#2f6bf5,#4f46e5);color:#fff;box-shadow:0 8px 18px rgba(47,107,245,.3)}
-.platform .side .side-bottom{display:grid;gap:6px;padding-top:12px;border-top:1px solid #243250}
+.platform .side .side-bottom{display:grid;gap:8px;padding-top:14px;border-top:1px solid #243250}
 .platform .rail{width:84px;padding-left:10px;padding-right:10px}
 .platform .rail .brand span,.platform .rail .side-bottom span,.platform .rail nav section button span{display:none}
 .platform .rail .side-bottom :is(a,button),.platform .rail .brand button{justify-content:center;padding-left:0;padding-right:0}

@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { FiLayers } from 'react-icons/fi';
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -54,9 +53,7 @@ export default function HomeFooter({ brandName, brandTagline }: { brandName: str
         <div className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-[1.5fr_repeat(4,1fr)]">
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center gap-3" aria-label={`${brandName} home`}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-lg shadow-blue-600/25">
-                <FiLayers className="h-5 w-5" />
-              </span>
+              <img src="/brand-icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-lg shadow-blue-600/25" />
               <span className="text-base font-semibold tracking-wide sm:text-lg">
                 <span className="bg-gradient-to-r from-blue-400 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent">{mainPart}</span>
                 {suffix && <span className="ml-1.5 text-emerald-300">{suffix}</span>}

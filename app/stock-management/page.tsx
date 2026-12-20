@@ -42,7 +42,7 @@ function writeCache(list: InventoryItem[]) {
   try { void list; } catch {}
 }
 
-type SortKey = 'productName' | 'warehouseName' | 'availableQuantity' | 'reservedQuantity' | 'totalQuantity' | 'minQuantity' | 'status';
+type SortKey = 'productName' | 'warehouseName' | 'supplierName' | 'availableQuantity' | 'reservedQuantity' | 'totalQuantity' | 'minQuantity' | 'status';
 type SortDir = 'asc' | 'desc';
 
 export default function StockManagementPage() {
@@ -220,7 +220,7 @@ export default function StockManagementPage() {
                   [
                     { key: 'productName', label: 'Product', align: 'left', cls: '' },
                     { key: 'warehouseName', label: 'Warehouse', align: 'left', cls: 'hidden sm:table-cell' },
-                    { key: null, label: 'Supplier', align: 'left', cls: 'hidden lg:table-cell' },
+                    { key: 'supplierName', label: 'Supplier', align: 'left', cls: 'hidden lg:table-cell' },
                     { key: 'availableQuantity', label: 'Available', align: 'right', cls: '' },
                     { key: 'reservedQuantity', label: 'Reserved', align: 'right', cls: 'hidden md:table-cell' },
                     { key: 'totalQuantity', label: 'Total', align: 'right', cls: '' },

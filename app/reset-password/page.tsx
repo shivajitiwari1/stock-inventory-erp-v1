@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import PasswordInput from '@/components/PasswordInput';
 
 const input = 'w-full px-3 py-2.5 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
@@ -38,8 +39,8 @@ export default function ResetPasswordPage() {
           <>
             <p className="text-sm text-gray-500 dark:text-slate-400">Use the reset link from your email, or paste the reset token below.</p>
             <input required value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} placeholder="Reset token" className={input} />
-            <input type="password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="New password (min 8 characters)" className={input} />
-            <input type="password" required value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} placeholder="Confirm new password" className={input} />
+            <PasswordInput required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="New password (min 8 characters)" className={input} />
+            <PasswordInput required value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} placeholder="Confirm new password" className={input} />
             {message && <p className="text-sm text-gray-600 dark:text-slate-300 bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-2">{message}</p>}
             <button type="submit" className="w-full px-4 py-2.5 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg">Update password</button>
           </>

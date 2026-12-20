@@ -106,9 +106,12 @@ export default function SupplyReceiptsPage() {
     .filter(r => ['supplierName', 'warehouseName', 'gatePassNumber'].some(f => String((r as any)[f] ?? '').toLowerCase().includes(searchTerm.toLowerCase())))
     .sort((a, b) => {
       if (!sortKey) return 0;
-      const av = String((a as any)[sortKey] ?? '');
-      const bv = String((b as any)[sortKey] ?? '');
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+      const getValue = (r: SupplyReceipt) => sortKey === 'receiptFile' ? (r.receiptFile ? 1 : 0) : (r as any)[sortKey];
+      const av = getValue(a), bv = getValue(b);
+      const an = Number(av), bn = Number(bv);
+      const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+      const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+      return sortDir === 'asc' ? cmp : -cmp;
     });
 
   if (loading) return (
@@ -162,13 +165,13 @@ export default function SupplyReceiptsPage() {
           <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
             <thead className="bg-gray-50 dark:bg-slate-700">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell">Receipt ID</th>
+                <th onClick={() => handleSort('id')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Receipt ID {sortKey === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('supplierName')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Supplier {sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('warehouseName')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Warehouse {sortKey === 'warehouseName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('dateTime')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Date {sortKey === 'dateTime' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('totalAmount')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Amount (₹) {sortKey === 'totalAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('createdAt')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Gate Pass {sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">Receipt</th>
+                <th onClick={() => handleSort('gatePassNumber')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Gate Pass {sortKey === 'gatePassNumber' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('receiptFile')} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Receipt {sortKey === 'receiptFile' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">Actions</th>
               </tr>
             </thead>

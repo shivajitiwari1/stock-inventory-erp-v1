@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { FiLock, FiShield } from 'react-icons/fi';
+import { FiLock } from 'react-icons/fi';
+import PasswordInput from '@/components/PasswordInput';
 
 export default function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -51,8 +52,8 @@ export default function ChangePasswordPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden">
         <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 px-8 py-6 flex items-center gap-3">
-          <div className="p-2.5 bg-white/20 rounded-xl">
-            <FiShield className="w-6 h-6 text-white" />
+          <div className="p-1.5 bg-white/20 rounded-xl">
+            <img src="/brand-icon.svg" alt="" className="w-8 h-8 rounded-lg block" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-white">Change Password</h1>
@@ -65,8 +66,7 @@ export default function ChangePasswordPage() {
             <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Current Password</label>
             <div className="relative">
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="password"
+              <PasswordInput
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
@@ -80,8 +80,7 @@ export default function ChangePasswordPage() {
             <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">New Password</label>
             <div className="relative">
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -96,8 +95,7 @@ export default function ChangePasswordPage() {
             <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">Confirm New Password</label>
             <div className="relative">
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="password"
+              <PasswordInput
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 required

@@ -104,7 +104,7 @@ export default function OcrDemo() {
               ))}
             </dl>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-[10px] sm:text-xs">
+              <table data-no-sort className="w-full border-collapse text-[10px] sm:text-xs">
                 <thead>
                   <tr className="border-y border-slate-300 bg-slate-50 text-left text-slate-500">
                     <th className="py-1.5 pr-2">Description</th><th className="py-1.5 pr-2">Unit</th>

@@ -1,6 +1,5 @@
 'use client';
 
-import { FiUserPlus } from 'react-icons/fi';
 import { RegisterForm } from '@/components/public/PublicForms';
 
 export default function RegisterPage() {
@@ -14,8 +13,8 @@ export default function RegisterPage() {
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 px-8 py-7">
             <div className="flex items-center space-x-3">
-              <div className="p-2.5 bg-white/20 rounded-xl">
-                <FiUserPlus className="w-7 h-7 text-white" />
+              <div className="p-1.5 bg-white/20 rounded-xl">
+                <img src="/brand-icon.svg" alt="" className="w-9 h-9 rounded-lg block" />
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-white">Stock Inventory ERP</h1>

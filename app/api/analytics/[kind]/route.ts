@@ -67,7 +67,7 @@ async function runGET(request: NextRequest, context: { params: Promise<{ kind: s
           `SELECT p.name AS productName, p.unitType AS unit,
                   i.availableQuantity, i.reservedQuantity, i.damagedQuantity, i.lostQuantity, i.totalQuantity,
                   COALESCE(p.price, 0) AS unitPrice,
-                  ROUND(i.totalQuantity * COALESCE(p.price, 0), 2) AS totalValue
+                  ROUND((i.totalQuantity * COALESCE(p.price, 0))::numeric, 2) AS totalValue
            FROM inventory i JOIN products p ON p.id = i.productId
            WHERE i.companyId = ? ORDER BY totalValue DESC`,
           [companyId]

@@ -14,6 +14,7 @@ import { useTheme } from './ThemeContext';
 import { useSidebar } from './SidebarContext';
 import { PAGE_ROUTE_RULES, matchRule } from '@/lib/routePermissions';
 import { TENANT_MENU, type IconKey, type MenuItemDef } from '@/lib/menu';
+import PasswordInput from './PasswordInput';
 
 type IconType = React.ComponentType<{ className?: string }>;
 const ICONS: Record<IconKey, IconType> = {
@@ -120,17 +121,15 @@ export const Sidebar: React.FC = () => {
         <div className={`shrink-0 border-b border-gray-200 dark:border-white/[0.07] ${showLabel ? 'px-4 py-4 flex items-center justify-between gap-3' : 'px-2 py-3 flex flex-col items-center gap-2.5'}`}>
           {showLabel ? (
             <Link href={homeHref} className="min-w-0 flex items-center gap-3 group" onClick={onNavigate}>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-sm font-bold shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20">
-                {brand.slice(0, 1).toUpperCase()}
-              </span>
+              <img src="/brand-icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20" />
               <span className="min-w-0">
                 <span className="block text-[15px] font-bold text-gray-900 dark:text-slate-100 truncate leading-tight">{brand}</span>
                 <span className="block text-[10.5px] text-gray-500 dark:text-slate-400 truncate mt-0.5">{subtitle}</span>
               </span>
             </Link>
           ) : (
-            <Link href={homeHref} title={brand} className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20">
-              <FiLayers className="w-5 h-5" />
+            <Link href={homeHref} title={brand} className="grid h-10 w-10 place-items-center">
+              <img src="/brand-icon.svg" alt={brand} className="h-10 w-10 rounded-xl shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20" />
             </Link>
           )}
           <button onClick={toggle} className="p-2 hover:bg-gray-100 dark:hover:bg-white/[0.07] rounded-lg text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200 shrink-0 transition-colors" aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}>
@@ -149,9 +148,9 @@ export const Sidebar: React.FC = () => {
           </div>
         )}
 
-        <nav ref={navRef} className="px-3 py-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <nav ref={navRef} className="px-3 pt-2.5 pb-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           {showLabel ? (
-            <div className="space-y-1.5">
+            <div className="space-y-2.5">
               {visibleGroups.map((group) => {
                 const open = isGroupOpen(group.key);
                 const GroupIcon = ICONS[group.icon] || FiLayers;
@@ -159,7 +158,7 @@ export const Sidebar: React.FC = () => {
                 return (
                   <div key={group.key}>
                     <button onClick={() => toggleGroup(group.key)} aria-expanded={open}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all ${groupActive ? 'bg-blue-50 dark:bg-white/[0.06] text-blue-700 dark:text-blue-100 ring-1 ring-blue-500/10 dark:ring-blue-400/15' : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-white/[0.05]'}`}>
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition-all ${groupActive ? 'bg-blue-50 dark:bg-white/[0.06] text-blue-700 dark:text-blue-100 ring-1 ring-blue-500/10 dark:ring-blue-400/15' : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-white/[0.05]'}`}>
                       <span className={`grid h-7 w-7 place-items-center rounded-lg shrink-0 ${groupActive ? 'bg-blue-600/10 dark:bg-blue-400/15 text-blue-600 dark:text-blue-300' : 'bg-gray-100 dark:bg-white/[0.05] text-gray-500 dark:text-slate-400'}`}>
                         <GroupIcon className="w-[15px] h-[15px]" />
                       </span>
@@ -167,12 +166,12 @@ export const Sidebar: React.FC = () => {
                       <FiChevronDown className={`w-4 h-4 shrink-0 text-gray-400 dark:text-slate-500 transition-transform duration-200 ${open ? '' : '-rotate-90'}`} />
                     </button>
                     {open && (
-                      <div className="mt-1 mb-1.5 ml-[22px] pl-3 border-l border-gray-200 dark:border-white/[0.08] space-y-0.5">
+                      <div className="mt-2 mb-2 ml-[22px] pl-3 border-l border-gray-200 dark:border-white/[0.08] space-y-2">
                         {group.items.map((item) => {
                           const active = isActive(pathname, item);
                           return (
                             <Link key={`${group.key}-${item.href}-${item.label}`} aria-current={active ? 'page' : undefined} prefetch={false} href={item.href} onClick={onNavigate} title={item.label}
-                              className={`flex items-center gap-2.5 rounded-lg pl-3 pr-3 py-2 transition-all ${active ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_8px_18px_-8px_rgba(59,130,246,0.8)]' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.05]'}`}>
+                              className={`flex items-center gap-2.5 rounded-lg pl-3 pr-3 py-2.5 transition-all ${active ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_8px_18px_-8px_rgba(59,130,246,0.8)]' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.05]'}`}>
                               <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${active ? 'bg-white' : 'bg-gray-300 dark:bg-white/20'}`} />
                               <span className="truncate text-[12.5px]">{item.label}</span>
                             </Link>
@@ -186,7 +185,7 @@ export const Sidebar: React.FC = () => {
               {searchTerm && visibleGroups.length === 0 && <p className="px-2 py-6 text-center text-xs text-gray-400 dark:text-slate-500">No menu item found for “{menuSearch}”.</p>}
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {visibleGroups.flatMap((g) => g.items).map((item) => {
                 const ItemIcon = ICONS[item.icon] || FiFileText;
                 const active = isActive(pathname, item);
@@ -210,7 +209,7 @@ export const Sidebar: React.FC = () => {
           </button>
 
           {user ? (
-            <div className="space-y-0.5">
+            <div className="space-y-1.5">
               {showLabel && (
                 <div className="flex items-center gap-2.5 px-2 py-2 mb-1.5 rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-gray-100 dark:border-white/[0.06]">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-bold text-white">
@@ -222,10 +221,10 @@ export const Sidebar: React.FC = () => {
                   </div>
                 </div>
               )}
-              <button onClick={() => { setShowChangePassword(true); setCpError(''); setCpSuccess(''); }} className={`flex items-center gap-3 px-3 py-2 w-full text-left text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.06] rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
+              <button onClick={() => { setShowChangePassword(true); setCpError(''); setCpSuccess(''); }} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.06] rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
                 <FiKey className="w-[17px] h-[17px] shrink-0" />{showLabel && <span className="text-[12.5px] font-medium">Change Password</span>}
               </button>
-              <button onClick={logout} className={`flex items-center gap-3 px-3 py-2 w-full text-left text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
+              <button onClick={logout} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
                 <FiLogOut className="w-[17px] h-[17px] shrink-0" />{showLabel && <span className="text-[12.5px] font-medium">Logout</span>}
               </button>
             </div>
@@ -253,9 +252,9 @@ export const Sidebar: React.FC = () => {
               <button onClick={() => setShowChangePassword(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"><FiX className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleChangePassword} className="space-y-3.5">
-              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Current Password</label><input type="password" value={cpCurrentPassword} onChange={e => setCpCurrentPassword(e.target.value)} required autoComplete="current-password" className={inputCls} /></div>
-              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">New Password</label><input type="password" value={cpNewPassword} onChange={e => setCpNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={inputCls} placeholder="Min. 10 characters" /></div>
-              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Confirm New Password</label><input type="password" value={cpConfirm} onChange={e => setCpConfirm(e.target.value)} required minLength={8} autoComplete="new-password" className={inputCls} /></div>
+              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Current Password</label><PasswordInput value={cpCurrentPassword} onChange={e => setCpCurrentPassword(e.target.value)} required autoComplete="current-password" className={inputCls} /></div>
+              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">New Password</label><PasswordInput value={cpNewPassword} onChange={e => setCpNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" className={inputCls} placeholder="Min. 10 characters" /></div>
+              <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Confirm New Password</label><PasswordInput value={cpConfirm} onChange={e => setCpConfirm(e.target.value)} required minLength={8} autoComplete="new-password" className={inputCls} /></div>
               {cpError && <p className="text-[12.5px] text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-400/20 rounded-lg px-3 py-2">{cpError}</p>}
               {cpSuccess && <p className="text-[12.5px] text-green-600 dark:text-green-300 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-400/20 rounded-lg px-3 py-2">{cpSuccess}</p>}
               <div className="flex gap-2.5 pt-1.5">

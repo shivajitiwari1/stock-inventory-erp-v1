@@ -46,7 +46,7 @@ async function runGET(request: NextRequest) {
     );
 
     const summary = await d1Query(
-      `SELECT code, severity, COUNT(*) AS count, SUM(resolved = 1) AS resolvedCount
+      `SELECT code, severity, COUNT(*) AS count, SUM(CASE WHEN resolved = 1 THEN 1 ELSE 0 END) AS resolvedCount
        FROM dmr_import_exceptions GROUP BY code, severity ORDER BY count DESC`
     );
 

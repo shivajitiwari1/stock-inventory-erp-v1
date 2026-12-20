@@ -3,14 +3,18 @@ import "./globals.css";
 
 import { ThemeProvider } from '@/components/ThemeContext';
 import { AppShell } from '@/components/AppShell';
+import TableSortEnhancer from '@/components/TableSortEnhancer';
 
 export const metadata: Metadata = {
   title: "Stock Inventory ERP",
   description: "Inventory management dashboard and stock control system",
   icons: {
     icon: [
-      { url: '/icon.svg', type: 'image/svg+xml' },
-      { url: '/favicon.ico', type: 'image/x-icon' },
+      { url: '/brand-icon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/favicon.ico?v=2', sizes: 'any', type: 'image/x-icon' },
+    ],
+    apple: [
+      { url: '/apple-icon.png?v=2', sizes: '180x180', type: 'image/png' },
     ],
   },
 };
@@ -53,6 +57,7 @@ export default function RootLayout({
             <AppShell>
               {children}
             </AppShell>
+            <TableSortEnhancer />
           
         </ThemeProvider>
       </body>

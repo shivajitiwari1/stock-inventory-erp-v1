@@ -15,14 +15,17 @@ function resources(){
  return {freeDiskMB:null,openPools:poolCount(),maxPools:50,connectionsPerTenant:0,controlConnections:Number(process.env.DB_POOL_MAX??5),workerConcurrency:1}
 }
 async function summary(){
- const [counts]=await query(`select count(*) registered,coalesce(sum(status='ACTIVE'),0) activeCompanies,coalesce(sum(status='SUSPENDED'),0) suspended,coalesce(sum(status='ARCHIVED'),0) archivedCompanies,
+ const [counts]=await query(`select count(*) registered,
+ coalesce(sum(case when status='ACTIVE' then 1 else 0 end),0) activeCompanies,
+ coalesce(sum(case when status='SUSPENDED' then 1 else 0 end),0) suspended,
+ coalesce(sum(case when status='ARCHIVED' then 1 else 0 end),0) archivedCompanies,
  (select count(*) from registrations where status in ('PENDING','CLARIFY')) registrations,
  (select count(*) from support_tickets where status not in ('RESOLVED','CLOSED')) openTickets,
  (select coalesce(sum(amount+tax),0) from payments where status='VERIFIED') receiptsINR,
  (select coalesce(sum(amount+tax),0) from payments where status='PENDING') outstandingINR,
  (select count(*) from registry where provisioning<>'READY') provisioningAlerts,
  (select count(*) from registry where backupId is null) withoutBackup from companies`)
- const [sub]=await query("select count(*) currentContracts,coalesce(sum(s.status='ACTIVE'),0) activeSubscriptions,coalesce(sum(s.expiresAt<=utc_timestamp()+interval 30 day),0) expiring,coalesce(sum(s.status='TRIAL'),0) trials,coalesce(sum(if(s.status='ACTIVE',s.pricePerMonth,0)),0) contractedMRRinINR"+registry+'where '+activeSQL)
+ const [sub]=await query("select count(*) currentContracts,coalesce(sum(case when s.status='ACTIVE' then 1 else 0 end),0) activeSubscriptions,coalesce(sum(case when s.expiresAt<=utc_timestamp()+interval 30 day then 1 else 0 end),0) expiring,coalesce(sum(case when s.status='TRIAL' then 1 else 0 end),0) trials,coalesce(sum(case when s.status='ACTIVE' then s.pricePerMonth else 0 end),0) contractedMRRinINR"+registry+'where '+activeSQL)
  return {...counts,...sub}
 }
 function monthSeries(months=6){
@@ -96,7 +99,11 @@ export async function platformRead(page:string,id:string,tab:string,params:URLSe
  }
  if(page==='registrations')return {rows:await query('select id,companyName,companyCode,adminName,email,industry,mobile,planKey,status,consentAt,reviewedAt,createdAt from registrations order by createdAt desc limit 20 offset ?',[offset])}
  if(page==='plans')return {rows:await query(plans)}
- if(page==='billing')return {summary:await summary(),rows:await query(invoices+"where c.name like ? and (?='' or p.status=?) and (?='' or s.plan=?) and (?='' or p.createdAt>=?) order by p.createdAt desc limit 20 offset ?",[term,status,status,plan,plan,params.get('from')||'',params.get('from')||'',offset])}
+ if(page==='billing'){
+  const rawFrom=params.get('from')||''
+  const from=/^\d{4}-\d{2}-\d{2}$/.test(rawFrom)?rawFrom:'1970-01-01'
+  return {summary:await summary(),rows:await query(invoices+"where c.name like ? and (?='' or p.status=?) and (?='' or s.plan=?) and p.createdAt>=? order by p.createdAt desc limit 20 offset ?",[term,status,status,plan,plan,from,offset])}
+ }
  if(page==='support'){
   const rows=await query('select t.id,c.name,t.subject,t.category,t.priority,t.description,t.status,t.assigned,t.updatedAt from support_tickets t join companies c on c.id=t.companyId order by t.updatedAt desc limit 20 offset ?',[offset])
   return {rows,messages:rows.length?await query('select ticket,actor,body,internal,created from messages where ticket in (?) order by created limit 300',[rows.map(x=>x.id)]):[]}

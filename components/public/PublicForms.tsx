@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import PasswordInput from '@/components/PasswordInput';
 
 const input = 'w-full px-4 py-3 border border-gray-300 dark:border-slate-600 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all';
 const label = 'block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5';
@@ -224,9 +225,9 @@ export function RegisterForm() {
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className={label} htmlFor="r-pw">Password *</label>
-              <input id="r-pw" type="password" required minLength={8} value={form.password} onChange={(e) => set({ password: e.target.value })} className={input} /></div>
+              <PasswordInput id="r-pw" required minLength={8} value={form.password} onChange={(e) => set({ password: e.target.value })} className={input} /></div>
             <div><label className={label} htmlFor="r-pw2">Confirm password *</label>
-              <input id="r-pw2" type="password" required value={form.confirmPassword} onChange={(e) => set({ confirmPassword: e.target.value })} className={input} /></div>
+              <PasswordInput id="r-pw2" required value={form.confirmPassword} onChange={(e) => set({ confirmPassword: e.target.value })} className={input} /></div>
           </div>
           <label className="flex items-start gap-2 text-sm text-gray-600 dark:text-slate-300">
             <input type="checkbox" checked={form.terms} onChange={(e) => set({ terms: e.target.checked })} className="mt-0.5 w-4 h-4 accent-blue-600" />

@@ -50,7 +50,7 @@ export default function DashboardMock() {
           </div>
         </div>
         <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0F172A]">
-          <table className="w-full text-[9px]">
+          <table data-no-sort className="w-full text-[9px]">
             <thead className="bg-[#0F172A]/80 text-left uppercase text-slate-500">
               <tr><th className="px-2 py-1">Product</th><th className="px-2 py-1">Unit</th><th className="px-2 py-1 text-right">Qty</th><th className="px-2 py-1">Status</th></tr>
             </thead>

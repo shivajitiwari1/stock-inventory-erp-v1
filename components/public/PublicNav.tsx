@@ -19,7 +19,7 @@ export default function PublicNav({ brandName }: { brandName: string }) {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label={`${brandName} home`}>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] font-bold text-white">M</span>
+          <img src="/brand-icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
           <span className="text-sm font-bold tracking-wide text-[#0F172A]">{brandName.toUpperCase()}</span>
         </Link>
 

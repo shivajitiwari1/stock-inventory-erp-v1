@@ -123,8 +123,9 @@ export default function PoPage() {
   };
   const sortedRows = (() => {
     if (!sortKey) return rows;
+    const key = sortKey === 'invoice' ? 'docNo' : sortKey;
     return [...rows].sort((a, b) => {
-      const av = (a as any)[sortKey], bv = (b as any)[sortKey];
+      const av = (a as any)[key], bv = (b as any)[key];
       const an = Number(av), bn = Number(bv);
       const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
       const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
@@ -169,7 +170,7 @@ export default function PoPage() {
                 <th onClick={() => toggleSort('receivedTotal')} aria-sort={sortKey === 'receivedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Received<span className="sort-ind" aria-hidden="true">{sortKey === 'receivedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('status')} aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Status<span className="sort-ind" aria-hidden="true">{sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('createdAt')} aria-sort={sortKey === 'createdAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Created<span className="sort-ind" aria-hidden="true">{sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
-                <th className="px-4 py-2.5 text-right">Invoice</th>
+                <th onClick={() => toggleSort('invoice')} aria-sort={sortKey === 'invoice' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Invoice<span className="sort-ind" aria-hidden="true">{sortKey === 'invoice' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">

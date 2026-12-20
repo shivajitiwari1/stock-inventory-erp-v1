@@ -81,15 +81,23 @@ export default function ProductsPage() {
     return 'healthy';
   };
 
+  const stockRank: Record<string, number> = { out: 0, low: 1, healthy: 2 };
+  const getSortValue = (product: Product, key: string): unknown => {
+    if (key === 'stock') return stockRank[getStockStatus(product)] ?? 9;
+    return (product as any)[key];
+  };
+
   const filteredProducts = products
     .filter(product =>
       product.name.toLowerCase().includes(searchTerm.toLowerCase())
     )
     .sort((a, b) => {
       if (!sortKey) return 0;
-      const av = String((a as any)[sortKey] ?? '');
-      const bv = String((b as any)[sortKey] ?? '');
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+      const av = getSortValue(a, sortKey), bv = getSortValue(b, sortKey);
+      const an = Number(av), bn = Number(bv);
+      const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+      const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+      return sortDir === 'asc' ? cmp : -cmp;
     });
 
   const handleDelete = async (id: string) => {
@@ -185,8 +193,12 @@ export default function ProductsPage() {
                 <th onClick={() => handleSort('price')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">
                   Price {sortKey === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
-                <th className="hidden px-5 py-3.5 text-right lg:table-cell">Min Qty</th>
-                <th className="px-5 py-3.5 text-center">Stock</th>
+                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right lg:table-cell">
+                  Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                </th>
+                <th onClick={() => handleSort('stock')} className="cursor-pointer select-none px-5 py-3.5 text-center">
+                  Stock {sortKey === 'stock' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                </th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>

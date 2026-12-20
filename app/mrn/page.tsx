@@ -89,7 +89,7 @@ export default function MrnRegisterPage() {
                 <th className="px-4 py-2.5 text-right">Items</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5 text-right">Print</th>
+                <th data-no-sort className="px-4 py-2.5 text-right">Print</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">

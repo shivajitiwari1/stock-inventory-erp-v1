@@ -124,15 +124,27 @@ export default function NotificationsPage() {
     else { setSortKey(key); setSortDir('asc'); }
   };
 
+  const getSortValue = (n: Notification, key: string): string | number => {
+    if (key === 'target') {
+      return (n.targetUserId === 'ALL' || n.targetUserId === 'everyone') ? 'Everyone' : (n.targetUserName || '');
+    }
+    if (key === 'seenBy') return n.dismissedBy?.length ?? 0;
+    if (key === 'type') return (TYPE_OPTIONS.find(o => o.value === n.type) || TYPE_OPTIONS[0]).label;
+    return String((n as any)[key] ?? '');
+  };
+
   const filteredNotifications = (() => {
     const base = [...notifications].filter(n =>
       ['title', 'message', 'type'].some(f => String((n as any)[f] ?? '').toLowerCase().includes(searchTerm.toLowerCase()))
     );
     if (sortKey) {
       return base.sort((a, b) => {
-        const av = String((a as any)[sortKey] ?? '');
-        const bv = String((b as any)[sortKey] ?? '');
-        return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        const av = getSortValue(a, sortKey);
+        const bv = getSortValue(b, sortKey);
+        const an = Number(av), bn = Number(bv);
+        const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+        const cmp = numeric ? an - bn : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
+        return sortDir === 'asc' ? cmp : -cmp;
       });
     }
     // Default: newest first (original behaviour)
@@ -212,9 +224,9 @@ export default function NotificationsPage() {
               <tr>
                 <th onClick={() => handleSort('type')} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Type {sortKey === 'type' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('title')} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Title & Message {sortKey === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">Target</th>
+                <th onClick={() => handleSort('target')} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Target {sortKey === 'target' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('createdAt')} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Sent {sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">Seen by</th>
+                <th onClick={() => handleSort('seenBy')} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Seen by {sortKey === 'seenBy' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">Actions</th>
               </tr>
             </thead>

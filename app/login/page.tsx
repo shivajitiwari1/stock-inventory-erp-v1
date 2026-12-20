@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/AuthContext';
-import { FiMail, FiLock, FiLogIn, FiShield } from 'react-icons/fi';
+import PasswordInput from '@/components/PasswordInput';
+import { FiMail, FiLock, FiLogIn } from 'react-icons/fi';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -45,8 +46,8 @@ export default function LoginPage() {
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 px-8 py-7">
             <div className="flex items-center space-x-3">
-              <div className="p-2.5 bg-white/20 rounded-xl">
-                <FiShield className="w-7 h-7 text-white" />
+              <div className="p-1.5 bg-white/20 rounded-xl">
+                <img src="/brand-icon.svg" alt="" className="w-9 h-9 rounded-lg block" />
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-white">Stock Inventory ERP</h1>
@@ -80,8 +81,7 @@ export default function LoginPage() {
                 </label>
                 <div className="relative">
                   <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"

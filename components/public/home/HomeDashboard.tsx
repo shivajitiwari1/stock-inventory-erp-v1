@@ -42,7 +42,7 @@ export default function HomeDashboard() {
           {/* Sidebar */}
           <aside className="hidden w-[150px] shrink-0 flex-col border-r border-white/10 bg-[#080D1C] px-3 py-4 sm:flex xl:w-[190px] xl:px-4 xl:py-5" aria-hidden="true">
             <div className="flex items-center gap-2 px-1.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-600 text-xs font-semibold text-white">M</span>
+              <img src="/brand-icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
               <span className="text-sm font-semibold tracking-wide text-slate-200 xl:text-base">STOCK ERP</span>
             </div>
             <ul className="mt-5 space-y-1.5">
@@ -111,7 +111,7 @@ export default function HomeDashboard() {
                 <p className="text-sm font-semibold text-slate-200 xl:text-base">Recent material receipts</p>
                 <span className="text-xs font-medium text-blue-300 xl:text-sm">View all</span>
               </div>
-              <table className="w-full text-left text-xs xl:text-sm">
+              <table data-no-sort className="w-full text-left text-xs xl:text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-slate-500 xl:text-xs">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Receipt No</th>

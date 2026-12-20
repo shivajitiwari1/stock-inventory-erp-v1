@@ -14,7 +14,7 @@ export async function refresh(id:string,namespace:string,conn?:PoolConnection){
  (select count(*) from stock_issues) materialIssues,
  (select count(*) from approval_requests where status='PENDING') pendingApprovals,
  (select count(distinct productId) from inventory where availableQuantity=0) stockouts,
- (select coalesce(sum(greatest(pages,1)),0) from ocr_documents where createdAt>=date_format(utc_timestamp(),'%Y-%m-01')) ocrPages,
+ (select coalesce(sum(greatest(pages,1)),0) from ocr_documents where createdAt>=date_trunc('month',utc_timestamp())) ocrPages,
  (select count(*) from ocr_jobs where status in ('QUEUED','RUNNING')) queuedOCR,
  (select coalesce(sum(sizeBytes),0) from ocr_documents)+(select coalesce(sum(sizeBytes),0) from receipt_attachments) storageBytes,
  utc_timestamp() measuredUTC`,[],db)

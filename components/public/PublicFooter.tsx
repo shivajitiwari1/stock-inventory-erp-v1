@@ -48,7 +48,7 @@ export default function PublicFooter({ brandName, brandTagline }: { brandName: s
         <div className="grid gap-10 md:grid-cols-[1.6fr_repeat(4,1fr)]">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] font-bold text-white">M</span>
+              <img src="/brand-icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
               <span className="text-sm font-bold tracking-wide text-[#0F172A]">{brandName.toUpperCase()}</span>
             </div>
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-500">{brandTagline}</p>

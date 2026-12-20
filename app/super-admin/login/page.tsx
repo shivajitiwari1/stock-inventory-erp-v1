@@ -1,7 +1,7 @@
 ﻿'use client'
 import {useState} from 'react'
 import Link from 'next/link'
-import {ShieldCheck} from 'lucide-react'
+import PasswordInput from '@/components/PasswordInput'
 
 type Challenge={csrf:string,method?:string,destination?:string,enrollment?:string|null}
 
@@ -38,7 +38,7 @@ export default function Login(){
 
  return <div className="auth"><section className="panel">
   <div className="auth-brand">
-   <span className="brand-mark"><ShieldCheck size={22}/></span>
+   <span className="brand-mark"><img src="/brand-icon.svg" alt="" width={42} height={42}/></span>
    <div>
     <div className="brand-name">Medhavya ERP</div>
     <div className="brand-sub">Platform control panel</div>
@@ -63,7 +63,7 @@ export default function Login(){
      <input type="email" name="email" required autoComplete="username" placeholder="admin@example.com" autoFocus/>
     </label>
     <label>Password
-     <input name="password" type="password" required autoComplete="current-password" placeholder="Enter your password"/>
+     <PasswordInput name="password" required autoComplete="current-password" placeholder="Enter your password"/>
     </label>
    </>}
    {error&&<p role="alert" className="notice error" style={{marginTop:14}}>{error}</p>}

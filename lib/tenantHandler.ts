@@ -44,7 +44,7 @@ async function authorize(r:NextRequest,c:Context){
     [c.company.id,c.company.id,c.company.id],c.db)
    check(Number(usage.used)+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
    if(p.startsWith('/api/ocr')){
-    const [usage]=await query("select coalesce(sum(greatest(pages,1)),0) n from ocr_documents where createdAt>=date_format(utc_timestamp(),'%Y-%m-01')",[],c.db)
+    const [usage]=await query("select coalesce(sum(greatest(pages,1)),0) n from ocr_documents where createdAt>=date_trunc('month',utc_timestamp())",[],c.db)
     check(usage.n<Number(c.terms.ocrPageLimit),'Page allowance reached',429)
    }
   }

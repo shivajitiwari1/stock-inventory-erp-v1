@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiMenu, FiX, FiChevronDown, FiLayers } from 'react-icons/fi';
+import { FiMenu, FiX, FiChevronDown } from 'react-icons/fi';
 
 const NAV = [
   { href: '/features', label: 'Features' },
@@ -23,9 +23,7 @@ export default function HomeNav({ brandName }: { brandName: string }) {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#070B18]/85 backdrop-blur-xl">
       <div className="flex h-20 w-full items-center gap-3 px-5 sm:px-8 lg:px-12 xl:px-16">
         <Link href="/" className="flex shrink-0 items-center gap-3" aria-label={`${brandName} home`}>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-lg shadow-blue-600/30">
-            <FiLayers className="h-5 w-5" />
-          </span>
+          <img src="/brand-icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-lg shadow-blue-600/30" />
           <span className="text-base font-semibold tracking-wide sm:text-lg">
             <span className="bg-gradient-to-r from-blue-400 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent">{mainPart}</span>
             {suffix && <span className="ml-1.5 text-emerald-300">{suffix}</span>}

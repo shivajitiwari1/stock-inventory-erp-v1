@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
+import PasswordInput from '@/components/PasswordInput'
 export default function Backup(){
  const [data,setData]=useState<{available:boolean,rows:Record<string,string>[]}>()
  const [message,setMessage]=useState('')
@@ -27,8 +28,8 @@ export default function Backup(){
  }
  return <section className="dark:text-white p-6 space-y-5"><h1 className="text-2xl font-semibold">Company Backup & Export</h1><p>Portable exports exclude credentials and internal support notes. Restore requires verified owner authorization.</p>
  {message&&<p role="status">{message}</p>}
- {data&&<><form onSubmit={submit} className="grid max-w-lg gap-4"><input className="border rounded-lg p-3" type="password" placeholder="Current password" name="password" required/><button className="p-3 bg-blue-600 text-white rounded-lg" value="request">Request verified backup</button>
- {data.available&&<><input type="password" className="border rounded-lg p-3" name="passphrase" placeholder="New export passphrase (12+ characters)"/><button value="authorize" className="p-3 bg-indigo-600 text-white rounded-lg">Download encrypted export</button></>}</form>
+ {data&&<><form onSubmit={submit} className="grid max-w-lg gap-4"><PasswordInput className="border rounded-lg p-3" placeholder="Current password" name="password" required/><button className="p-3 bg-blue-600 text-white rounded-lg" value="request">Request verified backup</button>
+ {data.available&&<><PasswordInput className="border rounded-lg p-3" name="passphrase" placeholder="New export passphrase (12+ characters)"/><button value="authorize" className="p-3 bg-indigo-600 text-white rounded-lg">Download encrypted export</button></>}</form>
  {!data.rows.length?'No backup requests.':data.rows.map((r,i)=><p key={i}>{r.created} · {r.kind} · {r.state}</p>)}<button onClick={()=>location.reload()}>Refresh status</button></>}
  </section>
 }

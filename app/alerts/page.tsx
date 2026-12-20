@@ -11,6 +11,7 @@ interface AlertItem {
   warehouseName: string;
   availableQuantity: number;
   minQuantity: number;
+  status: 'In Stock' | 'Low Stock' | 'Out of Stock';
 }
 
 function MinQtyEdit({ item, onUpdated }: { item: AlertItem; onUpdated: (productId: string, newMin: number) => void }) {
@@ -95,11 +96,15 @@ export default function AlertsPage() {
         const enriched = (inventory || []).map((item: any) => {
           const product = (products || []).find((p: any) => p.id === item.productId) || {};
           const warehouse = (warehouses || []).find((w: any) => w.id === item.warehouseId) || {};
+          const availableQuantity = Number(item.availableQuantity) || 0;
+          const minQuantity = Number(product.minQuantity) || 0;
           return {
             ...item,
             productName: product.name || item.productId,
             warehouseName: warehouse.name || item.warehouseId,
-            minQuantity: product.minQuantity || 0,
+            availableQuantity,
+            minQuantity,
+            status: availableQuantity === 0 ? 'Out of Stock' : availableQuantity <= minQuantity ? 'Low Stock' : 'In Stock',
           };
         });
 
@@ -127,9 +132,11 @@ export default function AlertsPage() {
       .filter(i => ['productName', 'warehouseName'].some(f => String((i as any)[f] ?? '').toLowerCase().includes(searchTerm.toLowerCase())))
       .sort((a, b) => {
         if (!sortKey) return 0;
-        const av = String((a as any)[sortKey] ?? '');
-        const bv = String((b as any)[sortKey] ?? '');
-        return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        const av = (a as any)[sortKey], bv = (b as any)[sortKey];
+        const an = Number(av), bn = Number(bv);
+        const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+        const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+        return sortDir === 'asc' ? cmp : -cmp;
       });
 
   const filteredLowStock = applyFilter(lowStock);
@@ -221,7 +228,7 @@ export default function AlertsPage() {
                 <tr>
                   <th onClick={() => handleSort('productName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Product {sortKey === 'productName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                   <th onClick={() => handleSort('warehouseName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Warehouse {sortKey === 'warehouseName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                  <th onClick={() => handleSort('status')} className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">

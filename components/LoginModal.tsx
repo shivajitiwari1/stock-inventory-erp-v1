@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useAuth } from './AuthContext';
+import PasswordInput from './PasswordInput';
 import { FiMail, FiLock, FiX, FiLogIn, FiShield } from 'react-icons/fi';
 
 interface LoginModalProps {
@@ -52,8 +53,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
           <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 p-6 text-white">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <FiShield className="w-6 h-6" />
+                <div className="p-1.5 bg-white/20 rounded-lg">
+                  <img src="/brand-icon.svg" alt="" className="w-8 h-8 rounded-lg block" />
                 </div>
                 <div>
                   <h2 className="text-2xl font-bold">Welcome Back</h2>
@@ -100,8 +101,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <FiLock className="h-5 w-5 text-gray-400" />
                   </div>
-                  <input
-                    type="password"
+                  <PasswordInput
                     id="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

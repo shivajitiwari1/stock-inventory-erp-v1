@@ -16,6 +16,7 @@ interface InventoryItem {
   totalQuantity: number;
   minQuantity: number;
   lastUpdated: string;
+  status: 'out' | 'low' | 'good';
 }
 
 export default function InventoryPage() {
@@ -43,12 +44,16 @@ export default function InventoryPage() {
         const enriched = (invData || []).map((item: any) => {
           const product = (products || []).find((p: any) => p.id === item.productId) || {};
           const warehouse = (warehouses || []).find((w: any) => w.id === item.warehouseId) || {};
+          const availableQuantity = Number(item.availableQuantity) || 0;
+          const minQuantity = Number(product.minQuantity) || 0;
           return {
             ...item,
             productName: product.name || 'Unknown Product',
             warehouseName: warehouse.name || 'Unknown Warehouse',
             warehouseArchived: warehouse.status === 'ARCHIVED',
-            minQuantity: product.minQuantity || 0,
+            availableQuantity,
+            minQuantity,
+            status: availableQuantity === 0 ? 'out' : availableQuantity <= minQuantity ? 'low' : 'good',
           };
         });
 
@@ -78,16 +83,18 @@ export default function InventoryPage() {
         item.productName.toLowerCase().includes(search.toLowerCase()) ||
         item.warehouseName.toLowerCase().includes(search.toLowerCase());
       const matchWarehouse = !warehouseFilter || item.warehouseName === warehouseFilter;
-      const status = item.availableQuantity === 0 ? 'out'
-        : item.availableQuantity <= item.minQuantity ? 'low' : 'good';
-      const matchStatus = !statusFilter || status === statusFilter;
+      const matchStatus = !statusFilter || item.status === statusFilter;
       return matchSearch && matchWarehouse && matchStatus;
     });
     if (!sortKey) return base;
+    const statusRank: Record<string, number> = { out: 0, low: 1, good: 2 };
     return [...base].sort((a, b) => {
-      const av = String((a as any)[sortKey] ?? '');
-      const bv = String((b as any)[sortKey] ?? '');
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+      const av = sortKey === 'status' ? statusRank[a.status] : (a as any)[sortKey];
+      const bv = sortKey === 'status' ? statusRank[b.status] : (b as any)[sortKey];
+      const an = Number(av), bn = Number(bv);
+      const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
+      const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+      return sortDir === 'asc' ? cmp : -cmp;
     });
   }, [inventory, search, warehouseFilter, statusFilter, showArchivedWh, sortKey, sortDir]);
 
@@ -283,9 +290,9 @@ export default function InventoryPage() {
                 <th onClick={() => handleSort('availableQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-right">Available {sortKey === 'availableQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('reservedQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">Reserved {sortKey === 'reservedQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('totalQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-right">Total {sortKey === 'totalQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th className="hidden px-5 py-3.5 text-right md:table-cell">Min Qty</th>
-                <th className="hidden px-5 py-3.5 text-left md:table-cell">Last Updated</th>
-                <th className="px-5 py-3.5 text-center">Status</th>
+                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('lastUpdated')} className="hidden cursor-pointer select-none px-5 py-3.5 text-left md:table-cell">Last Updated {sortKey === 'lastUpdated' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('status')} className="cursor-pointer select-none px-5 py-3.5 text-center">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
               </tr>
             </thead>
             <tbody>
@@ -300,8 +307,7 @@ export default function InventoryPage() {
                   </td>
                 </tr>
               ) : filtered.map((item, idx) => {
-                const status = item.availableQuantity === 0 ? 'out'
-                  : item.availableQuantity <= item.minQuantity ? 'low' : 'good';
+                const status = item.status;
                 return (
                   <tr key={item.id} className={item.warehouseArchived ? 'opacity-60' : ''}>
                     <td className="px-5 py-4">

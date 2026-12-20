@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiShield, FiUsers, FiToggleLeft, FiToggleRight, FiX, FiLoader, FiKey } from 'react-icons/fi';
 import { useAuth, type UserPermissions } from '@/components/AuthContext';
+import PasswordInput from '@/components/PasswordInput';
 
 interface Role {
   id: string;
@@ -524,7 +525,7 @@ function PermissionMatrix({ permissions, isAdmin, onChange }: {
 
   return (
     <div className="border border-gray-200 dark:border-slate-600 rounded-lg overflow-hidden">
-      <table className="w-full text-sm">
+      <table data-no-sort className="w-full text-sm">
         <thead>
           <tr className="bg-gray-50 dark:bg-slate-700">
             <th className="px-4 py-2.5 text-left font-semibold text-gray-600 dark:text-slate-300">Page</th>
@@ -668,8 +669,7 @@ function UserModal({ user, roles, onClose, onSave }: { user: User | null; roles:
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
                 {user ? 'New Password' : 'Password *'}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={password}
                 onChange={e => { setPassword(e.target.value); setPwError(''); }}
                 required={!user}
@@ -682,8 +682,7 @@ function UserModal({ user, roles, onClose, onSave }: { user: User | null; roles:
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
                 {user ? 'Confirm New Password' : 'Confirm Password *'}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={confirmPassword}
                 onChange={e => { setConfirmPassword(e.target.value); setPwError(''); }}
                 required={!user || !!password}
@@ -880,8 +879,7 @@ function ResetPasswordModal({ user, onClose }: { user: User; onClose: () => void
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">New Password *</label>
-              <input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={e => { setNewPassword(e.target.value); setError(''); }}
                 required
@@ -893,8 +891,7 @@ function ResetPasswordModal({ user, onClose }: { user: User; onClose: () => void
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Confirm Password *</label>
-              <input
-                type="password"
+              <PasswordInput
                 value={confirmPassword}
                 onChange={e => { setConfirmPassword(e.target.value); setError(''); }}
                 required
