@@ -462,7 +462,7 @@ export default function Panel({path,filter}:{path:string[],filter:string}){
  async function override(key:string,mode:string){
  setError('');setMessage('');setBusy(true)
  try{
-  const response=await fetch(api,{method:'POST',headers:{'content-type':'application/json','x-erp-csrf':data?.csrf||''},body:JSON.stringify({key,mode,reason:'Module access set to '+mode+' from the module access table.',action:'override'})})
+  const response=await fetch(api,{method:'POST',headers:{'content-type':'application/json','x-erp-csrf':data?.csrf||''},body:JSON.stringify({key,mode,reason:'Module access set to '+mode+' from the module access table.',action:'override',confirm:String(company?.code||'')})})
   const result=await response.json().catch(()=>({}))
   if(!response.ok)throw Error(typeof result.error==='string'?result.error:'Request failed')
   setMessage(typeof result.message==='string'?result.message:'Module access updated.')

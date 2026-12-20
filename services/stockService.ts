@@ -110,14 +110,25 @@ export async function postStockEvent(
     throw new StockError(409, `Insufficient ${bucket.toLowerCase()} stock (have ${current}, need ${Math.abs(input.qtyDelta)})`);
   }
 
-  // Assignment order matters: update the bucket first, then recompute total from new values.
+  // totalQuantity = available + reserved + damaged + lost.
+  // In a single UPDATE every SET right-hand side sees the pre-update row, so
+  // recompute the total from the post-update bucket values instead of
+  // referencing the (stale) column expressions.
+  const balanceValues = [
+    Number(balance.availableQuantity ?? 0),
+    Number(balance.reservedQuantity ?? 0),
+    Number(balance.damagedQuantity ?? 0),
+    Number(balance.lostQuantity ?? 0),
+  ];
+  const othersTotal = balanceValues.reduce((a, b) => a + b, 0) - current;
+  const nextTotal = othersTotal + next;
   await conn.query(
     `UPDATE inventory
-     SET ${column} = ${column} + ?,
-         totalQuantity = availableQuantity + reservedQuantity + damagedQuantity + lostQuantity,
+     SET ${column} = ?,
+         totalQuantity = ?,
          lastUpdated = ?
      WHERE productId = ? AND warehouseId = ?`,
-    [input.qtyDelta, new Date().toISOString(), input.productId, input.warehouseId]
+    [next, nextTotal, new Date().toISOString(), input.productId, input.warehouseId]
   );
 
   // Legacy movement row (existing UI/reports read this table).

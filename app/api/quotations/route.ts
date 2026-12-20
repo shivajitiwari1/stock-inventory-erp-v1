@@ -93,12 +93,15 @@ async function runPOST(request: NextRequest) {
         }
         const [prodRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [productId, user.companyId]);
         if (!prodRows[0]) throw Object.assign(new Error(`Unknown product: ${productId}`), { status: 400 });
+        // amount is the pre-tax (taxable) value; the line total includes GST.
         const amount = round2(quantity * rate);
-        totalAmount = round2(totalAmount + amount);
+        const taxPercent = r.taxPercent === undefined ? null : asNonNegativeNumber(r.taxPercent);
+        const lineTotal = round2(amount * (1 + (taxPercent ?? 0) / 100));
+        totalAmount = round2(totalAmount + lineTotal);
         lines.push({
           rfqItemId: asId(r.rfqItemId), productId, productName: prodRows[0].name,
           unit: prodRows[0].unitType ?? 'PCS', quantity, rate,
-          taxPercent: r.taxPercent === undefined ? null : asNonNegativeNumber(r.taxPercent),
+          taxPercent,
           amount,
         });
       }

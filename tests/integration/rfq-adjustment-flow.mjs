@@ -104,7 +104,7 @@ try {
     rfqId, supplierId,
     items: [{ rfqItemId: rfqItem.id, productId, quantity: 20, rate: 12.5, taxPercent: 18 }],
   });
-  check('Quotation create (201, total 250)', qtnCreate.status === 201 && Number(qtnCreate.data?.totalAmount) === 250, qtnCreate);
+  check('Quotation create (201, total 295)', qtnCreate.status === 201 && Number(qtnCreate.data?.totalAmount) === 295, qtnCreate);
   const qtnId = qtnCreate.data?.id;
 
   check('Quotation submit', (await maker('POST', `/api/quotations/${qtnId}`, { action: 'submit' })).data?.status === 'SUBMITTED');

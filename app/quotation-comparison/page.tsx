@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 interface RfqOption { id: string; docNo: string; title: string | null; status: string }
 interface RfqItem { id: string; productName: string; unit: string; quantity: string }
@@ -49,6 +50,10 @@ export default function QuotationComparisonPage() {
     return rates.length ? Math.min(...rates) : null;
   };
 
+  /** Pre-tax (taxable) total for one quotation: sum of its line amounts. */
+  const preTaxTotal = (q: QuoteRef): number =>
+    (data?.quotationItems ?? []).filter((x) => x.quotationId === q.id).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
   return (
     <div className="space-y-4">
       <div>
@@ -62,6 +67,13 @@ export default function QuotationComparisonPage() {
           {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo} {r.title ? `- ${r.title}` : ''} ({r.status})</option>)}
         </select>
       </div>
+
+      {!rfqs || rfqs.length === 0 ? (
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-5">
+          <p className="text-sm text-gray-500 dark:text-slate-400">No submitted RFQs available. Create and submit an RFQ to compare supplier quotations.</p>
+          <p className="mt-2"><Link href="/rfq" className="text-sm font-semibold text-blue-600 hover:underline">Go to RFQ module</Link></p>
+        </div>
+      ) : null}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
@@ -124,7 +136,7 @@ export default function QuotationComparisonPage() {
                   <tr>
                     <th className="px-4 py-2.5">Quote No</th><th className="px-4 py-2.5">Supplier</th>
                     <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Valid until</th>
-                    <th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5 text-right">Pre-tax total</th><th className="px-4 py-2.5 text-right">Total (incl. GST)</th><th className="px-4 py-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -136,6 +148,7 @@ export default function QuotationComparisonPage() {
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.supplierName ?? '—'}</td>
                       <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.quotationDate ?? '—'}</td>
                       <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.validUntil ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">₹{preTaxTotal(q).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.status}</td>
                     </tr>
