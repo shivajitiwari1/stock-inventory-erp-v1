@@ -117,19 +117,21 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <p className="text-center text-xs text-gray-400 dark:text-slate-500 px-6 pb-4">
-            <Link href="/forgot-password" className="text-blue-500 hover:underline">Forgot password?</Link>
-            {' '} Contact your administrator if you still need help.
-          </p>
-          <p className="text-center text-xs text-gray-400 dark:text-slate-500 mt-2">
-            Super admin?{' '}
-            <a
-              href="/super-admin/login"
-              className="text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              Sign in as Super Admin
-            </a>
-          </p>
+          <div className="px-6 pb-6 pt-1 text-center text-xs leading-relaxed text-gray-400 dark:text-slate-500 space-y-2">
+            <p>
+              <Link href="/forgot-password" className="text-blue-500 hover:underline">Forgot password?</Link>
+              {' '} Contact your administrator if you still need help.
+            </p>
+            <p>
+              Super admin?{' '}
+              <a
+                href="/super-admin/login"
+                className="text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Sign in as Super Admin
+              </a>
+            </p>
+          </div>
         </div>
       </div>
 
