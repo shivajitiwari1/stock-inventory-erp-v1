@@ -167,3 +167,11 @@ No formula hack/clamp applied.
 - Added `/api/platform/cron/recovery` to proxy public allowlist (route still requires cron secret).
 - Local proof: queued QA backup job `d289204b-9f65-4496-b7b5-c3a448a23e87` processed successfully -> `VERIFIED`, artifact `5ae119db5f71f12b`, key `backups/co_91bfb598218b7c55bae58cd1/5ae119db5f71f12b-tenant-backup.json`, 82 tables exported.
 - Not fully completed: Vercel env must include `CRON_SECRET` and `SUPABASE_ACCESS_TOKEN` for production cron execution; restore-to-separate-test-environment drill, download/checksum validation UX, 6-month retention purge worker, and attachment/blob completeness audit still required.
+## BUG-011 completion pass (line-level traceability links)
+
+- Tenant schema (additive, no data loss): `rfq_items."prItemId"`, `purchase_orders."rfqId"`, `purchase_orders."quotationId"`, `purchase_order_items."quotationItemId"`. Applied to both existing tenant schemas and stored tenant template updated for new tenants (`database/tenant/0025_traceability_links.sql`).
+- RFQ from PR (`app/api/rfqs/route.ts`): auto-lines are capped at PR remaining qty (PR qty minus qty already requested on non-cancelled RFQs); each line stores `prItemId`; fully-requested PR returns 409 instead of silently over-requesting.
+- PO from quotation (`app/api/po/route.ts`): PO stores `rfqId`/`quotationId`; PO lines store `quotationItemId`; ordered qty is capped per quotation line by remaining qty (quoted qty minus non-cancelled PO lines); fully converted quotation returns 409; prefilled or explicit lines are both checked; product lookup is company-scoped.
+- Existing guards: GRN over-receipt blocked at draft and post; gate entry PO lookup is company-scoped; PR from MREQ checks remaining qty across non-cancelled PRs; quotation and supplier are company-scoped.
+
+Remaining for BUG-011: UI navigation/prefill between modules, MRN/quality-inspection conversion guards, and full state-machine statuses. No destructive migration was applied.

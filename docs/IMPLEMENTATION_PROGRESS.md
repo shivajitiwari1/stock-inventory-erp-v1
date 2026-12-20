@@ -23,3 +23,4 @@
 - Playwright role-based E2E (Super Admin, Company Admin, checker, restricted staff, other tenant, unauthenticated) with screenshots/videos.
 - Production deploy not authorized; local fixes not yet live on Vercel.
 - Follow-up: BUG-011 partial (GRN over-receipt guard, PO quotation prefill + company scoping, PR-vs-MREQ remaining qty guard). BUG-012 partial (backup cron route + vercel cron; local VERIFIED backup job evidence). Full traceability schema/state machine + restore/retention drill still pending.
+- Follow-up 2: BUG-011 line-level links added (PR->RFQ->quotation->PO); remaining-qty caps enforced; tenant schema additive migration applied; password field native browser icon decorations suppressed so only the app eye toggle shows.

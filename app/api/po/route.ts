@@ -57,7 +57,8 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Provide 1-100 line items (or select a quotation to prefill)' }, { status: 400 });
     }
 
-    const items: Array<{ productId: string; orderedQty: number; rate: number; taxPercent: number; hsn: string | null }> = [];
+    type PoItem = { productId: string; orderedQty: number; rate: number; taxPercent: number; hsn: string | null; quotationItemId: string | null };
+    const items: PoItem[] = [];
     for (const raw of rawItems) {
       const r = raw as Record<string, unknown>;
       const productId = asId(r.productId);
@@ -67,16 +68,17 @@ async function runPOST(request: NextRequest) {
       if (!productId || !orderedQty || rate === null) {
         return NextResponse.json({ error: 'Each item needs productId, positive orderedQty and non-negative rate' }, { status: 400 });
       }
-      items.push({ productId, orderedQty, rate, taxPercent, hsn: asString(r.hsn, 20) });
+      items.push({ productId, orderedQty, rate, taxPercent, hsn: asString(r.hsn, 20), quotationItemId: asId(r.quotationItemId) });
     }
 
     const result = await withTransaction(async (conn) => {
       let resolvedSupplierId = supplierId;
       let resolvedSupplierName: string | null = null;
+      let resolvedRfqId: string | null = null;
       let resolvedItems = items;
       if (quotationId) {
         const [qRows] = await conn.query<RowDataPacket[]>(
-          `SELECT id, supplierId, supplierName, status FROM supplier_quotations WHERE id = ? AND companyId = ?`,
+          `SELECT id, supplierId, supplierName, status, rfqId FROM supplier_quotations WHERE id = ? AND companyId = ?`,
           [quotationId, user.companyId]
         );
         const q = qRows[0];
@@ -86,19 +88,57 @@ async function runPOST(request: NextRequest) {
         }
         if (q.supplierId) resolvedSupplierId = String(q.supplierId);
         resolvedSupplierName = q.supplierName ? String(q.supplierName) : null;
+        resolvedRfqId = q.rfqId ? String(q.rfqId) : null;
+
+        const [qItems] = await conn.query<RowDataPacket[]>(
+          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? ORDER BY id`,
+          [quotationId]
+        );
+        if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
+
+        // Remaining quotable quantity per quotation line: quoted qty minus qty already ordered on non-cancelled POs.
+        const [usedRows] = await conn.query<RowDataPacket[]>(
+          `SELECT poi.quotationItemId AS quotationItemId, COALESCE(SUM(poi.orderedQty), 0) AS used
+           FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.poId
+           WHERE po.companyId = ? AND po.status NOT IN ('CANCELLED', 'REJECTED')
+             AND poi.quotationItemId IS NOT NULL
+             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ?)
+           GROUP BY poi.quotationItemId`,
+          [user.companyId, quotationId]
+        );
+        const used = new Map(usedRows.map((r) => [String(r.quotationItemId), Number(r.used)]));
+        const remaining = new Map(qItems.map((qi) => [String(qi.id), Number(qi.quantity) - (used.get(String(qi.id)) ?? 0)]));
+
         if (items.length === 0) {
-          const [qItems] = await conn.query<RowDataPacket[]>(
-            `SELECT productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ?`,
-            [quotationId]
-          );
-          if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
-          resolvedItems = qItems.map((qi) => ({
-            productId: String(qi.productId),
-            orderedQty: Number(qi.quantity),
-            rate: Number(qi.rate),
-            taxPercent: qi.taxPercent == null ? 0 : Number(qi.taxPercent),
-            hsn: null,
-          }));
+          resolvedItems = qItems
+            .filter((qi) => (remaining.get(String(qi.id)) ?? 0) > 1e-9)
+            .map((qi) => ({
+              productId: String(qi.productId),
+              orderedQty: remaining.get(String(qi.id)) as number,
+              rate: Number(qi.rate),
+              taxPercent: qi.taxPercent == null ? 0 : Number(qi.taxPercent),
+              hsn: null,
+              quotationItemId: String(qi.id),
+            }));
+          if (!resolvedItems.length) {
+            throw Object.assign(new Error('Selected quotation is fully converted to purchase orders'), { status: 409 });
+          }
+        } else {
+          resolvedItems = items.map((it) => {
+            const qi = it.quotationItemId
+              ? qItems.find((x) => String(x.id) === it.quotationItemId)
+              : qItems.find((x) => String(x.productId) === it.productId);
+            if (!qi) throw Object.assign(new Error(`Quotation has no line for product ${it.productId}`), { status: 400 });
+            if (String(qi.productId) !== it.productId) {
+              throw Object.assign(new Error('Quotation line product mismatch'), { status: 400 });
+            }
+            const left = remaining.get(String(qi.id)) ?? 0;
+            if (it.orderedQty > left + 1e-9) {
+              throw Object.assign(new Error(`Ordered qty exceeds quotation remaining qty (${left}) for product ${it.productId}`), { status: 409 });
+            }
+            remaining.set(String(qi.id), left - it.orderedQty);
+            return { ...it, quotationItemId: String(qi.id) };
+          });
         }
       }
       const [supplier] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ? AND companyId = ?', [resolvedSupplierId, user.companyId]);
@@ -111,10 +151,10 @@ async function runPOST(request: NextRequest) {
 
       await conn.query(
         `INSERT INTO purchase_orders
-           (id, companyId, docNo, supplierId, supplierName, warehouseId, projectSite, department,
+           (id, companyId, docNo, supplierId, supplierName, rfqId, quotationId, warehouseId, projectSite, department,
             orderDate, expectedDate, paymentTerms, deliveryTerms, status, createdBy, remarks)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
-        [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
+        [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name, resolvedRfqId, quotationId,
          asId(body.warehouseId), asString(body.projectSite, 100), asString(body.department, 100),
          asDateString(body.orderDate), asDateString(body.expectedDate),
          asString(body.paymentTerms, 255), asString(body.deliveryTerms, 255),
@@ -122,13 +162,13 @@ async function runPOST(request: NextRequest) {
       );
 
       for (const item of resolvedItems) {
-        const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ?', [item.productId]);
+        const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${item.productId}`), { status: 400 });
         await conn.query(
-          `INSERT INTO purchase_order_items (id, poId, productId, productName, hsn, unit, orderedQty, rate, taxPercent)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO purchase_order_items (id, poId, productId, productName, hsn, unit, orderedQty, rate, taxPercent, quotationItemId)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [newId('poi'), poId, item.productId, productRows[0].name, item.hsn,
-           productRows[0].unitType ?? 'PCS', item.orderedQty, item.rate, item.taxPercent]
+           productRows[0].unitType ?? 'PCS', item.orderedQty, item.rate, item.taxPercent, item.quotationItemId]
         );
       }
 

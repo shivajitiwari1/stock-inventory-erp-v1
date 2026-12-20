@@ -856,6 +856,7 @@ CREATE TABLE "purchase_order_items" (
   "acceptedQty" numeric(18,4) DEFAULT 0.0000 NOT NULL,
   "rejectedQty" numeric(18,4) DEFAULT 0.0000 NOT NULL,
   "returnedQty" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "quotationItemId" extensions.citext,
   CONSTRAINT "pk_purchase_order_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_purchase_order_items_idx_po_items" ON "purchase_order_items" ("poId");
@@ -866,6 +867,8 @@ CREATE TABLE "purchase_orders" (
   "docNo" extensions.citext NOT NULL,
   "supplierId" extensions.citext NOT NULL,
   "supplierName" extensions.citext NOT NULL,
+  "rfqId" extensions.citext,
+  "quotationId" extensions.citext,
   "warehouseId" extensions.citext,
   "projectSite" extensions.citext,
   "department" extensions.citext,
@@ -1063,6 +1066,7 @@ CREATE TABLE "rfq_items" (
   "unit" extensions.citext DEFAULT 'PCS',
   "quantity" numeric(18,4) NOT NULL,
   "remarks" extensions.citext,
+  "prItemId" extensions.citext,
   CONSTRAINT "pk_rfq_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_rfq_items_idx_rfq_items" ON "rfq_items" ("rfqId");
