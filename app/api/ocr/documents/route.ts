@@ -117,7 +117,7 @@ async function runPOST(request: NextRequest) {
       await (doc as unknown as {destroy:()=>Promise<void>}).destroy()
       if(pages>50||pages<1)return NextResponse.json({error:'Maximum 50 pages per PDF'},{status:413})
     }
-    const [reserved]=await d1Query("select coalesce(sum(pages),0) n from ocr_documents where createdAt>=date_format(utc_timestamp(),'%Y-%m-01')")
+    const [reserved]=await d1Query("select coalesce(sum(pages),0) n from ocr_documents where createdAt>=date_trunc('month', utc_timestamp())")
     if(Number(reserved.n)+pages>Number(currentScope().terms.ocrPageLimit))return NextResponse.json({error:'Plan page limit reached'},{status:429})
     // Storage quota.
     const [storage] = await d1Query<RowDataPacket>('SELECT COALESCE(SUM(sizeBytes),0) AS used FROM ocr_documents WHERE companyId = ?', [user.companyId]);
@@ -133,7 +133,7 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Daily OCR page limit reached' }, { status: 429 });
     }
     const [monthly] = await d1Query<RowDataPacket>(
-      'SELECT COALESCE(SUM(pages),0) AS used FROM ocr_usage WHERE companyId = ? AND usageDate >= DATE_FORMAT(CURDATE(), "%Y-%m-01")', [user.companyId]
+      "SELECT COALESCE(SUM(pages),0) AS used FROM ocr_usage WHERE companyId = ? AND usageDate >= date_trunc('month', utc_timestamp())", [user.companyId]
     );
     if (Number(monthly.used) + pages > settingsRow.monthlyPageLimit) {
       return NextResponse.json({ error: 'Monthly OCR page limit reached' }, { status: 429 });
