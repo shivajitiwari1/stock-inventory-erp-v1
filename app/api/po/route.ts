@@ -51,9 +51,10 @@ async function runPOST(request: NextRequest) {
     const supplierId = asId(body.supplierId);
     if (!supplierId) return NextResponse.json({ error: 'supplierId is required' }, { status: 400 });
 
+    const quotationId = asId(body.quotationId);
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
-    if (!rawItems.length || rawItems.length > 100) {
-      return NextResponse.json({ error: 'Provide 1-100 line items' }, { status: 400 });
+    if ((!rawItems.length || rawItems.length > 100) && !quotationId) {
+      return NextResponse.json({ error: 'Provide 1-100 line items (or select a quotation to prefill)' }, { status: 400 });
     }
 
     const items: Array<{ productId: string; orderedQty: number; rate: number; taxPercent: number; hsn: string | null }> = [];
@@ -70,7 +71,37 @@ async function runPOST(request: NextRequest) {
     }
 
     const result = await withTransaction(async (conn) => {
-      const [supplier] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ?', [supplierId]);
+      let resolvedSupplierId = supplierId;
+      let resolvedSupplierName: string | null = null;
+      let resolvedItems = items;
+      if (quotationId) {
+        const [qRows] = await conn.query<RowDataPacket[]>(
+          `SELECT id, supplierId, supplierName, status FROM supplier_quotations WHERE id = ? AND companyId = ?`,
+          [quotationId, user.companyId]
+        );
+        const q = qRows[0];
+        if (!q) throw Object.assign(new Error('Unknown quotation'), { status: 400 });
+        if (!['SELECTED', 'SUBMITTED', 'APPROVED'].includes(String(q.status))) {
+          throw Object.assign(new Error(`Quotation is not selectable (status ${q.status})`), { status: 409 });
+        }
+        if (q.supplierId) resolvedSupplierId = String(q.supplierId);
+        resolvedSupplierName = q.supplierName ? String(q.supplierName) : null;
+        if (items.length === 0) {
+          const [qItems] = await conn.query<RowDataPacket[]>(
+            `SELECT productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ?`,
+            [quotationId]
+          );
+          if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
+          resolvedItems = qItems.map((qi) => ({
+            productId: String(qi.productId),
+            orderedQty: Number(qi.quantity),
+            rate: Number(qi.rate),
+            taxPercent: qi.taxPercent == null ? 0 : Number(qi.taxPercent),
+            hsn: null,
+          }));
+        }
+      }
+      const [supplier] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ? AND companyId = ?', [resolvedSupplierId, user.companyId]);
       if (!supplier[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
 
       const poId = newId('po');
@@ -83,14 +114,14 @@ async function runPOST(request: NextRequest) {
            (id, companyId, docNo, supplierId, supplierName, warehouseId, projectSite, department,
             orderDate, expectedDate, paymentTerms, deliveryTerms, status, createdBy, remarks)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
-        [poId, user.companyId, docNo, supplierId, supplier[0].name,
+        [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name,
          asId(body.warehouseId), asString(body.projectSite, 100), asString(body.department, 100),
          asDateString(body.orderDate), asDateString(body.expectedDate),
          asString(body.paymentTerms, 255), asString(body.deliveryTerms, 255),
          user.id, asString(body.remarks, 1000)]
       );
 
-      for (const item of items) {
+      for (const item of resolvedItems) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ?', [item.productId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${item.productId}`), { status: 400 });
         await conn.query(

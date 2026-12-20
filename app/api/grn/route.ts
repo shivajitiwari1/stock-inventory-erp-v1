@@ -128,6 +128,10 @@ async function runPOST(request: NextRequest) {
           if (!poItem || poItem.poId !== poId) throw Object.assign(new Error('PO line mismatch'), { status: 400 });
           orderedQty = Number(poItem.orderedQty);
           previousReceivedQty = Number(poItem.receivedQty);
+          const remaining = orderedQty - previousReceivedQty;
+          if (item.receivedQty > remaining + 1e-9) {
+            throw Object.assign(new Error(`Received qty exceeds PO remaining qty (${remaining}) for ${poItem.id}`), { status: 409 });
+          }
         }
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ?', [item.productId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${item.productId}`), { status: 400 });
