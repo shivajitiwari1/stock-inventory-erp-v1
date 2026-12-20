@@ -71,9 +71,9 @@ async function changeAccess(b:Input,id:string,db:PoolConnection){
  }
  if(global){
   check(b.mode!=='inherit')
-  await query('insert into policies(name,value) values(?,?) on conflict ("name") do update set value=excluded.value',['disabled.'+k,b.mode==='disable'?'1':'0'],db)
+  await query('insert into policies(name,value) values(?,?) on conflict (name) do update set value=excluded.value',['disabled.'+k,b.mode==='disable'?'1':'0'],db)
  }else if(b.mode==='inherit')await query('delete from company_modules where companyId=? and moduleKey=?',[id,k],db)
- else await query('insert into company_modules(id,companyId,moduleKey,enabled) values(uuid(),?,?,?) on conflict ("companyId","moduleKey") do update set enabled=excluded.enabled',[id,k,b.mode==='enable'],db)
+ else await query('insert into company_modules(id,companyId,moduleKey,enabled) values(uuid(),?,?,?) on conflict (companyId,moduleKey) do update set enabled=excluded.enabled',[id,k,b.mode==='enable'],db)
 }
 async function assign(c:RowDataPacket,b:Input,db:PoolConnection){
  const [v]=await query("select * from versions where id=? and state='PUBLISHED' for update",[b.target],db)
@@ -209,7 +209,7 @@ export async function platformWrite(page:string,id:string,b:Input,actor:string){
     check(!blocked.some(x=>JSON.parse(terms.modulesJson).includes(x.name.slice(9))))
     await run("update versions set state='ARCHIVED' where planKey=? and state='PUBLISHED'",[v.planKey])
     const keys=Object.keys(terms)
-    await run('insert into site_plans(id,versionId,??) values(uuid(),?,?) on conflict ("planKey") do update set versionId=excluded.versionId,isActive=1,'+keys.map(k=>'"'+k+'"=excluded."'+k+'"').join(','),[keys,v.id,Object.values(terms)])
+    await run('insert into site_plans(id,versionId,??) values(uuid(),?,?) on conflict (planKey) do update set versionId=excluded.versionId,isActive=1,'+keys.map(k=>k+'=excluded.'+k).join(','),[keys,v.id,Object.values(terms)])
     await run("update versions set state='PUBLISHED' where id=?",[v.id])
    }else{
     await run("update versions set state='ARCHIVED' where id=?",[v.id])

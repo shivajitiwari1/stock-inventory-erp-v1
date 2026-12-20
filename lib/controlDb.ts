@@ -88,6 +88,9 @@ export function check(condition: unknown, message = 'Forbidden', status = 403): 
 }
 export function failure(e: unknown) {
   const known = e instanceof Rejection
-  if (!known) console.error('Request failed', (e as { code?: string })?.code ?? 'unexpected')
+  if (!known) {
+    const err = e as Error & { code?: string }
+    console.error('Request failed', err?.code ?? 'unexpected', err?.message ?? '', (err?.stack ?? '').split('\n').slice(1, 4).join(' | '))
+  }
   return Response.json({ error: known ? e.message : 'Service unavailable' }, { status: known ? e.status : 503 })
 }

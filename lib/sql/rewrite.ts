@@ -63,7 +63,7 @@ target text t search tied transform trust t|type types uescape unbounded uncommi
 unlogged until update user mapping valid validate validator value varying version view views volatile whitespace
 within without work wrapper write xml xmlattributes xmlconcat xmlelement xmlexists xmlforest xmlnamespaces
 xmlparse xmlpi xmlroot xmlserialize xmltable
-`.split(/\s+/).filter((w) => /^[a-z_]+$/.test(w)));
+`.split(/\s+/).filter((w) => /^[a-z_]{2,}$/.test(w)));
 
 // Identifiers that must stay unquoted lowercase (special relation names).
 const RELATION_WORDS = new Set(['excluded', 'new', 'old']);
@@ -351,8 +351,6 @@ export function rewrite(sql: string, params: SqlParam[], schema: string): Rewrit
         continue;
       }
 
-      if (KEYWORDS.has(lower)) { out.push(tok.v); continue; }
-
       if (nextIsParen) {
         if (COMPAT_FUNCTIONS[lower]) {
           out.push('compat.' + COMPAT_FUNCTIONS[lower]);
@@ -374,6 +372,9 @@ export function rewrite(sql: string, params: SqlParam[], schema: string): Rewrit
         continue;
       }
 
+      if (COLUMNS[lower] || COLUMNS[name]) { out.push(quoteIdent(canonicalIdentifier(name))); continue; }
+      if (KEYWORDS.has(lower)) { out.push(tok.v); continue; }
+
       out.push(quoteIdent(canonicalIdentifier(name)));
       continue;
     }
@@ -382,6 +383,8 @@ export function rewrite(sql: string, params: SqlParam[], schema: string): Rewrit
   }
 
   let text = out.join('');
-  if (insertIgnore) text = text.replace(/;\s*$/, '') + ' ON CONFLICT DO NOTHING';
+  if (insertIgnore) {
+    text = text.replace(/insert\s+into/i, 'insert into').replace(/;\s*$/, '') + ' ON CONFLICT DO NOTHING';
+  }
   return { text, values };
 }

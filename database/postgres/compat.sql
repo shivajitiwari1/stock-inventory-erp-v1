@@ -19,11 +19,11 @@ LANGUAGE sql VOLATILE AS $$ SELECT gen_random_uuid()::text $$;
 CREATE OR REPLACE FUNCTION compat.timestampadd(unit text, n numeric, ts timestamp) RETURNS timestamp
 LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE lower(unit)
-    WHEN 'second' THEN ts + make_interval(secs => n)
-    WHEN 'minute' THEN ts + make_interval(mins => n)
-    WHEN 'hour' THEN ts + make_interval(hours => n)
-    WHEN 'day' THEN ts + make_interval(days => n)
-    WHEN 'week' THEN ts + make_interval(weeks => n)
+    WHEN 'second' THEN ts + make_interval(secs => n::double precision)
+    WHEN 'minute' THEN ts + make_interval(mins => n::int)
+    WHEN 'hour' THEN ts + make_interval(hours => n::int)
+    WHEN 'day' THEN ts + make_interval(days => n::int)
+    WHEN 'week' THEN ts + make_interval(weeks => n::int)
     WHEN 'month' THEN ts + make_interval(months => n::int)
     WHEN 'quarter' THEN ts + make_interval(months => (n * 3)::int)
     WHEN 'year' THEN ts + make_interval(years => n::int)
@@ -70,17 +70,4 @@ BEGIN
 END
 $$;
 
--- MySQL CONCAT(): NULL if any argument is NULL (Postgres concat ignores NULLs).
-CREATE OR REPLACE FUNCTION compat.concat(variadic parts any[]) RETURNS text
-LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE
-  out text := '';
-  p text;
-BEGIN
-  FOREACH p IN ARRAY parts LOOP
-    IF p IS NULL THEN RETURN NULL; END IF;
-    out := out || p;
-  END LOOP;
-  RETURN out;
-END
-$$;
+-- MySQL CONCAT() is left to Postgres's builtin concat() (only differs on NULL args).

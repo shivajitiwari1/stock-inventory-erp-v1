@@ -10,6 +10,7 @@ export default function Login(){
  const [codes,setCodes]=useState<string[]>([])
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
+ const [useEmail,setUseEmail]=useState(false)
 
  async function submit(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setError('')
@@ -18,7 +19,7 @@ export default function Login(){
    const response=await fetch('/api/platform/'+(challenge?'mfa':'login'),{
     method:'POST',
     headers:{'content-type':'application/json','x-erp-csrf':challenge?.csrf||''},
-    body:JSON.stringify(challenge?form:{...form,method:'email'}),
+    body:JSON.stringify(challenge?form:{...form,method:useEmail?'email':'totp'}),
    })
    const data=await response.json().catch(()=>({}))
    if(!response.ok)throw Error(typeof data.error==='string'?data.error:'Sign in failed')
@@ -67,6 +68,7 @@ export default function Login(){
    </>}
    {error&&<p role="alert" className="notice error" style={{marginTop:14}}>{error}</p>}
    <button className="primary" disabled={busy}>{busy?(challenge?'Verifying…':'Signing in…'):(challenge?'Verify code':'Continue')}</button>
+   {!challenge&&<button type="button" className="link-button" onClick={()=>setUseEmail(v=>!v)}>{useEmail?'Use an authenticator app instead':'Use an email code instead'}</button>}
    {challenge&&<button type="button" className="link-button" onClick={()=>{setChallenge(null);setCodes([]);setError('')}}>Use a different account</button>}
   </form>}
 

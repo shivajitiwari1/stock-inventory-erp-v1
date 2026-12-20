@@ -80,14 +80,14 @@ export async function provisionCompany(conn: PoolConnection, input: ProvisionInp
   // Module entitlements (only implemented modules are ever enabled).
   for (const moduleKey of input.modules ?? []) {
     await conn.query(
-      'INSERT INTO company_modules (id, companyId, moduleKey, enabled) VALUES (?, ?, ?, 1) ON CONFLICT ("companyId", "moduleKey") DO UPDATE SET enabled = 1',
+      'INSERT INTO company_modules (id, companyId, moduleKey, enabled) VALUES (?, ?, ?, 1) ON CONFLICT (companyId, moduleKey) DO UPDATE SET enabled = 1',
       [newId('mod'), companyId, moduleKey]
     );
   }
 
   await conn.query(
     `INSERT INTO ocr_settings (companyId, enabled) VALUES (?, ?)
-     ON CONFLICT ("companyId") DO UPDATE SET enabled = EXCLUDED.enabled`,
+     ON CONFLICT (companyId) DO UPDATE SET enabled = EXCLUDED.enabled`,
     [companyId, input.ocrEnabled ? 1 : 0]
   );
 

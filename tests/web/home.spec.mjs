@@ -4,7 +4,7 @@
  */
 import { chromium } from 'playwright';
 
-const base = 'http://127.0.0.1:3000';
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
 let passed = 0;
 let failed = 0;
 const check = (name, cond, detail) => {

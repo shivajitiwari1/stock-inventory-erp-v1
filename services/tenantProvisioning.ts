@@ -47,8 +47,8 @@ export type TenantBootstrapInput = {
 /** Creates the first admin user, warehouse, roles and module rows inside the new tenant schema. */
 export async function bootstrapTenant(conn: PoolConnection, companyId: string, namespace: string, input: TenantBootstrapInput): Promise<void> {
   const tenantConn = conn.withSchema('erp_tenant_' + namespace);
-  const [marker] = await tenantConn.query<{ tenant: string; namespace: string; schemaVersion: number }>(
-    'select tenant,namespace,schemaVersion from tenant_marker limit 1');
+  const [marker] = await query<{ tenant: string; namespace: string; schemaVersion: number }>(
+    'select tenant,namespace,schemaVersion from tenant_marker limit 1', [], tenantConn);
   if (marker?.tenant !== companyId || marker?.namespace !== namespace) throw new Error('Tenant marker mismatch');
   await provisionCompany(tenantConn, {
     immutableId: input.companyId,

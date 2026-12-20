@@ -106,7 +106,7 @@ async function describe(conn, db, table) {
   return { cols, idx, fks, checks };
 }
 
-function emitTable(db, table, meta, out) {
+function emitTable(db, table, meta, out, fkOut) {
   const colLines = meta.cols.map((c) => {
     let line = `  ${q(c.COLUMN_NAME)} ${mapType(c)}`;
     const def = mapDefault(c);
@@ -145,7 +145,7 @@ function emitTable(db, table, meta, out) {
     g.refCols.push(f.REFERENCED_COLUMN_NAME);
   }
   for (const [name, g] of fkGroups) {
-    out.push(`ALTER TABLE ${q(table)} ADD CONSTRAINT ${q('fk_' + table + '_' + name)} FOREIGN KEY (${g.cols.map(q).join(', ')}) REFERENCES ${q(g.refTable)} (${g.refCols.map(q).join(', ')})${g.del !== 'NO ACTION' ? ' ON DELETE ' + g.del : ''}${g.upd !== 'NO ACTION' ? ' ON UPDATE ' + g.upd : ''};`);
+    fkOut.push(`ALTER TABLE ${q(table)} ADD CONSTRAINT ${q('fk_' + table + '_' + name)} FOREIGN KEY (${g.cols.map(q).join(', ')}) REFERENCES ${q(g.refTable)} (${g.refCols.map(q).join(', ')})${g.del !== 'NO ACTION' ? ' ON DELETE ' + g.del : ''}${g.upd !== 'NO ACTION' ? ' ON UPDATE ' + g.upd : ''};`);
   }
 
   for (const c of meta.checks) {
@@ -180,12 +180,14 @@ async function main() {
       columnCatalog.get(key).add(c.COLUMN_NAME);
     }
   };
+  const platformFks = [];
   for (const t of platformTables) {
     const meta = await describe(conn, PLATFORM_DB, t);
     addCols(meta.cols);
-    emitTable(PLATFORM_DB, t, meta, platformOut);
+    emitTable(PLATFORM_DB, t, meta, platformOut, platformFks);
     platformOut.push('');
   }
+  platformOut.push(...platformFks);
 
   // ---------- tenant (union across all tenant DBs, drift-checked) ----------
   const tenantDefs = new Map(); // table -> {db, meta}
@@ -206,10 +208,12 @@ async function main() {
     'CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions;',
     '',
   ];
+  const tenantFks = [];
   for (const t of [...tenantDefs.keys()].sort()) {
-    emitTable('tenant', t, tenantDefs.get(t).meta, tenantOut);
+    emitTable('tenant', t, tenantDefs.get(t).meta, tenantOut, tenantFks);
     tenantOut.push('');
   }
+  tenantOut.push(...tenantFks);
 
   fs.mkdirSync('database/postgres', { recursive: true });
   fs.writeFileSync('database/postgres/platform.sql', platformOut.join('\n'));

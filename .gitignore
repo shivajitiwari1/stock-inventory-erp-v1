@@ -87,6 +87,11 @@ staff-*.png
 # AI tool worktrees / caches
 .kilo/
 
+# Test artifacts (recordings, traces, screenshots)
+/tests/artifacts/
+/test-results/
+/playwright-report/
+
 # Runtime uploads (generated while the app runs, never commit)
 /public/uploads/**
 !/public/uploads/**/

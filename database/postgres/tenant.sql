@@ -24,7 +24,6 @@ CREATE TABLE "approval_policies" (
   CONSTRAINT "pk_approval_policies" PRIMARY KEY ("id"),
   CONSTRAINT "uq_approval_policies_uq_policy_doc_step" UNIQUE ("companyId", "docType", "stepNo")
 );
-ALTER TABLE "approval_policies" ADD CONSTRAINT "fk_approval_policies_fk_policy_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "approval_requests" (
   "id" extensions.citext NOT NULL,
@@ -56,7 +55,6 @@ CREATE TABLE "approval_steps" (
   CONSTRAINT "pk_approval_steps" PRIMARY KEY ("id"),
   CONSTRAINT "uq_approval_steps_uq_step" UNIQUE ("requestId", "stepNo")
 );
-ALTER TABLE "approval_steps" ADD CONSTRAINT "fk_approval_steps_fk_step_request" FOREIGN KEY ("requestId") REFERENCES "approval_requests" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "audit_logs" (
   "id" extensions.citext NOT NULL,
@@ -76,7 +74,6 @@ CREATE INDEX "idx_audit_logs_idx_audit_company" ON "audit_logs" ("companyId");
 CREATE INDEX "idx_audit_logs_idx_audit_entity" ON "audit_logs" ("entityType", "entityId");
 CREATE INDEX "idx_audit_logs_idx_audit_timestamp" ON "audit_logs" ("timestamp");
 CREATE INDEX "idx_audit_logs_idx_audit_user" ON "audit_logs" ("userId");
-ALTER TABLE "audit_logs" ADD CONSTRAINT "fk_audit_logs_fk_audit_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "bins" (
   "id" extensions.citext NOT NULL,
@@ -104,7 +101,6 @@ CREATE TABLE "branches" (
   CONSTRAINT "pk_branches" PRIMARY KEY ("id"),
   CONSTRAINT "uq_branches_uq_branch_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "branches" ADD CONSTRAINT "fk_branches_fk_branch_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_branches_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_branches_updatedAt_upd" ON "branches";
 CREATE TRIGGER "trg_branches_updatedAt_upd" BEFORE UPDATE ON "branches" FOR EACH ROW EXECUTE FUNCTION "trg_branches_updatedAt_upd"();
@@ -119,7 +115,6 @@ CREATE TABLE "brands" (
   CONSTRAINT "pk_brands" PRIMARY KEY ("id"),
   CONSTRAINT "uq_brands_uq_brand_company_name" UNIQUE ("companyId", "name")
 );
-ALTER TABLE "brands" ADD CONSTRAINT "fk_brands_fk_brand_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_brands_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_brands_updatedAt_upd" ON "brands";
 CREATE TRIGGER "trg_brands_updatedAt_upd" BEFORE UPDATE ON "brands" FOR EACH ROW EXECUTE FUNCTION "trg_brands_updatedAt_upd"();
@@ -136,8 +131,6 @@ CREATE TABLE "categories" (
   CONSTRAINT "uq_categories_uq_category_company_name" UNIQUE ("companyId", "name")
 );
 CREATE INDEX "idx_categories_idx_category_parent" ON "categories" ("parentId");
-ALTER TABLE "categories" ADD CONSTRAINT "fk_categories_fk_category_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "categories" ADD CONSTRAINT "fk_categories_fk_category_parent" FOREIGN KEY ("parentId") REFERENCES "categories" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_categories_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_categories_updatedAt_upd" ON "categories";
 CREATE TRIGGER "trg_categories_updatedAt_upd" BEFORE UPDATE ON "categories" FOR EACH ROW EXECUTE FUNCTION "trg_categories_updatedAt_upd"();
@@ -182,8 +175,6 @@ CREATE TABLE "company_memberships" (
   CONSTRAINT "uq_company_memberships_uq_membership_company_user" UNIQUE ("companyId", "userId")
 );
 CREATE INDEX "idx_company_memberships_idx_membership_user" ON "company_memberships" ("userId");
-ALTER TABLE "company_memberships" ADD CONSTRAINT "fk_company_memberships_fk_membership_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
-ALTER TABLE "company_memberships" ADD CONSTRAINT "fk_company_memberships_fk_membership_user" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_company_memberships_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_company_memberships_updatedAt_upd" ON "company_memberships";
 CREATE TRIGGER "trg_company_memberships_updatedAt_upd" BEFORE UPDATE ON "company_memberships" FOR EACH ROW EXECUTE FUNCTION "trg_company_memberships_updatedAt_upd"();
@@ -197,7 +188,6 @@ CREATE TABLE "company_modules" (
   CONSTRAINT "pk_company_modules" PRIMARY KEY ("id"),
   CONSTRAINT "uq_company_modules_uq_module_company_key" UNIQUE ("companyId", "moduleKey")
 );
-ALTER TABLE "company_modules" ADD CONSTRAINT "fk_company_modules_fk_module_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "contractors" (
   "id" extensions.citext NOT NULL,
@@ -211,7 +201,6 @@ CREATE TABLE "contractors" (
   CONSTRAINT "pk_contractors" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_contractors_idx_contractors_company" ON "contractors" ("companyId");
-ALTER TABLE "contractors" ADD CONSTRAINT "fk_contractors_fk_contractors_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "cost_centres" (
   "id" extensions.citext NOT NULL,
@@ -234,7 +223,6 @@ CREATE TABLE "departments" (
   CONSTRAINT "pk_departments" PRIMARY KEY ("id"),
   CONSTRAINT "uq_departments_uq_department_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "departments" ADD CONSTRAINT "fk_departments_fk_department_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_departments_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_departments_updatedAt_upd" ON "departments";
 CREATE TRIGGER "trg_departments_updatedAt_upd" BEFORE UPDATE ON "departments" FOR EACH ROW EXECUTE FUNCTION "trg_departments_updatedAt_upd"();
@@ -260,7 +248,6 @@ CREATE TABLE "dmr_import_batches" (
   CONSTRAINT "pk_dmr_import_batches" PRIMARY KEY ("id"),
   CONSTRAINT "uq_dmr_import_batches_uq_dmr_batch_file" UNIQUE ("companyId", "fileSha256")
 );
-ALTER TABLE "dmr_import_batches" ADD CONSTRAINT "fk_dmr_import_batches_fk_dmr_batch_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_dmr_import_batches_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_dmr_import_batches_updatedAt_upd" ON "dmr_import_batches";
 CREATE TRIGGER "trg_dmr_import_batches_updatedAt_upd" BEFORE UPDATE ON "dmr_import_batches" FOR EACH ROW EXECUTE FUNCTION "trg_dmr_import_batches_updatedAt_upd"();
@@ -281,7 +268,6 @@ CREATE TABLE "dmr_import_exceptions" (
 );
 CREATE INDEX "idx_dmr_import_exceptions_idx_dmr_exc_batch" ON "dmr_import_exceptions" ("batchId");
 CREATE INDEX "idx_dmr_import_exceptions_idx_dmr_exc_resolved" ON "dmr_import_exceptions" ("resolved");
-ALTER TABLE "dmr_import_exceptions" ADD CONSTRAINT "fk_dmr_import_exceptions_fk_dmr_exc_batch" FOREIGN KEY ("batchId") REFERENCES "dmr_import_batches" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "dmr_import_rows" (
   "id" extensions.citext NOT NULL,
@@ -321,7 +307,6 @@ CREATE TABLE "dmr_import_rows" (
 CREATE INDEX "idx_dmr_import_rows_idx_dmr_row_mrn" ON "dmr_import_rows" ("legacyMrnNo");
 CREATE INDEX "idx_dmr_import_rows_idx_dmr_row_status" ON "dmr_import_rows" ("validationStatus");
 CREATE INDEX "idx_dmr_import_rows_idx_dmr_row_vendor" ON "dmr_import_rows" ("vendorRaw");
-ALTER TABLE "dmr_import_rows" ADD CONSTRAINT "fk_dmr_import_rows_fk_dmr_row_batch" FOREIGN KEY ("batchId") REFERENCES "dmr_import_batches" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "dmr_mapping_rules" (
   "id" extensions.citext NOT NULL,
@@ -337,7 +322,6 @@ CREATE TABLE "dmr_mapping_rules" (
   CONSTRAINT "pk_dmr_mapping_rules" PRIMARY KEY ("id"),
   CONSTRAINT "uq_dmr_mapping_rules_uq_dmr_map" UNIQUE ("companyId", "entityType", "rawValue")
 );
-ALTER TABLE "dmr_mapping_rules" ADD CONSTRAINT "fk_dmr_mapping_rules_fk_dmr_map_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_dmr_mapping_rules_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_dmr_mapping_rules_updatedAt_upd" ON "dmr_mapping_rules";
 CREATE TRIGGER "trg_dmr_mapping_rules_updatedAt_upd" BEFORE UPDATE ON "dmr_mapping_rules" FOR EACH ROW EXECUTE FUNCTION "trg_dmr_mapping_rules_updatedAt_upd"();
@@ -354,7 +338,6 @@ CREATE TABLE "document_sequences" (
   CONSTRAINT "pk_document_sequences" PRIMARY KEY ("id"),
   CONSTRAINT "uq_document_sequences_uq_seq" UNIQUE ("companyId", "docType", "fiscalYear")
 );
-ALTER TABLE "document_sequences" ADD CONSTRAINT "fk_document_sequences_fk_seq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_document_sequences_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_document_sequences_updatedAt_upd" ON "document_sequences";
 CREATE TRIGGER "trg_document_sequences_updatedAt_upd" BEFORE UPDATE ON "document_sequences" FOR EACH ROW EXECUTE FUNCTION "trg_document_sequences_updatedAt_upd"();
@@ -407,7 +390,6 @@ CREATE TABLE "gate_entries" (
 );
 CREATE INDEX "idx_gate_entries_idx_gate_po" ON "gate_entries" ("poId");
 CREATE INDEX "idx_gate_entries_idx_gate_status" ON "gate_entries" ("companyId", "status");
-ALTER TABLE "gate_entries" ADD CONSTRAINT "fk_gate_entries_fk_gate_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_gate_entries_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_gate_entries_updatedAt_upd" ON "gate_entries";
 CREATE TRIGGER "trg_gate_entries_updatedAt_upd" BEFORE UPDATE ON "gate_entries" FOR EACH ROW EXECUTE FUNCTION "trg_gate_entries_updatedAt_upd"();
@@ -432,7 +414,6 @@ CREATE TABLE "grn_items" (
   CONSTRAINT "pk_grn_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_grn_items_idx_grn_items" ON "grn_items" ("grnId");
-ALTER TABLE "grn_items" ADD CONSTRAINT "fk_grn_items_fk_grn_item_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "grn_receipts" (
   "id" extensions.citext NOT NULL,
@@ -498,9 +479,6 @@ CREATE TABLE "inventory" (
 );
 CREATE INDEX "idx_inventory_idx_inventory_company" ON "inventory" ("companyId");
 CREATE INDEX "idx_inventory_idx_inventory_warehouse" ON "inventory" ("warehouseId");
-ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
-ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "legacy_receipt_links" (
   "id" extensions.citext NOT NULL,
@@ -514,8 +492,6 @@ CREATE TABLE "legacy_receipt_links" (
   CONSTRAINT "uq_legacy_receipt_links_uq_legacy_link_row" UNIQUE ("sourceRowId")
 );
 CREATE INDEX "idx_legacy_receipt_links_fk_legacy_link_company" ON "legacy_receipt_links" ("companyId");
-ALTER TABLE "legacy_receipt_links" ADD CONSTRAINT "fk_legacy_receipt_links_fk_legacy_link_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "legacy_receipt_links" ADD CONSTRAINT "fk_legacy_receipt_links_fk_legacy_link_row" FOREIGN KEY ("sourceRowId") REFERENCES "dmr_import_rows" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "material_return_items" (
   "id" extensions.citext NOT NULL,
@@ -529,7 +505,6 @@ CREATE TABLE "material_return_items" (
   CONSTRAINT "pk_material_return_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_material_return_items_idx_mrtn_items" ON "material_return_items" ("returnId");
-ALTER TABLE "material_return_items" ADD CONSTRAINT "fk_material_return_items_fk_mrtn_item_ret" FOREIGN KEY ("returnId") REFERENCES "material_returns" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "material_returns" (
   "id" extensions.citext NOT NULL,
@@ -550,7 +525,6 @@ CREATE TABLE "material_returns" (
   CONSTRAINT "uq_material_returns_uq_mrtn_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_material_returns_idx_mrtn_issue" ON "material_returns" ("issueId");
-ALTER TABLE "material_returns" ADD CONSTRAINT "fk_material_returns_fk_mrtn_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_material_returns_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_material_returns_updatedAt_upd" ON "material_returns";
 CREATE TRIGGER "trg_material_returns_updatedAt_upd" BEFORE UPDATE ON "material_returns" FOR EACH ROW EXECUTE FUNCTION "trg_material_returns_updatedAt_upd"();
@@ -568,7 +542,6 @@ CREATE TABLE "mreq_items" (
   CONSTRAINT "pk_mreq_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_mreq_items_idx_mreq_items" ON "mreq_items" ("mreqId");
-ALTER TABLE "mreq_items" ADD CONSTRAINT "fk_mreq_items_fk_mreq_item_req" FOREIGN KEY ("mreqId") REFERENCES "mreq_requests" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "mreq_requests" (
   "id" extensions.citext NOT NULL,
@@ -609,7 +582,6 @@ CREATE TABLE "mrn_documents" (
   CONSTRAINT "pk_mrn_documents" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_mrn_documents_idx_mrn_doc_mrn" ON "mrn_documents" ("mrnId");
-ALTER TABLE "mrn_documents" ADD CONSTRAINT "fk_mrn_documents_fk_mrn_doc_mrn" FOREIGN KEY ("mrnId") REFERENCES "mrn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "mrn_items" (
   "id" extensions.citext NOT NULL,
@@ -633,8 +605,6 @@ CREATE TABLE "mrn_items" (
 CREATE INDEX "idx_mrn_items_idx_mrn_items_mrn" ON "mrn_items" ("mrnId");
 CREATE INDEX "idx_mrn_items_idx_mrn_items_poitem" ON "mrn_items" ("poItemId");
 CREATE INDEX "idx_mrn_items_idx_mrn_items_product" ON "mrn_items" ("productId");
-ALTER TABLE "mrn_items" ADD CONSTRAINT "fk_mrn_items_fk_mrn_items_mrn" FOREIGN KEY ("mrnId") REFERENCES "mrn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
-ALTER TABLE "mrn_items" ADD CONSTRAINT "fk_mrn_items_fk_mrn_items_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_mrn_items_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_mrn_items_updatedAt_upd" ON "mrn_items";
 CREATE TRIGGER "trg_mrn_items_updatedAt_upd" BEFORE UPDATE ON "mrn_items" FOR EACH ROW EXECUTE FUNCTION "trg_mrn_items_updatedAt_upd"();
@@ -695,7 +665,6 @@ CREATE TABLE "notifications" (
 );
 CREATE INDEX "idx_notifications_idx_notifications_company" ON "notifications" ("companyId");
 CREATE INDEX "idx_notifications_idx_notifications_target" ON "notifications" ("targetUserId");
-ALTER TABLE "notifications" ADD CONSTRAINT "fk_notifications_fk_notifications_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "ocr_corrections" (
   "id" extensions.citext NOT NULL,
@@ -709,7 +678,6 @@ CREATE TABLE "ocr_corrections" (
   CONSTRAINT "pk_ocr_corrections" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_ocr_corrections_idx_ocr_corr_doc" ON "ocr_corrections" ("documentId");
-ALTER TABLE "ocr_corrections" ADD CONSTRAINT "fk_ocr_corrections_fk_ocr_corr_doc" FOREIGN KEY ("documentId") REFERENCES "ocr_documents" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "ocr_documents" (
   "id" extensions.citext NOT NULL,
@@ -735,7 +703,6 @@ CREATE TABLE "ocr_documents" (
   CONSTRAINT "uq_ocr_documents_uq_ocr_company_hash" UNIQUE ("companyId", "sha256")
 );
 CREATE INDEX "idx_ocr_documents_idx_ocr_status" ON "ocr_documents" ("companyId", "status");
-ALTER TABLE "ocr_documents" ADD CONSTRAINT "fk_ocr_documents_fk_ocr_doc_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_ocr_documents_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_ocr_documents_updatedAt_upd" ON "ocr_documents";
 CREATE TRIGGER "trg_ocr_documents_updatedAt_upd" BEFORE UPDATE ON "ocr_documents" FOR EACH ROW EXECUTE FUNCTION "trg_ocr_documents_updatedAt_upd"();
@@ -757,7 +724,6 @@ CREATE TABLE "ocr_jobs" (
   CONSTRAINT "uq_ocr_jobs_uq_ocr_job_document" UNIQUE ("documentId")
 );
 CREATE INDEX "idx_ocr_jobs_idx_ocr_job_claim" ON "ocr_jobs" ("status", "createdAt");
-ALTER TABLE "ocr_jobs" ADD CONSTRAINT "fk_ocr_jobs_fk_ocr_job_doc" FOREIGN KEY ("documentId") REFERENCES "ocr_documents" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_ocr_jobs_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_ocr_jobs_updatedAt_upd" ON "ocr_jobs";
 CREATE TRIGGER "trg_ocr_jobs_updatedAt_upd" BEFORE UPDATE ON "ocr_jobs" FOR EACH ROW EXECUTE FUNCTION "trg_ocr_jobs_updatedAt_upd"();
@@ -774,7 +740,6 @@ CREATE TABLE "ocr_settings" (
   "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   CONSTRAINT "pk_ocr_settings" PRIMARY KEY ("companyId")
 );
-ALTER TABLE "ocr_settings" ADD CONSTRAINT "fk_ocr_settings_fk_ocr_settings_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_ocr_settings_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_ocr_settings_updatedAt_upd" ON "ocr_settings";
 CREATE TRIGGER "trg_ocr_settings_updatedAt_upd" BEFORE UPDATE ON "ocr_settings" FOR EACH ROW EXECUTE FUNCTION "trg_ocr_settings_updatedAt_upd"();
@@ -787,7 +752,6 @@ CREATE TABLE "ocr_usage" (
   CONSTRAINT "pk_ocr_usage" PRIMARY KEY ("id"),
   CONSTRAINT "uq_ocr_usage_uq_ocr_usage_day" UNIQUE ("companyId", "usageDate")
 );
-ALTER TABLE "ocr_usage" ADD CONSTRAINT "fk_ocr_usage_fk_ocr_usage_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "password_resets" (
   "id" extensions.citext NOT NULL,
@@ -813,7 +777,6 @@ CREATE TABLE "payment_terms" (
   CONSTRAINT "pk_payment_terms" PRIMARY KEY ("id"),
   CONSTRAINT "uq_payment_terms_uq_payterm_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "payment_terms" ADD CONSTRAINT "fk_payment_terms_fk_payterm_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_payment_terms_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_payment_terms_updatedAt_upd" ON "payment_terms";
 CREATE TRIGGER "trg_payment_terms_updatedAt_upd" BEFORE UPDATE ON "payment_terms" FOR EACH ROW EXECUTE FUNCTION "trg_payment_terms_updatedAt_upd"();
@@ -835,7 +798,6 @@ CREATE TABLE "payments" (
 );
 CREATE INDEX "idx_payments_idx_pay_company" ON "payments" ("companyId");
 CREATE INDEX "idx_payments_idx_pay_status" ON "payments" ("status");
-ALTER TABLE "payments" ADD CONSTRAINT "fk_payments_fk_pay_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_payments_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_payments_updatedAt_upd" ON "payments";
 CREATE TRIGGER "trg_payments_updatedAt_upd" BEFORE UPDATE ON "payments" FOR EACH ROW EXECUTE FUNCTION "trg_payments_updatedAt_upd"();
@@ -861,7 +823,6 @@ CREATE TABLE "products" (
 CREATE INDEX "idx_products_idx_products_category" ON "products" ("category");
 CREATE INDEX "idx_products_idx_products_company" ON "products" ("companyId");
 CREATE INDEX "idx_products_idx_products_created" ON "products" ("createdAt");
-ALTER TABLE "products" ADD CONSTRAINT "fk_products_fk_products_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "projects" (
   "id" extensions.citext NOT NULL,
@@ -877,7 +838,6 @@ CREATE TABLE "projects" (
   CONSTRAINT "pk_projects" PRIMARY KEY ("id"),
   CONSTRAINT "uq_projects_uq_project_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "projects" ADD CONSTRAINT "fk_projects_fk_project_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_projects_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_projects_updatedAt_upd" ON "projects";
 CREATE TRIGGER "trg_projects_updatedAt_upd" BEFORE UPDATE ON "projects" FOR EACH ROW EXECUTE FUNCTION "trg_projects_updatedAt_upd"();
@@ -899,7 +859,6 @@ CREATE TABLE "purchase_order_items" (
   CONSTRAINT "pk_purchase_order_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_purchase_order_items_idx_po_items" ON "purchase_order_items" ("poId");
-ALTER TABLE "purchase_order_items" ADD CONSTRAINT "fk_purchase_order_items_fk_po_item_po" FOREIGN KEY ("poId") REFERENCES "purchase_orders" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "purchase_orders" (
   "id" extensions.citext NOT NULL,
@@ -946,7 +905,6 @@ CREATE TABLE "purchase_requisition_items" (
 );
 CREATE INDEX "idx_purchase_requisition_items_idx_pr_items" ON "purchase_requisition_items" ("prId");
 CREATE INDEX "idx_purchase_requisition_items_idx_pr_items_product" ON "purchase_requisition_items" ("productId");
-ALTER TABLE "purchase_requisition_items" ADD CONSTRAINT "fk_purchase_requisition_items_fk_pr_item_pr" FOREIGN KEY ("prId") REFERENCES "purchase_requisitions" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "purchase_requisitions" (
   "id" extensions.citext NOT NULL,
@@ -969,7 +927,6 @@ CREATE TABLE "purchase_requisitions" (
   CONSTRAINT "uq_purchase_requisitions_uq_pr_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_purchase_requisitions_idx_pr_status" ON "purchase_requisitions" ("companyId", "status");
-ALTER TABLE "purchase_requisitions" ADD CONSTRAINT "fk_purchase_requisitions_fk_pr_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_purchase_requisitions_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_purchase_requisitions_updatedAt_upd" ON "purchase_requisitions";
 CREATE TRIGGER "trg_purchase_requisitions_updatedAt_upd" BEFORE UPDATE ON "purchase_requisitions" FOR EACH ROW EXECUTE FUNCTION "trg_purchase_requisitions_updatedAt_upd"();
@@ -986,7 +943,6 @@ CREATE TABLE "purchase_return_items" (
   CONSTRAINT "pk_purchase_return_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_purchase_return_items_idx_prtn_items" ON "purchase_return_items" ("returnId");
-ALTER TABLE "purchase_return_items" ADD CONSTRAINT "fk_purchase_return_items_fk_prtn_item_ret" FOREIGN KEY ("returnId") REFERENCES "purchase_returns" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "purchase_returns" (
   "id" extensions.citext NOT NULL,
@@ -1006,7 +962,6 @@ CREATE TABLE "purchase_returns" (
   CONSTRAINT "uq_purchase_returns_uq_prtn_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_purchase_returns_idx_prtn_grn" ON "purchase_returns" ("grnId");
-ALTER TABLE "purchase_returns" ADD CONSTRAINT "fk_purchase_returns_fk_prtn_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_purchase_returns_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_purchase_returns_updatedAt_upd" ON "purchase_returns";
 CREATE TRIGGER "trg_purchase_returns_updatedAt_upd" BEFORE UPDATE ON "purchase_returns" FOR EACH ROW EXECUTE FUNCTION "trg_purchase_returns_updatedAt_upd"();
@@ -1025,7 +980,6 @@ CREATE TABLE "quality_inspection_items" (
   CONSTRAINT "pk_quality_inspection_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_quality_inspection_items_idx_qi_items" ON "quality_inspection_items" ("inspectionId");
-ALTER TABLE "quality_inspection_items" ADD CONSTRAINT "fk_quality_inspection_items_fk_qi_item_qi" FOREIGN KEY ("inspectionId") REFERENCES "quality_inspections" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "quality_inspections" (
   "id" extensions.citext NOT NULL,
@@ -1047,8 +1001,6 @@ CREATE TABLE "quality_inspections" (
   CONSTRAINT "uq_quality_inspections_uq_qi_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_quality_inspections_idx_qi_grn" ON "quality_inspections" ("grnId");
-ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_quality_inspections_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_quality_inspections_updatedAt_upd" ON "quality_inspections";
 CREATE TRIGGER "trg_quality_inspections_updatedAt_upd" BEFORE UPDATE ON "quality_inspections" FOR EACH ROW EXECUTE FUNCTION "trg_quality_inspections_updatedAt_upd"();
@@ -1067,7 +1019,6 @@ CREATE TABLE "quotation_items" (
   CONSTRAINT "pk_quotation_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_quotation_items_idx_quote_items" ON "quotation_items" ("quotationId");
-ALTER TABLE "quotation_items" ADD CONSTRAINT "fk_quotation_items_fk_quote_item_quote" FOREIGN KEY ("quotationId") REFERENCES "supplier_quotations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "reason_codes" (
   "id" extensions.citext NOT NULL,
@@ -1081,7 +1032,6 @@ CREATE TABLE "reason_codes" (
   CONSTRAINT "pk_reason_codes" PRIMARY KEY ("id"),
   CONSTRAINT "uq_reason_codes_uq_reason_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "reason_codes" ADD CONSTRAINT "fk_reason_codes_fk_reason_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_reason_codes_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_reason_codes_updatedAt_upd" ON "reason_codes";
 CREATE TRIGGER "trg_reason_codes_updatedAt_upd" BEFORE UPDATE ON "reason_codes" FOR EACH ROW EXECUTE FUNCTION "trg_reason_codes_updatedAt_upd"();
@@ -1104,7 +1054,6 @@ CREATE TABLE "receipt_attachments" (
 );
 CREATE INDEX "idx_receipt_attachments_idx_attach_company" ON "receipt_attachments" ("companyId");
 CREATE INDEX "idx_receipt_attachments_idx_attach_grn" ON "receipt_attachments" ("grnId");
-ALTER TABLE "receipt_attachments" ADD CONSTRAINT "fk_receipt_attachments_fk_attach_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "rfq_items" (
   "id" extensions.citext NOT NULL,
@@ -1117,7 +1066,6 @@ CREATE TABLE "rfq_items" (
   CONSTRAINT "pk_rfq_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_rfq_items_idx_rfq_items" ON "rfq_items" ("rfqId");
-ALTER TABLE "rfq_items" ADD CONSTRAINT "fk_rfq_items_fk_rfq_item_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "rfqs" (
   "id" extensions.citext NOT NULL,
@@ -1139,7 +1087,6 @@ CREATE TABLE "rfqs" (
   CONSTRAINT "uq_rfqs_uq_rfq_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_rfqs_idx_rfq_status" ON "rfqs" ("companyId", "status");
-ALTER TABLE "rfqs" ADD CONSTRAINT "fk_rfqs_fk_rfq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_rfqs_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_rfqs_updatedAt_upd" ON "rfqs";
 CREATE TRIGGER "trg_rfqs_updatedAt_upd" BEFORE UPDATE ON "rfqs" FOR EACH ROW EXECUTE FUNCTION "trg_rfqs_updatedAt_upd"();
@@ -1159,7 +1106,6 @@ CREATE TABLE "roles" (
   CONSTRAINT "uq_roles_uq_roles_key" UNIQUE ("key")
 );
 CREATE INDEX "idx_roles_idx_roles_company" ON "roles" ("companyId");
-ALTER TABLE "roles" ADD CONSTRAINT "fk_roles_fk_roles_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "schema_migrations" (
   "id" extensions.citext NOT NULL,
@@ -1178,7 +1124,6 @@ CREATE TABLE "stock_adjustment_items" (
   CONSTRAINT "pk_stock_adjustment_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_adjustment_items_idx_adj_items" ON "stock_adjustment_items" ("adjustmentId");
-ALTER TABLE "stock_adjustment_items" ADD CONSTRAINT "fk_stock_adjustment_items_fk_adj_item_adj" FOREIGN KEY ("adjustmentId") REFERENCES "stock_adjustments" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_adjustments" (
   "id" extensions.citext NOT NULL,
@@ -1196,7 +1141,6 @@ CREATE TABLE "stock_adjustments" (
   CONSTRAINT "uq_stock_adjustments_uq_adj_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_stock_adjustments_idx_adj_type" ON "stock_adjustments" ("companyId", "adjustmentType");
-ALTER TABLE "stock_adjustments" ADD CONSTRAINT "fk_stock_adjustments_fk_adj_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_stock_adjustments_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_stock_adjustments_updatedAt_upd" ON "stock_adjustments";
 CREATE TRIGGER "trg_stock_adjustments_updatedAt_upd" BEFORE UPDATE ON "stock_adjustments" FOR EACH ROW EXECUTE FUNCTION "trg_stock_adjustments_updatedAt_upd"();
@@ -1213,7 +1157,6 @@ CREATE TABLE "stock_count_items" (
   CONSTRAINT "pk_stock_count_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_count_items_idx_count_items" ON "stock_count_items" ("countId");
-ALTER TABLE "stock_count_items" ADD CONSTRAINT "fk_stock_count_items_fk_count_item_count" FOREIGN KEY ("countId") REFERENCES "stock_counts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_counts" (
   "id" extensions.citext NOT NULL,
@@ -1235,7 +1178,6 @@ CREATE TABLE "stock_counts" (
   CONSTRAINT "uq_stock_counts_uq_count_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_stock_counts_idx_count_status" ON "stock_counts" ("companyId", "status");
-ALTER TABLE "stock_counts" ADD CONSTRAINT "fk_stock_counts_fk_count_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_stock_counts_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_stock_counts_updatedAt_upd" ON "stock_counts";
 CREATE TRIGGER "trg_stock_counts_updatedAt_upd" BEFORE UPDATE ON "stock_counts" FOR EACH ROW EXECUTE FUNCTION "trg_stock_counts_updatedAt_upd"();
@@ -1264,10 +1206,6 @@ CREATE INDEX "idx_stock_issues_idx_issues_company" ON "stock_issues" ("companyId
 CREATE INDEX "idx_stock_issues_idx_issues_contractor" ON "stock_issues" ("contractorId");
 CREATE INDEX "idx_stock_issues_idx_issues_product" ON "stock_issues" ("productId");
 CREATE INDEX "idx_stock_issues_idx_issues_warehouse" ON "stock_issues" ("warehouseId");
-ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_contractor" FOREIGN KEY ("contractorId") REFERENCES "contractors" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_ledger" (
   "id" extensions.citext NOT NULL,
@@ -1291,8 +1229,6 @@ CREATE INDEX "idx_stock_ledger_fk_ledger_product" ON "stock_ledger" ("productId"
 CREATE INDEX "idx_stock_ledger_fk_ledger_warehouse" ON "stock_ledger" ("warehouseId");
 CREATE INDEX "idx_stock_ledger_idx_ledger_product_wh" ON "stock_ledger" ("companyId", "productId", "warehouseId");
 CREATE INDEX "idx_stock_ledger_idx_ledger_source" ON "stock_ledger" ("sourceType", "sourceId");
-ALTER TABLE "stock_ledger" ADD CONSTRAINT "fk_stock_ledger_fk_ledger_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_ledger" ADD CONSTRAINT "fk_stock_ledger_fk_ledger_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_movements" (
   "id" extensions.citext NOT NULL,
@@ -1312,9 +1248,6 @@ CREATE INDEX "idx_stock_movements_idx_movements_company" ON "stock_movements" ("
 CREATE INDEX "idx_stock_movements_idx_movements_created" ON "stock_movements" ("createdAt");
 CREATE INDEX "idx_stock_movements_idx_movements_product" ON "stock_movements" ("productId");
 CREATE INDEX "idx_stock_movements_idx_movements_warehouse" ON "stock_movements" ("warehouseId");
-ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
-ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_reservation_items" (
   "id" extensions.citext NOT NULL,
@@ -1326,7 +1259,6 @@ CREATE TABLE "stock_reservation_items" (
   CONSTRAINT "pk_stock_reservation_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_reservation_items_idx_rsv_items" ON "stock_reservation_items" ("reservationId");
-ALTER TABLE "stock_reservation_items" ADD CONSTRAINT "fk_stock_reservation_items_fk_rsv_item_rsv" FOREIGN KEY ("reservationId") REFERENCES "stock_reservations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "stock_reservations" (
   "id" extensions.citext NOT NULL,
@@ -1347,7 +1279,6 @@ CREATE TABLE "stock_reservations" (
   CONSTRAINT "uq_stock_reservations_uq_rsv_doc" UNIQUE ("companyId", "docNo")
 );
 CREATE INDEX "idx_stock_reservations_idx_rsv_status" ON "stock_reservations" ("companyId", "status");
-ALTER TABLE "stock_reservations" ADD CONSTRAINT "fk_stock_reservations_fk_rsv_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_stock_reservations_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_stock_reservations_updatedAt_upd" ON "stock_reservations";
 CREATE TRIGGER "trg_stock_reservations_updatedAt_upd" BEFORE UPDATE ON "stock_reservations" FOR EACH ROW EXECUTE FUNCTION "trg_stock_reservations_updatedAt_upd"();
@@ -1367,9 +1298,6 @@ CREATE TABLE "stock_transfers" (
 CREATE INDEX "idx_stock_transfers_idx_transfers_company" ON "stock_transfers" ("companyId");
 CREATE INDEX "idx_stock_transfers_idx_transfers_from" ON "stock_transfers" ("fromWarehouseId");
 CREATE INDEX "idx_stock_transfers_idx_transfers_to" ON "stock_transfers" ("toWarehouseId");
-ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_from" FOREIGN KEY ("fromWarehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_to" FOREIGN KEY ("toWarehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "supplier_invoice_items" (
   "id" extensions.citext NOT NULL,
@@ -1384,7 +1312,6 @@ CREATE TABLE "supplier_invoice_items" (
   CONSTRAINT "pk_supplier_invoice_items" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_supplier_invoice_items_idx_sinv_items" ON "supplier_invoice_items" ("invoiceId");
-ALTER TABLE "supplier_invoice_items" ADD CONSTRAINT "fk_supplier_invoice_items_fk_sinv_item_inv" FOREIGN KEY ("invoiceId") REFERENCES "supplier_invoices" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "supplier_invoices" (
   "id" extensions.citext NOT NULL,
@@ -1413,7 +1340,6 @@ CREATE TABLE "supplier_invoices" (
 );
 CREATE INDEX "idx_supplier_invoices_idx_sinv_status" ON "supplier_invoices" ("companyId", "status");
 CREATE INDEX "idx_supplier_invoices_idx_sinv_supplier" ON "supplier_invoices" ("supplierId");
-ALTER TABLE "supplier_invoices" ADD CONSTRAINT "fk_supplier_invoices_fk_sinv_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_supplier_invoices_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_supplier_invoices_updatedAt_upd" ON "supplier_invoices";
 CREATE TRIGGER "trg_supplier_invoices_updatedAt_upd" BEFORE UPDATE ON "supplier_invoices" FOR EACH ROW EXECUTE FUNCTION "trg_supplier_invoices_updatedAt_upd"();
@@ -1439,8 +1365,6 @@ CREATE TABLE "supplier_quotations" (
 );
 CREATE INDEX "idx_supplier_quotations_idx_quote_rfq" ON "supplier_quotations" ("rfqId");
 CREATE INDEX "idx_supplier_quotations_idx_quote_status" ON "supplier_quotations" ("companyId", "status");
-ALTER TABLE "supplier_quotations" ADD CONSTRAINT "fk_supplier_quotations_fk_quote_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "supplier_quotations" ADD CONSTRAINT "fk_supplier_quotations_fk_quote_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_supplier_quotations_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_supplier_quotations_updatedAt_upd" ON "supplier_quotations";
 CREATE TRIGGER "trg_supplier_quotations_updatedAt_upd" BEFORE UPDATE ON "supplier_quotations" FOR EACH ROW EXECUTE FUNCTION "trg_supplier_quotations_updatedAt_upd"();
@@ -1459,7 +1383,6 @@ CREATE TABLE "suppliers" (
   CONSTRAINT "pk_suppliers" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_suppliers_idx_suppliers_company" ON "suppliers" ("companyId");
-ALTER TABLE "suppliers" ADD CONSTRAINT "fk_suppliers_fk_suppliers_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "supply_receipts" (
   "id" extensions.citext NOT NULL,
@@ -1480,9 +1403,6 @@ CREATE TABLE "supply_receipts" (
 CREATE INDEX "idx_supply_receipts_idx_receipts_company" ON "supply_receipts" ("companyId");
 CREATE INDEX "idx_supply_receipts_idx_receipts_supplier" ON "supply_receipts" ("supplierId");
 CREATE INDEX "idx_supply_receipts_idx_receipts_warehouse" ON "supply_receipts" ("warehouseId");
-ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_supplier" FOREIGN KEY ("supplierId") REFERENCES "suppliers" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
-ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "tax_rates" (
   "id" extensions.citext NOT NULL,
@@ -1499,7 +1419,6 @@ CREATE TABLE "tax_rates" (
   CONSTRAINT "pk_tax_rates" PRIMARY KEY ("id"),
   CONSTRAINT "uq_tax_rates_uq_tax_company_code" UNIQUE ("companyId", "code")
 );
-ALTER TABLE "tax_rates" ADD CONSTRAINT "fk_tax_rates_fk_tax_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_tax_rates_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_tax_rates_updatedAt_upd" ON "tax_rates";
 CREATE TRIGGER "trg_tax_rates_updatedAt_upd" BEFORE UPDATE ON "tax_rates" FOR EACH ROW EXECUTE FUNCTION "trg_tax_rates_updatedAt_upd"();
@@ -1526,8 +1445,6 @@ CREATE TABLE "uoms" (
   CONSTRAINT "uq_uoms_uq_uom_company_code" UNIQUE ("companyId", "code")
 );
 CREATE INDEX "idx_uoms_fk_uom_base" ON "uoms" ("baseUomId");
-ALTER TABLE "uoms" ADD CONSTRAINT "fk_uoms_fk_uom_base" FOREIGN KEY ("baseUomId") REFERENCES "uoms" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
-ALTER TABLE "uoms" ADD CONSTRAINT "fk_uoms_fk_uom_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_uoms_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_uoms_updatedAt_upd" ON "uoms";
 CREATE TRIGGER "trg_uoms_updatedAt_upd" BEFORE UPDATE ON "uoms" FOR EACH ROW EXECUTE FUNCTION "trg_uoms_updatedAt_upd"();
@@ -1545,7 +1462,6 @@ CREATE TABLE "user_sessions" (
   CONSTRAINT "uq_user_sessions_uq_session_token" UNIQUE ("tokenHash")
 );
 CREATE INDEX "idx_user_sessions_idx_session_user" ON "user_sessions" ("userId");
-ALTER TABLE "user_sessions" ADD CONSTRAINT "fk_user_sessions_fk_session_user" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "users" (
   "id" extensions.citext NOT NULL,
@@ -1565,7 +1481,6 @@ CREATE TABLE "users" (
   CONSTRAINT "uq_users_uq_users_email" UNIQUE ("email")
 );
 CREATE INDEX "idx_users_idx_users_company" ON "users" ("companyId");
-ALTER TABLE "users" ADD CONSTRAINT "fk_users_fk_users_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "warehouses" (
   "id" extensions.citext NOT NULL,
@@ -1584,4 +1499,90 @@ CREATE TABLE "warehouses" (
 );
 CREATE INDEX "idx_warehouses_idx_warehouses_company" ON "warehouses" ("companyId");
 CREATE INDEX "idx_warehouses_idx_warehouses_status" ON "warehouses" ("status");
+
+ALTER TABLE "approval_policies" ADD CONSTRAINT "fk_approval_policies_fk_policy_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "approval_steps" ADD CONSTRAINT "fk_approval_steps_fk_step_request" FOREIGN KEY ("requestId") REFERENCES "approval_requests" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "audit_logs" ADD CONSTRAINT "fk_audit_logs_fk_audit_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "branches" ADD CONSTRAINT "fk_branches_fk_branch_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "brands" ADD CONSTRAINT "fk_brands_fk_brand_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "categories" ADD CONSTRAINT "fk_categories_fk_category_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "categories" ADD CONSTRAINT "fk_categories_fk_category_parent" FOREIGN KEY ("parentId") REFERENCES "categories" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
+ALTER TABLE "company_memberships" ADD CONSTRAINT "fk_company_memberships_fk_membership_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "company_memberships" ADD CONSTRAINT "fk_company_memberships_fk_membership_user" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "company_modules" ADD CONSTRAINT "fk_company_modules_fk_module_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "contractors" ADD CONSTRAINT "fk_contractors_fk_contractors_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "departments" ADD CONSTRAINT "fk_departments_fk_department_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "dmr_import_batches" ADD CONSTRAINT "fk_dmr_import_batches_fk_dmr_batch_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "dmr_import_exceptions" ADD CONSTRAINT "fk_dmr_import_exceptions_fk_dmr_exc_batch" FOREIGN KEY ("batchId") REFERENCES "dmr_import_batches" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "dmr_import_rows" ADD CONSTRAINT "fk_dmr_import_rows_fk_dmr_row_batch" FOREIGN KEY ("batchId") REFERENCES "dmr_import_batches" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "dmr_mapping_rules" ADD CONSTRAINT "fk_dmr_mapping_rules_fk_dmr_map_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "document_sequences" ADD CONSTRAINT "fk_document_sequences_fk_seq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "gate_entries" ADD CONSTRAINT "fk_gate_entries_fk_gate_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "grn_items" ADD CONSTRAINT "fk_grn_items_fk_grn_item_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "inventory" ADD CONSTRAINT "fk_inventory_fk_inventory_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "legacy_receipt_links" ADD CONSTRAINT "fk_legacy_receipt_links_fk_legacy_link_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "legacy_receipt_links" ADD CONSTRAINT "fk_legacy_receipt_links_fk_legacy_link_row" FOREIGN KEY ("sourceRowId") REFERENCES "dmr_import_rows" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "material_return_items" ADD CONSTRAINT "fk_material_return_items_fk_mrtn_item_ret" FOREIGN KEY ("returnId") REFERENCES "material_returns" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "material_returns" ADD CONSTRAINT "fk_material_returns_fk_mrtn_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "mreq_items" ADD CONSTRAINT "fk_mreq_items_fk_mreq_item_req" FOREIGN KEY ("mreqId") REFERENCES "mreq_requests" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "mrn_documents" ADD CONSTRAINT "fk_mrn_documents_fk_mrn_doc_mrn" FOREIGN KEY ("mrnId") REFERENCES "mrn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "mrn_items" ADD CONSTRAINT "fk_mrn_items_fk_mrn_items_mrn" FOREIGN KEY ("mrnId") REFERENCES "mrn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "mrn_items" ADD CONSTRAINT "fk_mrn_items_fk_mrn_items_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "notifications" ADD CONSTRAINT "fk_notifications_fk_notifications_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "ocr_corrections" ADD CONSTRAINT "fk_ocr_corrections_fk_ocr_corr_doc" FOREIGN KEY ("documentId") REFERENCES "ocr_documents" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "ocr_documents" ADD CONSTRAINT "fk_ocr_documents_fk_ocr_doc_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "ocr_jobs" ADD CONSTRAINT "fk_ocr_jobs_fk_ocr_job_doc" FOREIGN KEY ("documentId") REFERENCES "ocr_documents" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "ocr_settings" ADD CONSTRAINT "fk_ocr_settings_fk_ocr_settings_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "ocr_usage" ADD CONSTRAINT "fk_ocr_usage_fk_ocr_usage_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "payment_terms" ADD CONSTRAINT "fk_payment_terms_fk_payterm_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "payments" ADD CONSTRAINT "fk_payments_fk_pay_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "products" ADD CONSTRAINT "fk_products_fk_products_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "projects" ADD CONSTRAINT "fk_projects_fk_project_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "purchase_order_items" ADD CONSTRAINT "fk_purchase_order_items_fk_po_item_po" FOREIGN KEY ("poId") REFERENCES "purchase_orders" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "purchase_requisition_items" ADD CONSTRAINT "fk_purchase_requisition_items_fk_pr_item_pr" FOREIGN KEY ("prId") REFERENCES "purchase_requisitions" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "purchase_requisitions" ADD CONSTRAINT "fk_purchase_requisitions_fk_pr_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "purchase_return_items" ADD CONSTRAINT "fk_purchase_return_items_fk_prtn_item_ret" FOREIGN KEY ("returnId") REFERENCES "purchase_returns" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "purchase_returns" ADD CONSTRAINT "fk_purchase_returns_fk_prtn_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "quality_inspection_items" ADD CONSTRAINT "fk_quality_inspection_items_fk_qi_item_qi" FOREIGN KEY ("inspectionId") REFERENCES "quality_inspections" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "quotation_items" ADD CONSTRAINT "fk_quotation_items_fk_quote_item_quote" FOREIGN KEY ("quotationId") REFERENCES "supplier_quotations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "reason_codes" ADD CONSTRAINT "fk_reason_codes_fk_reason_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "receipt_attachments" ADD CONSTRAINT "fk_receipt_attachments_fk_attach_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "rfq_items" ADD CONSTRAINT "fk_rfq_items_fk_rfq_item_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "rfqs" ADD CONSTRAINT "fk_rfqs_fk_rfq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "roles" ADD CONSTRAINT "fk_roles_fk_roles_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_adjustment_items" ADD CONSTRAINT "fk_stock_adjustment_items_fk_adj_item_adj" FOREIGN KEY ("adjustmentId") REFERENCES "stock_adjustments" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "stock_adjustments" ADD CONSTRAINT "fk_stock_adjustments_fk_adj_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_count_items" ADD CONSTRAINT "fk_stock_count_items_fk_count_item_count" FOREIGN KEY ("countId") REFERENCES "stock_counts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "stock_counts" ADD CONSTRAINT "fk_stock_counts_fk_count_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_contractor" FOREIGN KEY ("contractorId") REFERENCES "contractors" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_issues" ADD CONSTRAINT "fk_stock_issues_fk_issues_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_ledger" ADD CONSTRAINT "fk_stock_ledger_fk_ledger_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_ledger" ADD CONSTRAINT "fk_stock_ledger_fk_ledger_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "stock_movements" ADD CONSTRAINT "fk_stock_movements_fk_movements_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "stock_reservation_items" ADD CONSTRAINT "fk_stock_reservation_items_fk_rsv_item_rsv" FOREIGN KEY ("reservationId") REFERENCES "stock_reservations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "stock_reservations" ADD CONSTRAINT "fk_stock_reservations_fk_rsv_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_from" FOREIGN KEY ("fromWarehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "stock_transfers" ADD CONSTRAINT "fk_stock_transfers_fk_transfers_to" FOREIGN KEY ("toWarehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supplier_invoice_items" ADD CONSTRAINT "fk_supplier_invoice_items_fk_sinv_item_inv" FOREIGN KEY ("invoiceId") REFERENCES "supplier_invoices" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "supplier_invoices" ADD CONSTRAINT "fk_supplier_invoices_fk_sinv_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supplier_quotations" ADD CONSTRAINT "fk_supplier_quotations_fk_quote_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supplier_quotations" ADD CONSTRAINT "fk_supplier_quotations_fk_quote_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
+ALTER TABLE "suppliers" ADD CONSTRAINT "fk_suppliers_fk_suppliers_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_supplier" FOREIGN KEY ("supplierId") REFERENCES "suppliers" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "supply_receipts" ADD CONSTRAINT "fk_supply_receipts_fk_receipts_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "tax_rates" ADD CONSTRAINT "fk_tax_rates_fk_tax_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "uoms" ADD CONSTRAINT "fk_uoms_fk_uom_base" FOREIGN KEY ("baseUomId") REFERENCES "uoms" ("id") ON DELETE SET NULL ON UPDATE RESTRICT;
+ALTER TABLE "uoms" ADD CONSTRAINT "fk_uoms_fk_uom_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "user_sessions" ADD CONSTRAINT "fk_user_sessions_fk_session_user" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "users" ADD CONSTRAINT "fk_users_fk_users_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "warehouses" ADD CONSTRAINT "fk_warehouses_fk_warehouses_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;

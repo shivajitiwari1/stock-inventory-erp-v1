@@ -37,7 +37,6 @@ CREATE TABLE "company_modules" (
   CONSTRAINT "pk_company_modules" PRIMARY KEY ("id"),
   CONSTRAINT "uq_company_modules_uq_module_company_key" UNIQUE ("companyId", "moduleKey")
 );
-ALTER TABLE "company_modules" ADD CONSTRAINT "fk_company_modules_fk_module_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
 CREATE TABLE "contact_messages" (
   "id" extensions.citext NOT NULL,
@@ -96,7 +95,6 @@ CREATE TABLE "messages" (
   CONSTRAINT "pk_messages" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_messages_ticket" ON "messages" ("ticket");
-ALTER TABLE "messages" ADD CONSTRAINT "fk_messages_messages_ibfk_1" FOREIGN KEY ("ticket") REFERENCES "support_tickets" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "migration_history" (
   "id" extensions.citext NOT NULL,
@@ -125,7 +123,6 @@ CREATE TABLE "payments" (
 );
 CREATE INDEX "idx_payments_idx_pay_company" ON "payments" ("companyId");
 CREATE INDEX "idx_payments_idx_pay_status" ON "payments" ("status");
-ALTER TABLE "payments" ADD CONSTRAINT "fk_payments_fk_pay_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_payments_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_payments_updatedAt_upd" ON "payments";
 CREATE TRIGGER "trg_payments_updatedAt_upd" BEFORE UPDATE ON "payments" FOR EACH ROW EXECUTE FUNCTION "trg_payments_updatedAt_upd"();
@@ -218,7 +215,6 @@ CREATE TABLE "registry" (
   CONSTRAINT "pk_registry" PRIMARY KEY ("companyId"),
   CONSTRAINT "uq_registry_namespace" UNIQUE ("namespace")
 );
-ALTER TABLE "registry" ADD CONSTRAINT "fk_registry_registry_ibfk_1" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE "sessions" (
   "digest" extensions.citext NOT NULL,
@@ -296,7 +292,6 @@ CREATE TABLE "subscriptions" (
   CONSTRAINT "pk_subscriptions" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_subscriptions_idx_sub_company" ON "subscriptions" ("companyId");
-ALTER TABLE "subscriptions" ADD CONSTRAINT "fk_subscriptions_fk_sub_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_subscriptions_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_subscriptions_updatedAt_upd" ON "subscriptions";
 CREATE TRIGGER "trg_subscriptions_updatedAt_upd" BEFORE UPDATE ON "subscriptions" FOR EACH ROW EXECUTE FUNCTION "trg_subscriptions_updatedAt_upd"();
@@ -318,7 +313,6 @@ CREATE TABLE "support_tickets" (
   CONSTRAINT "pk_support_tickets" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_support_tickets_idx_ticket_company" ON "support_tickets" ("companyId");
-ALTER TABLE "support_tickets" ADD CONSTRAINT "fk_support_tickets_fk_ticket_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 CREATE OR REPLACE FUNCTION "trg_support_tickets_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_support_tickets_updatedAt_upd" ON "support_tickets";
 CREATE TRIGGER "trg_support_tickets_updatedAt_upd" BEFORE UPDATE ON "support_tickets" FOR EACH ROW EXECUTE FUNCTION "trg_support_tickets_updatedAt_upd"();
@@ -331,3 +325,10 @@ CREATE TABLE "versions" (
   "created" timestamp(0) without time zone DEFAULT (now() at time zone 'utc'),
   CONSTRAINT "pk_versions" PRIMARY KEY ("id")
 );
+
+ALTER TABLE "company_modules" ADD CONSTRAINT "fk_company_modules_fk_module_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "messages" ADD CONSTRAINT "fk_messages_messages_ibfk_1" FOREIGN KEY ("ticket") REFERENCES "support_tickets" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "payments" ADD CONSTRAINT "fk_payments_fk_pay_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "registry" ADD CONSTRAINT "fk_registry_registry_ibfk_1" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "subscriptions" ADD CONSTRAINT "fk_subscriptions_fk_sub_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "support_tickets" ADD CONSTRAINT "fk_support_tickets_fk_ticket_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
