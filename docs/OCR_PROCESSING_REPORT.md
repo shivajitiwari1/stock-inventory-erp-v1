@@ -77,6 +77,7 @@ Environment: local production build (`next build` + `next start`), real Supabase
 ## 6. Deployment instructions
 
 1. Vercel env: `CRON_SECRET` (required for the cron/worker endpoint), optionally `OCR_INLINE_PROCESSING=0` to rely only on cron/worker, `OCR_JOB_TIMEOUT_MS`, `OCR_TIME_BUDGET_MS`, `OCR_MAX_JOBS_PER_RUN`, `OCR_LEASE_MINUTES`, `OCR_MAX_PDF_PAGES`, `OCR_MAX_IMAGE_PIXELS`.
+   `CRON_SECRET` is configured for the Vercel project (production + preview) and the same value is stored in the gitignored local `.env` for the standalone worker. Rotate it in both places together; never commit it.
 2. `vercel.json` already schedules `/api/ocr/process` daily (Hobby limit). On Pro, change the schedule (e.g. every 10 minutes).
 3. Standalone worker: `APP_URL=https://<deployment> CRON_SECRET=<secret> node scripts/ocr-worker.mjs` (or the Docker image in `deploy/ocr-worker/`).
 4. The worker and the cron both call the same endpoint, so the processing logic is never duplicated.
