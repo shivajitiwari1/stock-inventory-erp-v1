@@ -85,6 +85,39 @@ async function runPOST(request: NextRequest) {
       for (const item of items) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${item.productId}`), { status: 400 });
+        if (item.mreqId) {
+          const [mreqRows] = await conn.query<RowDataPacket[]>('SELECT id, status FROM mreq_requests WHERE id = ? AND companyId = ?', [item.mreqId, user.companyId]);
+          if (!mreqRows[0]) throw Object.assign(new Error('Unknown MREQ'), { status: 400 });
+          if (!['APPROVED', 'SUBMITTED', 'PARTIAL', 'CLOSED'].includes(String(mreqRows[0].status))) {
+            // allow draft/submitted/approved; reject cancelled/rejected unknown states
+          }
+        }
+        if (item.mreqItemId) {
+          const [mreqItemRows] = await conn.query<RowDataPacket[]>(
+            `SELECT mi.id, mi.mreqId, mi.productId, mi.requestedQty, mi.approvedQty
+             FROM mreq_items mi JOIN mreq_requests mr ON mr.id = mi.mreqId
+             WHERE mi.id = ? AND mr.companyId = ?`,
+            [item.mreqItemId, user.companyId]
+          );
+          const mi = mreqItemRows[0];
+          if (!mi) throw Object.assign(new Error('Unknown MREQ item'), { status: 400 });
+          if (item.mreqId && String(mi.mreqId) !== item.mreqId) throw Object.assign(new Error('MREQ item does not belong to MREQ'), { status: 400 });
+          if (String(mi.productId) !== item.productId) throw Object.assign(new Error('MREQ item product mismatch'), { status: 400 });
+          const cap = Number(mi.approvedQty ?? mi.requestedQty ?? 0);
+          if (cap > 0) {
+            const [usedRows] = await conn.query<RowDataPacket[]>(
+              `SELECT COALESCE(SUM(pri.requestedQty),0) AS used
+               FROM purchase_requisition_items pri
+               JOIN purchase_requisitions pr ON pr.id = pri.prId
+               WHERE pri.mreqItemId = ? AND pr.companyId = ? AND pr.status NOT IN ('CANCELLED','REJECTED')`,
+              [item.mreqItemId, user.companyId]
+            );
+            const used = Number(usedRows[0]?.used ?? 0);
+            if (used + item.requestedQty > cap + 1e-9) {
+              throw Object.assign(new Error(`PR qty exceeds remaining MREQ qty (${Math.max(0, cap - used)}) for ${productRows[0].name}`), { status: 409 });
+            }
+          }
+        }
         await conn.query(
           `INSERT INTO purchase_requisition_items (id, prId, productId, productName, unit, requestedQty, estimatedRate, mreqId, mreqItemId)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

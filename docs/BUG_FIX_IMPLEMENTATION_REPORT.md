@@ -153,3 +153,17 @@ No formula hack/clamp applied.
 - Performance before/after measurements not executed.
 - Playwright role-based E2E suite and mobile/browser evidence capture not executed in this pass.
 - Deployment not performed (explicitly not authorized).
+## BUG-011 / BUG-012 update (local, deployed as follow-up)
+
+### BUG-011 Procurement traceability (partial fix)
+- Fixed GRN draft creation to reject received qty above PO remaining qty per linked PO line (`app/api/grn/route.ts`). Existing GRN post path already locked and blocked over-receipt.
+- Fixed PO creation to scope supplier to company and support safe quotation prefill (`quotationId`): loads selected/submitted/approved quotation from same company, uses its supplier, prefills lines when items omitted (`app/api/po/route.ts`).
+- Fixed PR creation to validate MREQ ownership/product match and block PR qty above remaining MREQ qty across non-cancelled PRs (`app/api/pr/route.ts`).
+- Not fully completed: schema has no end-to-end source-link columns for every conversion edge (PR->RFQ->quotation->PO->gate->GRN/MRN/QI/stock) and no full conversion state machine/duplicate-conversion UI. Needs schema migration + UI flow work; no destructive migration applied.
+
+### BUG-012 Backup/retention (partial fix, local proof)
+- Added Vercel cron route `app/api/platform/cron/recovery/route.ts` (authorized by `CRON_SECRET` / Vercel cron) that processes queued `platform.recovery_jobs` BACKUP jobs: exports tenant schema tables to JSON snapshot, uploads to Supabase Storage (`erp-documents`), marks job VERIFIED with artifact+digest, updates registry backupId, logs platform event; failures mark job FAILED with event.
+- Added `vercel.json` daily cron (`0 2 * * *`).
+- Added `/api/platform/cron/recovery` to proxy public allowlist (route still requires cron secret).
+- Local proof: queued QA backup job `d289204b-9f65-4496-b7b5-c3a448a23e87` processed successfully -> `VERIFIED`, artifact `5ae119db5f71f12b`, key `backups/co_91bfb598218b7c55bae58cd1/5ae119db5f71f12b-tenant-backup.json`, 82 tables exported.
+- Not fully completed: Vercel env must include `CRON_SECRET` and `SUPABASE_ACCESS_TOKEN` for production cron execution; restore-to-separate-test-environment drill, download/checksum validation UX, 6-month retention purge worker, and attachment/blob completeness audit still required.

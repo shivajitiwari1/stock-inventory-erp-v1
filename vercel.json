@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/platform/cron/recovery",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}

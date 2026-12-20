@@ -22,3 +22,4 @@
 - Performance before/after measurements.
 - Playwright role-based E2E (Super Admin, Company Admin, checker, restricted staff, other tenant, unauthenticated) with screenshots/videos.
 - Production deploy not authorized; local fixes not yet live on Vercel.
+- Follow-up: BUG-011 partial (GRN over-receipt guard, PO quotation prefill + company scoping, PR-vs-MREQ remaining qty guard). BUG-012 partial (backup cron route + vercel cron; local VERIFIED backup job evidence). Full traceability schema/state machine + restore/retention drill still pending.
