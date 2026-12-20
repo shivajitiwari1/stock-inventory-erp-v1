@@ -2,7 +2,7 @@ import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
 import { d1Query } from '@/lib/d1';
-import { getAuthUser } from '@/lib/rbac';
+import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { downloadObject, mimeFor, ownsKey, signedUrl } from '@/lib/storage';
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.xlsx', '.csv']);
@@ -61,8 +61,8 @@ async function runGET(
         'Cache-Control': 'private, no-store',
       },
     });
-  } catch {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  } catch (err) {
+    return handleApiError(err);
   }
 }
 

@@ -55,12 +55,14 @@ async function runGET(request: NextRequest) {
               CASE WHEN mr.id IS NOT NULL THEN 'EXISTS' ELSE 'MISSING' END as mrnStatus,
               mr.docNo as systemMrnNo,
               mr.status as systemMrnStatus,
-              'NOT LINKED' as grnStatus,
-              NULL as systemGrnNo,
-              NULL as systemGrnStatus
-           FROM dmr_import_rows r
-           LEFT JOIN mrn_receipts mr ON mr.docNo = r.legacyMrnNo AND mr.companyId = ?
-           ${where}
+              -- Check if a GRN exists for the matched live MRN
+              CASE WHEN MAX(gr.id) IS NOT NULL THEN 'LINKED' ELSE 'NOT LINKED' END as grnStatus,
+              MAX(gr.docNo) as systemGrnNo,
+              MAX(gr.status) as systemGrnStatus
+            FROM dmr_import_rows r
+            LEFT JOIN mrn_receipts mr ON mr.docNo = r.legacyMrnNo AND mr.companyId = ?
+            LEFT JOIN grn_receipts gr ON gr.mrnNo = mr.docNo AND gr.companyId = mr.companyId
+            ${where}
            GROUP BY r.legacyMrnNo, r.receiptDateParsed, r.vendorRaw, r.gateEntryNo, r.challanNo, r.billNo, r.vehicleRaw, mr.id
            ORDER BY r.receiptDateParsed DESC
            LIMIT ? OFFSET ?`,

@@ -49,6 +49,7 @@ export default function DmrMappingPage() {
   const visible = useMemo(() => status ? rows.filter(r => (status === 'mapped' ? r.mrnStatus === 'EXISTS' : r.mrnStatus !== 'EXISTS')) : rows, [rows, status]);
   const mapped = rows.filter(r => r.mrnStatus === 'EXISTS').length;
   const missing = rows.length - mapped;
+  const grnLinked = rows.filter(r => r.grnStatus !== 'NOT LINKED').length;
 
   const exportCsv = () => {
     const cols = ['dmrMrnNo', 'dmrDate', 'vendor', 'dmrLineCount', 'dmrTotalQty', 'dmrTotalBillAmount', 'mrnStatus', 'systemMrnNo', 'grnStatus'];
@@ -88,7 +89,7 @@ export default function DmrMappingPage() {
         <div className="erp-kpi erp-kpi-blue"><div className="erp-kpi-copy"><p className="erp-kpi-label">Distinct Legacy MRNs</p><p className="erp-kpi-value">{total.toLocaleString('en-IN')}</p><p className="erp-kpi-sub">Across imported rows</p></div></div>
         <div className="erp-kpi erp-kpi-green"><div className="erp-kpi-copy"><p className="erp-kpi-label">Mapped on this page</p><p className="erp-kpi-value">{mapped}</p><p className="erp-kpi-sub">Found in live MRN receipts</p></div></div>
         <div className="erp-kpi erp-kpi-amber"><div className="erp-kpi-copy"><p className="erp-kpi-label">Unmatched on this page</p><p className="erp-kpi-value">{missing}</p><p className="erp-kpi-sub">Awaiting human verification</p></div></div>
-        <div className="erp-kpi erp-kpi-violet"><div className="erp-kpi-copy"><p className="erp-kpi-label">GRN Links</p><p className="erp-kpi-value">0</p><p className="erp-kpi-sub">GRN document table not available</p></div></div>
+        <div className="erp-kpi erp-kpi-violet"><div className="erp-kpi-copy"><p className="erp-kpi-label">GRN Links</p><p className="erp-kpi-value">{grnLinked}</p><p className="erp-kpi-sub">MRNs on this page with a GRN</p></div></div>
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
@@ -133,7 +134,18 @@ export default function DmrMappingPage() {
                     <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{money(r.dmrTotalBillAmount)}</td>
                     <td className="px-5 py-4"><span className={`erp-pill ${r.mrnStatus === 'EXISTS' ? 'erp-pill-good' : 'erp-pill-warn'}`}>{r.mrnStatus === 'EXISTS' ? 'Mapped' : 'Unmatched'}</span></td>
                     <td className="hidden px-5 py-4 text-sm text-gray-600 dark:text-slate-300 md:table-cell">{r.systemMrnNo || '—'}</td>
-                    <td className="px-5 py-4"><span className="erp-pill erp-pill-neutral">{r.grnStatus === 'NOT LINKED' ? 'Not linked' : r.grnStatus}</span></td>
+                    <td className="px-5 py-4">
+                      {r.systemGrnNo ? (
+                        <div className="flex flex-col gap-1">
+                          <span className="text-sm font-medium text-gray-900 dark:text-slate-100">{r.systemGrnNo}</span>
+                          <span className={`erp-pill ${r.grnStatus === 'LINKED' ? 'erp-pill-good' : 'erp-pill-neutral'}`}>
+                            {r.grnStatus === 'LINKED' ? 'Linked' : 'Not linked'}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="erp-pill erp-pill-neutral">Not linked</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
             </tbody>

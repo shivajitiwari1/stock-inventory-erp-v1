@@ -17,11 +17,15 @@ import ProductCredit from '@/components/public/home/ProductCredit';
 import OcrDemo from '@/components/public/OcrDemo';
 import { getSiteContent, getSitePlans, parseFaqs, parseJsonArray } from '@/lib/siteContent';
 
-export const metadata: Metadata = {
-  title: 'Stock Inventory ERP - Inventory & Procurement',
-  description: 'Inventory and procurement, in one place. Manage materials, purchase orders, goods receipts, warehouses, suppliers and approvals from one secure ERP platform.',
-  alternates: { canonical: '/' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  const brandName = content['brand.name'] || 'Medhavya';
+  return {
+    title: content['seo.defaultTitle'] || `${brandName} - Inventory & Procurement`,
+    description: content['seo.defaultDescription'] || 'Manage materials, purchase orders, goods receipts, warehouses, suppliers and approvals from one secure ERP platform.',
+    alternates: { canonical: '/' },
+  };
+}
 
 /** Edge-to-edge 100% width container: fluid gutters, no max-width constraint. */
 const container = 'w-full px-5 sm:px-8 lg:px-12 xl:px-16';

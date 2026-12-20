@@ -87,6 +87,9 @@ CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON platform.rate_limits ("reset
   console.log('> applying compat.sql');
   await run(fs.readFileSync('database/postgres/compat.sql', 'utf-8'));
 
+  console.log('> seeding public site content');
+  await run(fs.readFileSync('database/postgres/seed_site_content.sql', 'utf-8'));
+
   const tenantSql = fs.readFileSync('database/postgres/tenant.sql', 'utf-8')
     .replace(/CREATE EXTENSION[^;]*;/gi, '')
     .replace(/--[^\n]*\n/g, '');

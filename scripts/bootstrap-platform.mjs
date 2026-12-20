@@ -77,6 +77,9 @@ INSERT INTO site_plans (id, "planKey", name, tagline, "monthlyPrice", "annualPri
 VALUES ('plan_starter', 'STARTER', 'Starter', 'For small teams getting started', 2999, 29990, 'INR', 18, 5, 2, 800, 200, ${lit(terms.modulesJson)}, ${lit(terms.modulesJson)}, 14, 0, 1, 0, 'ver_starter_v1', 10, 'Standard')
 ON CONFLICT ("planKey") DO NOTHING;`);
 
+  console.log('> seeding public site content');
+  await run(fs.readFileSync(path.join(ROOT, 'database/postgres/seed_site_content.sql'), 'utf-8'));
+
 console.log('Platform bootstrap complete.');
 console.log(` - Super Admin: ${email}`);
 console.log(' - Starter plan published (version ver_starter_v1)');
