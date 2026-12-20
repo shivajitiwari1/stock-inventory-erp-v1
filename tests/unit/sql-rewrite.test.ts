@@ -90,5 +90,10 @@ eq('identifier placeholder after FROM is schema qualified',
   "select count(*) n from ?? where status='ACTIVE'", ['warehouses'], T,
   'select count(*) "n" from "erp_tenant_acme_1f03f6cb"."warehouses" where "status"=\'ACTIVE\'');
 
+eq('MRN detail aliases and tenant-scoped warehouse/PO joins',
+  'SELECT g.*, w.name AS warehouseName, p.docNo AS poDocNo FROM grn_receipts g LEFT JOIN warehouses w ON w.id = g.warehouseId AND w.companyId = g.companyId LEFT JOIN purchase_orders p ON p.id = g.poId AND p.companyId = g.companyId WHERE g.id = ? AND g.companyId = ?',
+  ['grn', 'company'], T,
+  'SELECT "g".*, "w"."name" AS "warehouseName", "p"."docNo" AS "poDocNo" FROM "erp_tenant_acme_1f03f6cb"."grn_receipts" "g" LEFT JOIN "erp_tenant_acme_1f03f6cb"."warehouses" "w" ON "w"."id" = "g"."warehouseId" AND "w"."companyId" = "g"."companyId" LEFT JOIN "erp_tenant_acme_1f03f6cb"."purchase_orders" "p" ON "p"."id" = "g"."poId" AND "p"."companyId" = "g"."companyId" WHERE "g"."id" = $1 AND "g"."companyId" = $2');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

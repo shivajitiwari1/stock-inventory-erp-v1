@@ -14,6 +14,7 @@ interface GrnData {
   billNo: string | null; billDate: string | null; challanNo: string | null; vehicleNo: string | null;
   gateEntryNo: string | null; storeEntryNo: string | null; poId: string | null; projectName: string | null;
   projectAddress: string | null; projectSite: string | null; supplierName: string | null; warehouseId: string;
+  warehouseName: string | null; poDocNo: string | null;
   status: string; remarks: string | null;
   company: { name: string; legalName: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null; gstin: string | null; phone: string | null; email: string | null } | null;
   items: GrnItem[];
@@ -68,7 +69,7 @@ export default function MrnPrintPage() {
       <div className="mx-auto my-6 bg-white text-gray-900 shadow-xl print:shadow-none print:my-0 w-[210mm] max-w-full min-h-[297mm] p-[12mm] print:p-[10mm]">
         <div className="flex justify-between items-start border-b-2 border-gray-800 pb-3">
           <div>
-            <h1 className="text-xl font-bold">{company?.legalName || company?.name || 'SSB Group'}</h1>
+            <h1 className="text-xl font-bold">{company?.legalName || company?.name || 'Company name unavailable'}</h1>
             {company?.address && <p className="text-xs text-gray-600 max-w-64">{company.address}</p>}
             <p className="text-xs text-gray-600">{[company?.city, company?.state, company?.pincode].filter(Boolean).join(', ')}</p>
             <p className="text-xs text-gray-600">
@@ -97,8 +98,8 @@ export default function MrnPrintPage() {
           {field('Vehicle No', grn.vehicleNo)}
           {field('Gate Entry No', grn.gateEntryNo)}
           {field('Store Entry No', grn.storeEntryNo)}
-          {field('Purchase Order', grn.poId)}
-          {field('Warehouse', grn.warehouseId)}
+          {field('Purchase Order', grn.poDocNo ?? (grn.poId ? 'PO unavailable' : null))}
+          {field('Warehouse', grn.warehouseName ?? 'Warehouse unavailable')}
           {field('Receipt Date', fmtDate(grn.receiptDate))}
         </div>
 

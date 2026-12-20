@@ -7,8 +7,7 @@ import { asString, asId, asDateString, asPositiveNumber, asNonNegativeNumber } f
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
 
-/** Money-safe rounding to 2 decimals for quotation display totals (no stock impact). */
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+import { quotationLineTotals, roundQuotationMoney } from '@/lib/quotationTotals';
 
 async function runGET(request: NextRequest) {
   try {
@@ -94,10 +93,10 @@ async function runPOST(request: NextRequest) {
         const [prodRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [productId, user.companyId]);
         if (!prodRows[0]) throw Object.assign(new Error(`Unknown product: ${productId}`), { status: 400 });
         // amount is the pre-tax (taxable) value; the line total includes GST.
-        const amount = round2(quantity * rate);
         const taxPercent = r.taxPercent === undefined ? null : asNonNegativeNumber(r.taxPercent);
-        const lineTotal = round2(amount * (1 + (taxPercent ?? 0) / 100));
-        totalAmount = round2(totalAmount + lineTotal);
+        const line = quotationLineTotals(quantity, rate, taxPercent);
+        const amount = line.subtotal;
+        totalAmount = roundQuotationMoney(totalAmount + line.total);
         lines.push({
           rfqItemId: asId(r.rfqItemId), productId, productName: prodRows[0].name,
           unit: prodRows[0].unitType ?? 'PCS', quantity, rate,

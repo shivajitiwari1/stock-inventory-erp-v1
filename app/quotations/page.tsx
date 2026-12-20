@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX, FiFileText } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
+import { quotationLineTotals, sumQuotationTotals } from '@/lib/quotationTotals';
 
 interface QuoteRow {
   id: string; docNo: string; supplierName: string | null; rfqId: string | null; rfqDocNo: string | null;
@@ -15,6 +16,10 @@ interface RfqItem { id: string; productId: string; productName: string; unit: st
 interface SupplierOption { id: string; name: string }
 
 interface DraftLine { rfqItemId: string | null; productId: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string }
+
+const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const draftLineTotals = (line: DraftLine) =>
+  quotationLineTotals(Number(line.quantity) || 0, Number(line.rate) || 0, Number(line.taxPercent) || 0);
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
@@ -97,6 +102,7 @@ export default function QuotationsPage() {
   };
 
   const create = async () => {
+    if (!validDraft) return;
     setSaving(true);
     setMessage('');
     try {
@@ -108,8 +114,7 @@ export default function QuotationsPage() {
           quotationDate: form.quotationDate || undefined,
           validUntil: form.validUntil || undefined,
           terms: form.terms || undefined,
-          items: lines.filter((l) => l.productId && Number(l.quantity) > 0 && l.rate !== '')
-            .map((l) => ({
+          items: lines.map((l) => ({
               rfqItemId: l.rfqItemId ?? undefined, productId: l.productId,
               quantity: Number(l.quantity), rate: Number(l.rate),
               taxPercent: l.taxPercent === '' ? undefined : Number(l.taxPercent),
@@ -127,7 +132,12 @@ export default function QuotationsPage() {
     } finally { setSaving(false); }
   };
 
-  const totalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
+  const draftTotals = sumQuotationTotals(lines.map(draftLineTotals));
+  const validDraft = lines.length > 0 && lines.every((l) =>
+    l.productId && Number.isFinite(Number(l.quantity)) && Number(l.quantity) > 0 &&
+    l.rate.trim() !== '' && Number.isFinite(Number(l.rate)) && Number(l.rate) >= 0 &&
+    (l.taxPercent === '' || (Number.isFinite(Number(l.taxPercent)) && Number(l.taxPercent) >= 0))
+  );
   const pages = Math.max(1, Math.ceil(total / 20));
 
   return (
@@ -217,7 +227,7 @@ export default function QuotationsPage() {
               ) : (
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
-                    <span>Product</span><span>Qty</span><span>Rate</span><span>Tax %</span><span className="text-right">Amount</span>
+                    <span>Product</span><span>Qty</span><span>Rate</span><span>Tax %</span><span className="text-right">Incl. GST</span>
                   </div>
                   {lines.map((l, idx) => (
                     <div key={idx} className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 items-center">
@@ -225,16 +235,20 @@ export default function QuotationsPage() {
                       <input type="number" min="0" step="any" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
                       <input type="number" min="0" step="any" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={input} />
                       <input type="number" min="0" step="any" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={input} />
-                      <span className="text-sm text-right text-gray-700 dark:text-slate-300">{((Number(l.quantity) || 0) * (Number(l.rate) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                      <span className="text-sm text-right text-gray-700 dark:text-slate-300">{money(draftLineTotals(l).total)}</span>
                     </div>
                   ))}
-                  <p className="text-right text-sm font-semibold text-gray-800 dark:text-slate-200">Total: ₹{totalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+                  <div className="ml-auto max-w-xs border-t border-gray-200 dark:border-slate-700 pt-3 space-y-1 text-sm text-gray-800 dark:text-slate-200">
+                    <p className="flex justify-between"><span>Subtotal (excl. GST)</span><span>₹{money(draftTotals.subtotal)}</span></p>
+                    <p className="flex justify-between"><span>GST</span><span>₹{money(draftTotals.gst)}</span></p>
+                    <p className="flex justify-between font-bold"><span>Grand total (incl. GST)</span><span>₹{money(draftTotals.total)}</span></p>
+                  </div>
                 </div>
               )}
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || !lines.length} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+              <button onClick={create} disabled={saving || !validDraft} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
             </div>
           </div>
         </div>
@@ -265,7 +279,7 @@ export default function QuotationsPage() {
               </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Qty</th><th className="py-1.5 text-right">Rate</th><th className="py-1.5 text-right">Amount</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Qty</th><th className="py-1.5 text-right">Rate</th><th className="py-1.5 text-right">Taxable amount</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
@@ -277,7 +291,7 @@ export default function QuotationsPage() {
                     </tr>
                   ))}
                   <tr className="font-bold">
-                    <td colSpan={3} className="py-1.5 text-right">Total</td>
+                    <td colSpan={3} className="py-1.5 text-right">Total (incl. GST)</td>
                     <td className="py-1.5 text-right">{Number(detail.totalAmount).toFixed(2)}</td>
                   </tr>
                 </tbody>
