@@ -127,7 +127,16 @@ export default function QuotationsPage() {
     } finally { setSaving(false); }
   };
 
-  const totalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
+  // Draft totals mirror the API exactly: per-line taxable amount (qty x rate),
+  // per-line total including GST, then grand total and derived GST amount.
+  const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const draft = lines.reduce((acc, l) => {
+    const amount = round2((Number(l.quantity) || 0) * (Number(l.rate) || 0));
+    const lineTotal = round2(amount * (1 + (Number(l.taxPercent) || 0) / 100));
+    return { subtotal: round2(acc.subtotal + amount), grand: round2(acc.grand + lineTotal) };
+  }, { subtotal: 0, grand: 0 });
+  const totalDraft = draft.grand;
+  const gstDraft = round2(draft.grand - draft.subtotal);
   const pages = Math.max(1, Math.ceil(total / 20));
 
   return (
@@ -228,7 +237,16 @@ export default function QuotationsPage() {
                       <span className="text-sm text-right text-gray-700 dark:text-slate-300">{((Number(l.quantity) || 0) * (Number(l.rate) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}
-                  <p className="text-right text-sm font-semibold text-gray-800 dark:text-slate-200">Total: ₹{totalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+                  <div className="flex justify-end pt-1">
+                    <dl className="grid grid-cols-[auto_auto] gap-x-8 gap-y-0.5 text-sm text-right tabular-nums">
+                      <dt className="text-gray-500 dark:text-slate-400">Subtotal</dt>
+                      <dd className="text-gray-700 dark:text-slate-300">₹{draft.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd>
+                      <dt className="text-gray-500 dark:text-slate-400">GST</dt>
+                      <dd className="text-gray-700 dark:text-slate-300">₹{gstDraft.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd>
+                      <dt className="font-semibold text-gray-800 dark:text-slate-200">Grand total</dt>
+                      <dd className="font-semibold text-gray-800 dark:text-slate-200">₹{totalDraft.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd>
+                    </dl>
+                  </div>
                 </div>
               )}
             </div>

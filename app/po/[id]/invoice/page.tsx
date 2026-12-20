@@ -114,7 +114,7 @@ export default function PoInvoicePage() {
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wide text-gray-500">Deliver To</p>
-            <p className="font-semibold">{warehouses.find((w) => w.id === po.warehouseId)?.name ?? 'Main Warehouse'}</p>
+            <p className="font-semibold">{po.warehouseId ? (warehouses.find((w) => w.id === po.warehouseId)?.name ?? 'Unavailable (archived or removed)') : '—'}</p>
             {po.projectSite && <p className="text-xs text-gray-600">Project: {po.projectSite}</p>}
           </div>
         </div>

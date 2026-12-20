@@ -55,18 +55,20 @@ async function runGET(request: NextRequest) {
               CASE WHEN mr.id IS NOT NULL THEN 'EXISTS' ELSE 'MISSING' END as mrnStatus,
               mr.docNo as systemMrnNo,
               mr.status as systemMrnStatus,
-              -- Check if a GRN exists for the matched live MRN
+              -- Check if a GRN exists for the same legacy MRN reference.
+              -- GRN is matched directly on its mrnNo so the link still resolves
+              -- when the live MRN receipt row has not been created yet.
               CASE WHEN MAX(gr.id) IS NOT NULL THEN 'LINKED' ELSE 'NOT LINKED' END as grnStatus,
               MAX(gr.docNo) as systemGrnNo,
               MAX(gr.status) as systemGrnStatus
             FROM dmr_import_rows r
             LEFT JOIN mrn_receipts mr ON mr.docNo = r.legacyMrnNo AND mr.companyId = ?
-            LEFT JOIN grn_receipts gr ON gr.mrnNo = mr.docNo AND gr.companyId = mr.companyId
+            LEFT JOIN grn_receipts gr ON gr.mrnNo = r.legacyMrnNo AND gr.companyId = ?
             ${where}
            GROUP BY r.legacyMrnNo, r.receiptDateParsed, r.vendorRaw, r.gateEntryNo, r.challanNo, r.billNo, r.vehicleRaw, mr.id
            ORDER BY r.receiptDateParsed DESC
            LIMIT ? OFFSET ?`,
-          [user.companyId, ...params, pageSize, offset]
+          [user.companyId, user.companyId, ...params, pageSize, offset]
         );
 
         const [{ total }] = await fetchRows(

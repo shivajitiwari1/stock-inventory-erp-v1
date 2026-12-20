@@ -26,6 +26,8 @@ export default function MrnPrintPage() {
   const params = useParams<{ id: string }>();
   const [grn, setGrn] = useState<GrnData | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [warehouseLabel, setWarehouseLabel] = useState<string | null>(null);
+  const [poDocNo, setPoDocNo] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -37,6 +39,29 @@ export default function MrnPrintPage() {
       .then(([g, a]) => { setGrn(g); setAttachments(Array.isArray(a) ? a : []); })
       .catch(() => setError('Receipt could not be loaded.'));
   }, [params?.id]);
+
+  // Resolve master-data references to readable names for the printed note.
+  useEffect(() => {
+    if (!grn) return;
+    let cancelled = false;
+    fetch('/api/warehouses')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (cancelled) return;
+        const w = (Array.isArray(list) ? list : []).find((x: { id: string }) => x.id === grn.warehouseId) as { name?: string; status?: string } | undefined;
+        setWarehouseLabel(w
+          ? `${w.name ?? 'Unnamed warehouse'}${w.status && w.status !== 'ACTIVE' ? ' (archived)' : ''}`
+          : 'Unavailable (archived or removed)');
+      })
+      .catch(() => { if (!cancelled) setWarehouseLabel('Unavailable'); });
+    if (grn.poId) {
+      fetch(`/api/po/${grn.poId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((po) => { if (!cancelled && po?.docNo) setPoDocNo(po.docNo); })
+        .catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [grn]);
 
   if (error) return <p className="p-8 text-red-600">{error}</p>;
   if (!grn) return <p className="p-8 text-gray-400">Loading…</p>;
@@ -97,8 +122,8 @@ export default function MrnPrintPage() {
           {field('Vehicle No', grn.vehicleNo)}
           {field('Gate Entry No', grn.gateEntryNo)}
           {field('Store Entry No', grn.storeEntryNo)}
-          {field('Purchase Order', grn.poId)}
-          {field('Warehouse', grn.warehouseId)}
+          {field('Purchase Order', grn.poId ? poDocNo ?? 'Unavailable' : null)}
+          {field('Warehouse', warehouseLabel)}
           {field('Receipt Date', fmtDate(grn.receiptDate))}
         </div>
 

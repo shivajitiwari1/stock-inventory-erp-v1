@@ -88,7 +88,15 @@ export async function putObject(key: string, buf: Buffer, ext: string): Promise<
 
 export async function downloadObject(key: string): Promise<{ data: Buffer; contentType: string }> {
   const { data, error } = await storage().storage.from(BUCKET).download(key);
-  if (error || !data) throw new Error('Storage download failed');
+  if (error || !data) {
+    // Distinguish a genuinely missing object (404) from a storage outage (500)
+    // so the API never hides real infrastructure failures behind "Not found".
+    const missing = String((error as { statusCode?: string } | null)?.statusCode ?? '') === '404'
+      || /not found/i.test(error?.message ?? '');
+    const err = new Error(missing ? 'File not found in storage' : 'Storage download failed') as Error & { status: number };
+    err.status = missing ? 404 : 500;
+    throw err;
+  }
   return { data: Buffer.from(await data.arrayBuffer()), contentType: data.type || 'application/octet-stream' };
 }
 
