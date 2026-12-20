@@ -1,11 +1,13 @@
 import {context as currentScope} from '@/lib/controlDb'
 import {tenantHandler} from '@/lib/tenantHandler';
 import {documentKey, putObject, removeObject} from '@/lib/storage';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { processOcrQueue } from '@/services/ocrService';
+import { getPool } from '@/lib/d1';
 import path from 'path';
 import crypto from 'crypto';
 import { RowDataPacket } from '@/lib/sql-types';
-import { d1Query, d1Run, withTransaction } from '@/lib/d1';
+import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
 
@@ -112,9 +114,10 @@ async function runPOST(request: NextRequest) {
     let pages=1
     if(ext==='.pdf'){
       const pdf=await import('pdfjs-dist/legacy/build/pdf.mjs')
-      const doc=await pdf.getDocument({data:new Uint8Array(buf),isEvalSupported:false} as Parameters<typeof pdf.getDocument>[0]).promise
+      const task=pdf.getDocument({data:new Uint8Array(buf),isEvalSupported:false} as Parameters<typeof pdf.getDocument>[0])
+      const doc=await task.promise
       pages=doc.numPages
-      await (doc as unknown as {destroy:()=>Promise<void>}).destroy()
+      await task.destroy()
       if(pages>50||pages<1)return NextResponse.json({error:'Maximum 50 pages per PDF'},{status:413})
     }
     const [reserved]=await d1Query("select coalesce(sum(pages),0) n from ocr_documents where createdAt>=date_trunc('month', utc_timestamp())")
@@ -160,6 +163,19 @@ async function runPOST(request: NextRequest) {
     } catch (err) {
       await removeObject(storedPath).catch(() => {});
       throw err;
+    }
+
+    // Automatic processing after the upload response (queue is durable, so a
+    // deployment without inline processing still drains via cron/worker).
+    if (process.env.OCR_INLINE_PROCESSING !== '0') {
+      const pool = getPool();
+      after(async () => {
+        try {
+          await processOcrQueue(pool, { companyId: user.companyId, documentId: docId, maxJobs: 1, timeBudgetMs: 55_000 });
+        } catch (err) {
+          console.error('Inline OCR processing failed:', (err as Error)?.message);
+        }
+      });
     }
 
     return NextResponse.json({

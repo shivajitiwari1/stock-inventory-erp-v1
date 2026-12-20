@@ -3,6 +3,10 @@
     {
       "path": "/api/platform/cron/recovery",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/ocr/process",
+      "schedule": "30 2 * * *"
     }
   ]
 }

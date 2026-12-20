@@ -10,7 +10,15 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['pg'],
+  serverExternalPackages: ['pg', 'tesseract.js', 'sharp', 'pdfjs-dist', '@tesseract.js-data/eng'],
+  // Tesseract loads its traineddata and wasm core from node_modules at runtime;
+  // include them in the serverless function bundle (Vercel file tracing).
+  outputFileTracingIncludes: {
+    '/api/ocr/**': [
+      './node_modules/@tesseract.js-data/eng/**/*',
+      './node_modules/tesseract.js-core/**/*',
+    ],
+  },
   async headers() {
     return [
       {

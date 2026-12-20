@@ -17,6 +17,7 @@ interface Line {
 interface Extracted { docTypeGuess: string | null; fields: Record<string, Field>; lines: Line[]; pageConfidence: number }
 interface OcrDetail extends OcrDocRow {
   extracted: Extracted | null; url: string; jobError: string | null;
+  progress: number | null; attempts: number | null; maxAttempts: number | null;
   corrections: { fieldKey: string; oldValue: string; newValue: string; correctedAt: string }[];
 }
 interface Option { id: string; name: string }
@@ -50,6 +51,7 @@ export default function OcrPage() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [docType, setDocType] = useState('MRN');
   const [dragging, setDragging] = useState(false);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
@@ -57,7 +59,6 @@ export default function OcrPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await (await fetch('/api/ocr/documents?pageSize=50')).json();
       setRows(data.rows ?? []);
@@ -65,6 +66,65 @@ export default function OcrPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const detailId = detail?.id;
+  const detailActive = !!detail && (
+    ['QUEUED', 'PROCESSING'].includes(detail.status) ||
+    ['PENDING', 'PROCESSING'].includes(String(detail.jobStatus ?? ''))
+  );
+
+  // Poll the open document while OCR is queued or running.
+  useEffect(() => {
+    if (!detailId || !detailActive) return;
+    const timer = setInterval(async () => {
+      const res = await fetch(`/api/ocr/documents/${detailId}`);
+      if (!res.ok) return;
+      const data: OcrDetail = await res.json();
+      setDetail(data);
+      if (data.extracted) {
+        setFields(Object.fromEntries(Object.entries(data.extracted.fields ?? {}).map(([k, f]) => [k, f.value])));
+      }
+      if (!['QUEUED', 'PROCESSING'].includes(data.status)) load();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [detailId, detailActive, load]);
+
+  const processNow = async () => {
+    if (!detail) return;
+    setProcessing(true);
+    setMessage('');
+    try {
+      if (detail.status === 'FAILED') {
+        const requeue = await fetch(`/api/ocr/documents/${detail.id}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reprocess' }),
+        });
+        if (!requeue.ok) {
+          const err = await requeue.json().catch(() => ({}));
+          setMessage(err.error ?? 'Could not requeue this document.');
+          return;
+        }
+      }
+      const res = await fetch('/api/ocr/process', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documentId: detail.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMessage(data.error ?? 'Processing failed'); return; }
+      const result = data.results?.[0];
+      if (!result) setMessage(data.message ?? 'Nothing to process.');
+      else if (result.status === 'FAILED') setMessage(`OCR failed: ${result.error ?? 'unknown error'}`);
+      else if (result.status === 'RETRY_QUEUED') setMessage(`OCR attempt failed - queued for retry. ${result.error ?? ''}`);
+      else if (result.status === 'CANCELLED') setMessage('Document was cancelled during processing.');
+      else setMessage('OCR finished. Review the extracted data below.');
+      const fresh: OcrDetail | null = await fetch(`/api/ocr/documents/${detail.id}`).then((r) => (r.ok ? r.json() : null));
+      if (fresh) {
+        setDetail(fresh);
+        if (fresh.extracted) setFields(Object.fromEntries(Object.entries(fresh.extracted.fields ?? {}).map(([k, f]) => [k, f.value])));
+      }
+      load();
+    } finally {
+      setProcessing(false);
+    }
+  };
 
   const upload = async (files: FileList | File[] | null) => {
     const file = files?.[0];
@@ -206,8 +266,26 @@ export default function OcrPage() {
                   {formatBytes(detail.sizeBytes)} · {detail.pages} page(s) · <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${STATUS_STYLES[detail.status] ?? ''}`}>{detail.status.replace(/_/g, ' ')}</span>
                   {detail.jobError ? ` · ${detail.jobError}` : ''}
                 </p>
+                {(detailActive || ['PENDING', 'PROCESSING'].includes(String(detail.jobStatus ?? ''))) && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="h-1.5 w-40 overflow-hidden rounded bg-gray-200 dark:bg-slate-700">
+                      <div className="h-full bg-blue-600 transition-all" style={{ width: `${Math.max(5, Number(detail.progress ?? 0))}%` }} />
+                    </div>
+                    <span className="text-[11px] text-gray-500 dark:text-slate-400">
+                      {detail.jobStatus ?? detail.status} · attempt {detail.attempts ?? 0}/{detail.maxAttempts ?? 3}
+                    </span>
+                  </div>
+                )}
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <div className="flex items-center gap-2 shrink-0">
+                {canDo('ocr', 'edit') && !['COMPLETED', 'CANCELLED'].includes(detail.status) && (
+                  <button onClick={processNow} disabled={processing || detail.status === 'PROCESSING'}
+                    className="flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                    <FiRefreshCw className={processing ? 'animate-spin' : ''} /> {detail.status === 'FAILED' ? 'Retry OCR' : 'Process now'}
+                  </button>
+                )}
+                <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              </div>
             </div>
 
             <div className="grid lg:grid-cols-2 gap-4 p-5">
@@ -227,7 +305,7 @@ export default function OcrPage() {
                 {!detail.extracted && (
                   <p className="text-sm text-gray-400">
                     {detail.status === 'QUEUED' || detail.status === 'PROCESSING'
-                      ? 'Waiting for the OCR worker… run: node scripts/ocr-worker.mjs'
+                      ? 'OCR is queued/running. It is processed automatically after upload, by the scheduled runner, or with Process now.'
                       : (detail.errorText ?? 'No extraction available.')}
                   </p>
                 )}

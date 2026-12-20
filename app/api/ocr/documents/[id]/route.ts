@@ -1,5 +1,7 @@
 import {tenantHandler} from '@/lib/tenantHandler';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { processOcrQueue } from '@/services/ocrService';
+import { getPool } from '@/lib/d1';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
@@ -84,6 +86,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     const body = await request.json();
     const action = asString(body.action, 20);
 
+    const pool = getPool();
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>(
         'SELECT * FROM ocr_documents WHERE id = ? AND companyId = ? FOR UPDATE', [id, user.companyId]
@@ -157,6 +160,17 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
       throw Object.assign(new Error('Unknown action'), { status: 400 });
     });
+
+    // Manual retry: process the requeued job right after the response.
+    if (action === 'reprocess' && process.env.OCR_INLINE_PROCESSING !== '0') {
+      after(async () => {
+        try {
+          await processOcrQueue(pool, { companyId: user.companyId, documentId: id, maxJobs: 1, timeBudgetMs: 55_000 });
+        } catch (err) {
+          console.error('Inline OCR processing failed:', (err as Error)?.message);
+        }
+      });
+    }
 
     return NextResponse.json(result);
   } catch (err) {
