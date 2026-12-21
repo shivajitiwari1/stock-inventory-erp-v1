@@ -132,7 +132,12 @@ async function runPOST(request: NextRequest) {
 
       if (issue) {
         const returnTotal = lines.reduce((s, l) => s + l.quantity, 0);
-        await conn.query('UPDATE stock_issues SET returnedQty = COALESCE(returnedQty, 0) + ? WHERE id = ?', [returnTotal, issueId]);
+        const nextReturned = Number(issue.returnedQty ?? 0) + returnTotal;
+        const nextStatus = nextReturned + 1e-9 >= Number(issue.quantity) ? 'Fully Returned' : 'Partially Returned';
+        await conn.query(
+          'UPDATE stock_issues SET returnedQty = ?, status = ?, updatedAt = ? WHERE id = ?',
+          [nextReturned, nextStatus, new Date().toISOString(), issueId]
+        );
       }
 
       return { id: returnId, docNo, lines: lines.length };

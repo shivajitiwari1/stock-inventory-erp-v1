@@ -37,13 +37,17 @@ async function runPOST(request: NextRequest) {
     const contractorId = body.contractorId ? asId(body.contractorId) : null;
     const contractorName = asString(body.contractorName, 255);
     const unit = asString(body.unit, 50);
-    const purpose = asString(body.purpose, 500);
+    // The UI posts the Gate Pass field as `gatePass`; it is stored in `purpose`.
+    const purpose = asString(body.gatePass ?? body.purpose, 500);
     const issuedBy = asString(body.issuedBy, 255);
     const notes = asString(body.notes, 1000);
     const issueDate = asString(body.issueDate, 10);
 
     if (!productId || !warehouseId || !qty) {
       return NextResponse.json({ error: 'productId, warehouseId, and positive quantity are required' }, { status: 400 });
+    }
+    if (!contractorId) {
+      return NextResponse.json({ error: 'contractorId is required' }, { status: 400 });
     }
     if (returnedQty != null && returnedQty > qty) {
       return NextResponse.json({ error: 'returnedQty cannot exceed quantity' }, { status: 400 });
@@ -99,12 +103,12 @@ async function runPOST(request: NextRequest) {
       await conn.query(
         `INSERT INTO stock_issues
            (id, companyId, productId, productName, unit, warehouseId, contractorId, contractorName,
-            quantity, purpose, issuedBy, status, notes, issueDate, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            quantity, returnedQty, purpose, issuedBy, status, notes, issueDate, createdAt, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id, user.companyId, productId, product[0].name, unit || product[0].unitType || '',
           warehouseId, contractorId, contractorName,
-          qty, purpose, issuedBy, status, notes, issueDate, now, now
+          qty, returnedQty ?? 0, purpose, issuedBy, status, notes, issueDate, now, now
         ]
       );
 

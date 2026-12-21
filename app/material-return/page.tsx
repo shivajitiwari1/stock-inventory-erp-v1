@@ -50,10 +50,10 @@ export default function MaterialReturnPage() {
       const data = await fetch('/api/warehouses').then((r) => r.json()).catch(() => []);
       setWarehouses(Array.isArray(data) ? data : data.rows ?? []);
     }
-    if (!issues.length) {
-      const data = await fetch('/api/stock-issues').then((r) => r.json()).catch(() => []);
-      setIssues(Array.isArray(data) ? data : data.rows ?? []);
-    }
+    // Always refresh: returned quantities must be current so the form never
+    // offers more than the remaining eligible quantity.
+    const data = await fetch('/api/stock-issues').then((r) => r.json()).catch(() => []);
+    setIssues(Array.isArray(data) ? data : data.rows ?? []);
   };
 
   const pickIssue = (issueId: string) => {
@@ -161,7 +161,7 @@ export default function MaterialReturnPage() {
                 <select value={form.issueId} onChange={(e) => pickIssue(e.target.value)} className={input}>
                   <option value="">Link stock issue (optional)…</option>
                   {issues.map((i) => (
-                    <option key={i.id} value={i.id}>{i.productName} · {i.contractorName} · issued {i.quantity}</option>
+                    <option key={i.id} value={i.id}>{i.productName} · {i.contractorName} · issued {i.quantity} · remaining {Math.max(0, Number(i.quantity) - Number(i.returnedQty ?? 0))}</option>
                   ))}
                 </select>
                 <input placeholder="Project / site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />

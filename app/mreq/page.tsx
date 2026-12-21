@@ -9,7 +9,7 @@ interface MreqRow {
   status: string; createdAt: string; itemCount: number;
 }
 interface MreqItem { id: string; productName: string; unit: string; requestedQty: string; approvedQty: string }
-interface ApprovalStep { stepNo: number; requiredRole: string; decision: string | null; approverName: string | null; comment: string | null }
+interface ApprovalStep { stepNo: number; requiredRole: string; decision: string | null; approverName: string | null; comment: string | null; status: string | null }
 interface MreqDetail extends MreqRow { department: string | null; purpose: string | null; priority: string; items: MreqItem[]; approvals: ApprovalStep[] }
 interface Product { id: string; name: string; unitType: string }
 
@@ -246,7 +246,9 @@ export default function MreqPage() {
                       <li key={s.stepNo} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                         <span className="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-slate-700 text-xs">{s.stepNo}</span>
                         <span>{s.requiredRole}</span>
-                        <span className={s.decision === 'APPROVED' ? 'text-green-600' : s.decision === 'REJECTED' ? 'text-red-600' : 'text-yellow-600'}>{s.decision ?? 'pending'}</span>
+                        <span className={s.decision === 'APPROVED' ? 'text-green-600' : s.decision === 'REJECTED' ? 'text-red-600' : (s.status === 'CANCELLED' || s.status === 'REJECTED') ? 'text-gray-400' : 'text-yellow-600'}>
+                          {s.decision ?? (s.status === 'CANCELLED' ? 'cancelled' : s.status === 'REJECTED' ? 'skipped' : 'pending')}
+                        </span>
                         {s.approverName && <span className="text-gray-400">by {s.approverName}</span>}
                       </li>
                     ))}
