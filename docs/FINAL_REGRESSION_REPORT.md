@@ -311,3 +311,18 @@ Supplier → Product → Warehouse → PO (DRAFT) → Submit → Approve → GRN
 - 25 approval requests pending. Self-approval is blocked by the workflow; approving with a second user is blocked by the demo users' mandatory first-login password change (by design).
 - Recorded DMR workflow video: 10_DMR_COMPLETE_WORKFLOW.webm (all interactions passed, no failed requests).
 - Still outstanding: multi-company isolation, backup/restore drill beyond the earlier scratch restore, material issue/return/transfer browser workflows, Enterprise plan assignment.
+
+
+---
+
+## 2026-12-21 - regression results
+
+- API read audit: **116 passed, 0 failed**.
+- File/document API: **20 passed, 0 failed** (+ missing-object 404).
+- DMR reconciliation: **8 passed, 0 failed**; synthetic mapping: **6 passed, 0 failed**.
+- OCR pipeline: **14 passed, 0 failed**; cron path: **6 passed, 0 failed**.
+- Mandatory inventory/issue/return scenario: **21 passed, 0 failed**.
+- TypeScript: PASS. Production build: PASS.
+- ESLint: pre-existing repo backlog (674 errors / 195 warnings); no new errors in changed files.
+
+Pending: Playwright browser regression, responsive/accessibility checks, performance measurement.

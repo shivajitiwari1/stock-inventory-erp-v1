@@ -24,3 +24,15 @@
 - Production deploy not authorized; local fixes not yet live on Vercel.
 - Follow-up: BUG-011 partial (GRN over-receipt guard, PO quotation prefill + company scoping, PR-vs-MREQ remaining qty guard). BUG-012 partial (backup cron route + vercel cron; local VERIFIED backup job evidence). Full traceability schema/state machine + restore/retention drill still pending.
 - Follow-up 2: BUG-011 line-level links added (PR->RFQ->quotation->PO); remaining-qty caps enforced; tenant schema additive migration applied; password field native browser icon decorations suppressed so only the app eye toggle shows.
+
+
+---
+
+## 2026-12-21 - full audit pass (partial)
+
+- Fixed BUG-005 (gate pass persisted), BUG-006 (issue status on return), BUG-007 (eligible return qty freshness), BUG-008 (cancelled MREQ history display). Commit ce2c28d.
+- Mandatory stock/return scenario: 21/21 PASS; inventory equals ledger.
+- Re-verified BUG-001 (file API 20/20) and BUG-002 (DMR 8/8 + 6/6).
+- OCR pipeline verified earlier (14/14 + 6/6), deployed 91da73d.
+- tsc PASS, build PASS, API audit 116/116.
+- Pending: Playwright browser E2E, responsive/a11y/performance measurement, full DMR workbook, restore drill.
