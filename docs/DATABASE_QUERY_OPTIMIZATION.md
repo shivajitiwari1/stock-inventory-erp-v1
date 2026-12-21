@@ -26,3 +26,8 @@ Not executed in this pass (requires the Supabase CLI/management advisor endpoint
 
 - `DB_POOL_MAX` (default 5) bounds connections per process; serverless instances are short-lived so total connections stay bounded by instances × 5.
 - No unbounded pool was introduced and no credentials are logged.
+
+## Supabase advisors (2026-12-21)
+
+- Security: 83 lints, all `function_search_path_mutable`. Fixed the 6 `compat.*` helper functions with `ALTER FUNCTION ... SET search_path = pg_catalog, pg_temp` -> 77 remain (7 `platform`, 35 per tenant schema x 2). Those need a schema-aware search_path review before changing (they may rely on the tenant search_path), so they are documented, not blindly altered.
+- Performance: INFO-level `unused_index` findings on platform tables (rate_limits.reset, events.companyId, messages.ticket, payments indexes). These are expected on a low-traffic QA database and were not dropped, since they serve production-scale queries.
