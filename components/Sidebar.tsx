@@ -1,7 +1,8 @@
 ﻿'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import NavigationLink from './NavigationLink';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   FiMenu, FiX, FiHome, FiPackage, FiBox, FiTrendingUp, FiUsers, FiActivity, FiBarChart, FiAlertCircle,
@@ -41,20 +42,6 @@ export const Sidebar: React.FC = () => {
   const { user, logout, canView } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { isOpen, isMobile, toggle, close } = useSidebar();
-  const navRef = useRef<HTMLElement>(null);
-  const savedScrollTop = useRef<number>(0);
-
-  useEffect(() => {
-    if (!navRef.current) return;
-    const nav = navRef.current;
-    const target = savedScrollTop.current;
-    nav.scrollTop = target;
-    const lock = () => { nav.scrollTop = target; };
-    nav.addEventListener('scroll', lock);
-    const timer = setTimeout(() => nav.removeEventListener('scroll', lock), 300);
-    return () => { clearTimeout(timer); nav.removeEventListener('scroll', lock); };
-  }, [pathname]);
-
   const groups = TENANT_MENU;
   const brand = user?.company?.name || 'Stock ERP';
   const subtitle = 'Company Workspace · ' + (user?.company?.plan ?? '');
@@ -84,8 +71,7 @@ export const Sidebar: React.FC = () => {
   const showLabel = (!isMobile && isOpen) || isMobile;
   const isGroupOpen = (key: string) => (searchTerm ? true : openGroup === key);
   const toggleGroup = (key: string) => setOpenGroup((prev) => (prev === key ? null : key));
-  const handleBeforeNavigate = () => { if (navRef.current) savedScrollTop.current = navRef.current.scrollTop; };
-  const onNavigate = () => { handleBeforeNavigate(); if (isMobile) close(); };
+  const onNavigate = () => { if (isMobile) close(); };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,17 +106,17 @@ export const Sidebar: React.FC = () => {
       <aside className={`erp-sidebar ${sidebarWidth} ${sidebarTranslate} print:hidden bg-white dark:bg-[#0a1322] border-r border-gray-200 dark:border-white/[0.07] transition-all duration-300 fixed h-screen overflow-hidden flex flex-col z-40`}>
         <div className={`shrink-0 border-b border-gray-200 dark:border-white/[0.07] ${showLabel ? 'px-4 py-4 flex items-center justify-between gap-3' : 'px-2 py-3 flex flex-col items-center gap-2.5'}`}>
           {showLabel ? (
-            <Link href={homeHref} className="min-w-0 flex items-center gap-3 group" onClick={onNavigate}>
+            <NavigationLink href={homeHref} className="min-w-0 flex items-center gap-3 group" onNavigate={onNavigate}>
               <img src="/brand-icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20" />
               <span className="min-w-0">
                 <span className="block text-[15px] font-bold text-gray-900 dark:text-slate-100 truncate leading-tight">{brand}</span>
                 <span className="block text-[10.5px] text-gray-500 dark:text-slate-400 truncate mt-0.5">{subtitle}</span>
               </span>
-            </Link>
+            </NavigationLink>
           ) : (
-            <Link href={homeHref} title={brand} className="grid h-10 w-10 place-items-center">
+            <NavigationLink href={homeHref} onNavigate={onNavigate} title={brand} className="grid h-10 w-10 place-items-center">
               <img src="/brand-icon.svg" alt={brand} className="h-10 w-10 rounded-xl shadow-[0_8px_18px_-6px_rgba(59,130,246,0.7)] ring-1 ring-white/20" />
-            </Link>
+            </NavigationLink>
           )}
           <button onClick={toggle} className="p-2 hover:bg-gray-100 dark:hover:bg-white/[0.07] rounded-lg text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200 shrink-0 transition-colors" aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}>
             {isOpen ? <FiX className="w-4.5 h-4.5" /> : <FiMenu className="w-5 h-5" />}
@@ -148,7 +134,7 @@ export const Sidebar: React.FC = () => {
           </div>
         )}
 
-        <nav ref={navRef} className="px-3 pt-2.5 pb-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <nav className="px-3 pt-2.5 pb-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           {showLabel ? (
             <div className="space-y-2.5">
               {visibleGroups.map((group) => {
@@ -170,11 +156,11 @@ export const Sidebar: React.FC = () => {
                         {group.items.map((item) => {
                           const active = isActive(pathname, item);
                           return (
-                            <Link key={`${group.key}-${item.href}-${item.label}`} aria-current={active ? 'page' : undefined} prefetch={false} href={item.href} onClick={onNavigate} title={item.label}
+                            <NavigationLink key={`${group.key}-${item.href}-${item.label}`} aria-current={active ? 'page' : undefined} prefetch={false} href={item.href} onNavigate={onNavigate} title={item.label}
                               className={`flex items-center gap-2.5 rounded-lg pl-3 pr-3 py-2.5 transition-all ${active ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_8px_18px_-8px_rgba(59,130,246,0.8)]' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.05]'}`}>
                               <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${active ? 'bg-white' : 'bg-gray-300 dark:bg-white/20'}`} />
                               <span className="truncate text-[12.5px]">{item.label}</span>
-                            </Link>
+                            </NavigationLink>
                           );
                         })}
                       </div>
@@ -190,10 +176,10 @@ export const Sidebar: React.FC = () => {
                 const ItemIcon = ICONS[item.icon] || FiFileText;
                 const active = isActive(pathname, item);
                 return (
-                  <Link key={`rail-${item.href}-${item.label}`} aria-current={active ? 'page' : undefined} prefetch={false} href={item.href} onClick={onNavigate} title={item.label}
+                  <NavigationLink key={`rail-${item.href}-${item.label}`} aria-current={active ? 'page' : undefined} prefetch={false} href={item.href} onNavigate={onNavigate} title={item.label}
                     className={`flex items-center justify-center rounded-xl px-2 py-2.5 transition-all ${active ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_8px_18px_-8px_rgba(59,130,246,0.8)]' : 'text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-slate-100'}`}>
                     <ItemIcon className="w-[19px] h-[19px] shrink-0" />
-                  </Link>
+                  </NavigationLink>
                 );
               })}
             </div>
