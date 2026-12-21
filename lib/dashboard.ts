@@ -67,29 +67,33 @@ export const getDashboardData = async (companyId: string): Promise<DashboardData
   const erpRow = erpRows[0];
   const dmrRow = dmrRows[0];
 
+  // Build indexes once rather than repeatedly scanning the full product or
+  // warehouse list for every stock row. These maps live only for this request.
+  const productById = new Map(products.map(p => [p.id, p]));
+  const warehouseById = new Map(warehouses.map(w => [w.id, w]));
+  const availableByWarehouse = new Map<string, number>();
+  for (const item of inventory) {
+    availableByWarehouse.set(item.warehouseId, (availableByWarehouse.get(item.warehouseId) || 0) + (item.availableQuantity || 0));
+  }
+
   const totalStock = inventory.reduce((sum: number, item: any) => sum + (item.totalQuantity || 0), 0);
   const availableStock = inventory.reduce((sum: number, item: any) => sum + (item.availableQuantity || 0), 0);
   const lowStockCount = inventory.reduce((count: number, item: any) => {
-    const product = products.find((p: any) => p.id === item.productId);
+    const product = productById.get(item.productId);
     return count + ((product?.minQuantity ?? 0) > 0 && item.availableQuantity <= (product?.minQuantity ?? 0) && item.availableQuantity > 0 ? 1 : 0);
   }, 0);
   const outOfStockCount = inventory.filter((item: any) => item.availableQuantity === 0).length;
 
-  const warehouseDistributionMap = warehouses.reduce((map: any, wh: any) => {
-    const whStock = inventory
-      .filter((item: any) => item.warehouseId === wh.id)
-      .reduce((sum: number, item: any) => sum + (item.availableQuantity || 0), 0);
-    map[wh.name] = whStock;
-    return map;
-  }, {} as Record<string, number>);
+  const warehouseDistributionMap = new Map<string, number>();
+  for (const wh of warehouses) warehouseDistributionMap.set(wh.name, availableByWarehouse.get(wh.id) || 0);
 
-  const warehouseDistribution = Object.entries(warehouseDistributionMap)
+  const warehouseDistribution = Array.from(warehouseDistributionMap.entries())
     .map(([name, value]) => ({ name, value: value as number }))
     .sort((a, b) => b.value - a.value);
 
   const stockTrend = inventory
     .map((item: any) => {
-      const product = products.find((p: any) => p.id === item.productId);
+      const product = productById.get(item.productId);
       return {
         date: new Date(item.lastUpdated).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         quantity: item.availableQuantity,
@@ -102,8 +106,8 @@ export const getDashboardData = async (companyId: string): Promise<DashboardData
     .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 8)
     .map((movement: any) => {
-      const product = products.find((p: any) => p.id === movement.productId);
-      const warehouse = warehouses.find((w: any) => w.id === movement.warehouseId);
+      const product = productById.get(movement.productId);
+      const warehouse = warehouseById.get(movement.warehouseId);
       return {
         ...movement,
         productName: product?.name || 'Unknown Product',
