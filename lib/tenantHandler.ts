@@ -59,15 +59,28 @@ async function authorize(r:NextRequest,c:Context){
 // snapshots serialize on that same row. ERP transactions retain their own DB.
 export function tenantHandler<T={params:Promise<Record<string,string>>}>(fn:(r:NextRequest,params:T)=>Promise<Response>){
  return async (r:NextRequest,params:T)=>{
+  const started=performance.now()
+  let authMs=0,admissionMs=0,handlerMs=0
   try{
    const run=async(conn?:PoolConnection)=>{
+    const authStart=performance.now()
     const c=await tenantActor(r,conn)
+    authMs=performance.now()-authStart
     return scope.run(c,async()=>{
+     const admissionStart=performance.now()
      await authorize(r,c)
-     return fn(r,params)
+     admissionMs=performance.now()-admissionStart
+     const handlerStart=performance.now()
+     const response=await fn(r,params)
+     handlerMs=performance.now()-handlerStart
+     return response
     })
    }
-   return await (['GET','HEAD'].includes(r.method)?run():transaction(run))
+   const response=await (['GET','HEAD'].includes(r.method)?run():transaction(run))
+   // Diagnostics for authenticated requests: durations only, never identifiers,
+   // SQL, tokens or other company data. Instrumentation must not break a download.
+   try { response.headers.append('Server-Timing', `auth;dur=${authMs.toFixed(1)}, admission;dur=${admissionMs.toFixed(1)}, handler;dur=${handlerMs.toFixed(1)}, total;dur=${(performance.now()-started).toFixed(1)}`) } catch { /* immutable response headers */ }
+   return response
   }catch(e){return failure(e)}
  }
 }

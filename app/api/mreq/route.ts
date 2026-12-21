@@ -29,15 +29,17 @@ async function runGET(request: NextRequest) {
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
-    const [{ total }] = await d1Query<{ total: number }>(
+    const [[{ total }], rows] = await Promise.all([
+      d1Query<{ total: number }>(
       `SELECT COUNT(*) AS total FROM mreq_requests m ${where}`, params
-    );
-    const rows = await d1Query(
+    ),
+      d1Query(
       `SELECT m.*, (SELECT COUNT(*) FROM mreq_items i WHERE i.mreqId = m.id) AS itemCount
        FROM mreq_requests m ${where}
        ORDER BY m.createdAt DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
-    );
+    ),
+    ]);
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {
     return handleApiError(err);

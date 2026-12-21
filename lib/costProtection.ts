@@ -1,12 +1,13 @@
 import os from 'os';
 import { d1Query } from './d1';
-import { rateLimit } from './rateLimit';
+import { rateLimitMany } from './rateLimit';
+import { context } from './controlDb';
 
 /**
- * Application-level cost protection for the single-instance local deployment.
+ * Application-level cost protection with shared database-backed rate limits.
  *
  * - Fixed-window rate limits (global / per user / per company / per IP)
- *   reuse the bounded in-memory limiter in lib/rateLimit.ts.
+ *   reuse the shared database limiter in lib/rateLimit.ts.
  * - In-memory counters feed the Super Admin dashboard; they reset on restart
  *   and are clearly labelled as local metrics (never provider billing data).
  * - Bounded semaphores cap expensive work (reports, OCR, backups) with a
@@ -59,7 +60,8 @@ const SETTING_KEYS: Record<keyof CostSettings, string> = {
   backupConcurrency: 'cost.backupConcurrency',
 };
 
-let cached: { value: CostSettings; at: number } | null = null;
+const cached = new Map<string, { value: CostSettings; at: number }>();
+const MAX_CACHED_TENANTS = 50;
 const CACHE_MS = 30_000;
 
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -71,7 +73,11 @@ const isDev = process.env.NODE_ENV === 'development';
 
 /** Settings from app_settings with a short cache; safe defaults on any failure. */
 export async function getCostSettings(fresh = false): Promise<CostSettings> {
-  if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+  // app_settings is tenant-scoped; never share one company's settings with another.
+  let namespace: string | undefined;
+  try { namespace = context().namespace; } catch { /* no tenant context: do not cache */ }
+  const entry = namespace ? cached.get(namespace) : undefined;
+  if (!fresh && entry && Date.now() - entry.at < CACHE_MS) return entry.value;
   const value: CostSettings = { ...DEFAULTS };
   try {
     const rows = await d1Query<{ settingKey: string; settingValue: string | null }>(
@@ -106,12 +112,18 @@ export async function getCostSettings(fresh = false): Promise<CostSettings> {
     value.reportConcurrency = 8;
   }
   
-  cached = { value, at: Date.now() };
+  if (namespace) {
+    if (!cached.has(namespace) && cached.size >= MAX_CACHED_TENANTS) {
+      const oldest = cached.keys().next().value;
+      if (oldest !== undefined) cached.delete(oldest);
+    }
+    cached.set(namespace, { value, at: Date.now() });
+  }
   return value;
 }
 
 export function invalidateCostSettingsCache(): void {
-  cached = null;
+  cached.clear();
 }
 
 // ── Metrics (local, in-memory; reset on restart) ─────────────────────────────
@@ -166,9 +178,9 @@ export async function admitApiRequest(opts: {
   if (opts.userId) checks.push({ scope: 'user', key: `cost:user:${opts.userId}`, limit: s.userPerMinute });
   checks.push({ scope: 'ip', key: `cost:ip:${opts.clientIp}`, limit: s.ipPerMinute });
 
-  // Each limiter call is one atomic upsert; run them concurrently and keep the
-  // global -> company -> user -> ip priority when reporting the first refusal.
-  const results = await Promise.all(checks.map((check) => rateLimit(check.key, check.limit, 60_000)));
+  // One atomic multi-row upsert, with the same global -> company -> user -> IP
+  // priority when reporting the first refusal; no change to configured limits.
+  const results = await rateLimitMany(checks, 60_000);
   for (let i = 0; i < checks.length; i++) {
     if (!results[i].ok) {
       recordBlocked('rate');
