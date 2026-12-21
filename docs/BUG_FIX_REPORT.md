@@ -37,3 +37,23 @@
 - **BUG-007 browser-verified**: return form shows "remaining 1" and pre-fills qty 1 after a partial return.
 - **BUG-008 browser-verified**: cancelled MREQ approval history shows "cancelled", not "pending".
 - Auth for tests is seeded through a minted tenant session (storageState) to avoid login rate limits; the real credential login was verified in the earlier run.
+
+
+---
+
+# Canonical Bug Fix Report - 2026-12-21
+
+Canonical path: `docs/BUG_FIX_REPORT.md`. Severity: P1 = critical business function, P2 = functional/UI, P0 = security/data.
+
+| Bug ID | Module | Severity | Reproduction | Root cause | Solution | Changed files | Regression result | Status |
+|---|---|---|---|---|---|---|---|---|
+| BUG-001 | Documents / GRN attachments | P1 | Open GRN-00001 attachment invoice-SC-2026-0412.png -> 404 | Storage failures masked as 404; missing object returned 500 | Typed 404 for missing object, 500 for outage; kept company-scoped ownership check | lib/storage.ts | File API 20/20 + missing-object 404 | FIXED - verified |
+| BUG-002 | DMR mapping | P1 | /dmr/mapping reported GRN table unavailable | GRN only joined through the live MRN row | Join grn_receipts.mrnNo to legacy MRN directly, company-scoped | app/api/dmr/reconciliation/route.ts | DMR 8/8 + synthetic 6/6 | FIXED - verified |
+| BUG-003 | MRN print | P2 | MRN print showed warehouse ID | Print template rendered internal ids | Resolve warehouse/PO names, archived/unavailable states; removed product id from gate pass | app/grn/[id]/mrn/page.tsx, app/po/[id]/invoice/page.tsx, app/stock-transfers/[id]/gate-pass/page.tsx | Playwright MRN print test | FIXED - browser verified |
+| BUG-004 | Supplier quotation | P2 | Draft total showed 70 while saved total was 82.60 | Draft summed pre-tax amounts with one unlabeled total | Subtotal/GST/Grand total using the same rounding as the API | app/quotations/page.tsx | Playwright quotation draft test | FIXED - browser verified |
+| BUG-005 | Material issue slip | P2 | Gate pass not displayed after saving | POST /api/stock-issues ignored the gatePass field | Persist gatePass into purpose; include returnedQty on create | app/api/stock-issues/route.ts | Stock scenario 21/21 | FIXED - API verified |
+| BUG-006 | Material issue / return | P1 | Issue stayed Issued after full return | Return route updated returnedQty but not status | Set Partially/Fully Returned from cumulative returned qty | app/api/material-returns/route.ts | Stock scenario 21/21 | FIXED - API verified |
+| BUG-007 | Material return form | P2 | Form showed original issued qty | Issue list cached once; option showed issued qty only | Refresh list on open; show remaining; eligible prefill | app/material-return/page.tsx | Playwright return eligible test | FIXED - browser verified |
+| BUG-008 | MREQ approval history | P2 | Cancelled MREQ showed pending steps | UI ignored the approval request status | Render cancelled/skipped from request status | app/mreq/page.tsx | Playwright cancelled MREQ test | FIXED - browser verified |
+
+Build and regression: `tsc` PASS, `npm run build` PASS, API audit 116/116.
