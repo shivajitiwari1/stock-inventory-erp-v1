@@ -1,3 +1,6 @@
+import { TENANT_MENU } from './menu';
+import { matchRule, PAGE_ROUTE_RULES } from './routePermissions';
+
 export const dependencies:Record<string,string[]>={
  dashboard:[],masters:[],users:[],backup:[],support:[],notifications:[],approvals:[],warehouses:['masters'],inventory:['warehouses'],suppliers:['masters'],
  mreq:['inventory','approvals'],pr:['masters','approvals'],rfq:['pr','suppliers'],po:['suppliers','approvals'],grn:['inventory','po','approvals'],
@@ -11,19 +14,24 @@ export function effective(included:string[],overrides:Record<string,boolean>,blo
 }
 
 
-/** Platform module toggles grouped exactly like the company sidebar menu. */
-export const moduleGroups: Array<{ key: string; label: string; modules: string[] }> = [
-  { key: 'dashboard', label: 'Dashboard', modules: ['dashboard'] },
-  { key: 'approvals', label: 'My Approvals', modules: ['approvals'] },
-  { key: 'procurement', label: 'Procurement', modules: ['mreq', 'pr', 'rfq', 'po', 'purchase-returns'] },
-  { key: 'receipts', label: 'Material Receipts', modules: ['gate-entry', 'grn', 'mrn', 'quality'] },
-  { key: 'inventory', label: 'Inventory & Warehouses', modules: ['warehouses', 'inventory', 'transfers', 'adjustments', 'counts'] },
-  { key: 'issues', label: 'Material Issues & Returns', modules: ['mis', 'mrtn'] },
-  { key: 'documents', label: 'Document Management', modules: ['ocr'] },
-  { key: 'invoices', label: 'Supplier Invoices', modules: ['invoices'] },
-  { key: 'dmr', label: 'DMR Register', modules: ['dmr'] },
-  { key: 'reports', label: 'Reports & MIS', modules: ['reports'] },
-  { key: 'masters', label: 'Master Data', modules: ['masters', 'suppliers'] },
-  { key: 'admin', label: 'Administration', modules: ['users', 'backup'] },
-  { key: 'account', label: 'Account', modules: ['support', 'notifications'] },
-];
+/**
+ * Platform module toggles derived from the company sidebar (TENANT_MENU) and
+ * the same route -> module rules the sidebar uses. One registry, so a new menu
+ * item or module automatically appears in Super Admin with the same name,
+ * grouping and order.
+ */
+export const moduleGroups: Array<{ key: string; label: string; modules: string[] }> = (() => {
+  const groups = TENANT_MENU.map((g) => ({
+    key: g.key,
+    label: g.label,
+    modules: [...new Set(
+      g.items
+        .map((i) => matchRule(i.href.split('?')[0], PAGE_ROUTE_RULES)?.moduleKey)
+        .filter((k): k is string => Boolean(k))
+    )],
+  })).filter((g) => g.modules.length > 0);
+  const seen = new Set(groups.flatMap((g) => g.modules));
+  const leftovers = Object.keys(dependencies).filter((k) => !seen.has(k));
+  if (leftovers.length) groups.push({ key: 'system', label: 'Other Modules', modules: leftovers });
+  return groups;
+})();
