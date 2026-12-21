@@ -45,10 +45,12 @@ export async function session(r:NextRequest,aud:Portal){
  const raw=r.cookies.get(cookie(aud))?.value
  check(raw&&/^[a-f0-9]{64}$/.test(raw),'Sign in required',401)
  const digest=hash(raw)
- const [s]=await query('select *,verified>utc_timestamp()-interval 10 minute recent from sessions where digest=? and audience=? and expires>utc_timestamp() and touched>utc_timestamp()-interval 30 minute',[digest,aud])
+ const [s]=await query('select *,verified>utc_timestamp()-interval 10 minute recent,touched<utc_timestamp()-interval 1 minute as needs_touch from sessions where digest=? and audience=? and expires>utc_timestamp() and touched>utc_timestamp()-interval 30 minute',[digest,aud])
  check(s,'Session expired',401)
  if(!['GET','HEAD'].includes(r.method))check(r.headers.get('x-erp-csrf')===csrf(digest),'Invalid CSRF token')
- await query('update sessions set touched=utc_timestamp() where digest=? and touched<utc_timestamp()-interval 1 minute',[digest])
+ // Use the database clock from the authenticated SELECT: avoid a no-op UPDATE
+ // on every click. Keep the UPDATE predicate for concurrent requests.
+ if(s.needs_touch!==false)await query('update sessions set touched=utc_timestamp() where digest=? and touched<utc_timestamp()-interval 1 minute',[digest])
  return s
 }
 export async function platformActor(r:NextRequest,step=false){
@@ -59,8 +61,15 @@ export async function platformActor(r:NextRequest,step=false){
  return {name:p.name,email:p.email,id:s.actor as string,digest:s.digest as string}
 }
 export async function entitlements(id:string,terms:RowDataPacket,conn?:PoolConnection){
- const overrides=Object.fromEntries((await query('select moduleKey,enabled from company_modules where companyId=?',[id],conn)).map(m=>[m.moduleKey,!!m.enabled]))
- const blocked=(await query("select name from policies where name like 'disabled.%' and value='1'",[],conn)).map(m=>m.name.slice(9))
+ // Both reads still run against the database on every request. Only
+ // overlap independent reads outside a transaction; preserve write ordering.
+ const overrideRows=()=>query('select moduleKey,enabled from company_modules where companyId=?',[id],conn)
+ const policyRows=()=>query("select name from policies where name like 'disabled.%' and value='1'",[],conn)
+ const [overrideData,policyData]=conn
+  ? [await overrideRows(),await policyRows()]
+  : await Promise.all([overrideRows(),policyRows()])
+ const overrides=Object.fromEntries(overrideData.map(m=>[m.moduleKey,!!m.enabled]))
+ const blocked=policyData.map(m=>m.name.slice(9))
  const included=JSON.parse(terms.modulesJson) as string[]
  return {included,blocked,overrides,modules:effective(included,overrides,blocked)}
 }

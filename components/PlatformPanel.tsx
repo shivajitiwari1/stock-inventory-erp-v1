@@ -1,5 +1,7 @@
 ﻿'use client'
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
+import {useRouter} from 'next/navigation'
+import NavigationLink from './NavigationLink'
 import {Area,AreaChart,Bar,BarChart,CartesianGrid,Cell,Legend,Pie,PieChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {Activity,AlertTriangle,Boxes,Building2,CalendarClock,CheckCircle2,ChevronDown,ClipboardList,Clock,CreditCard,Database,FileClock,FolderKanban,Globe,HardDrive,Headset,IndianRupee,LayoutDashboard,Layers,LogOut,Menu,PackageMinus,PanelLeft,ReceiptText,ScanLine,Settings,ShieldCheck,TrendingUp,Users,Wallet,Warehouse,type LucideIcon} from 'lucide-react'
 import {groups,tabs,title} from '@/lib/platformMenu'
@@ -289,7 +291,7 @@ function tileValue(k:string,v:unknown){
 }
 function Tiles({data}:{data?:Row}){
  if(!data||!Object.keys(data).length)return null
- return <div className="tiles">{Object.entries(data).map(([k,v])=>{const Icon=iconFor(k);return <div key={k} className={'tile '+toneFor(k)}><div className="tile-head"><span className="tile-label">{targets[k]?<a href={base+targets[k]}>{human(k)}</a>:human(k)}</span><span className="tile-icon"><Icon size={17}/></span></div><strong>{tileValue(k,v)}</strong></div>})}</div>
+ return <div className="tiles">{Object.entries(data).map(([k,v])=>{const Icon=iconFor(k);return <div key={k} className={'tile '+toneFor(k)}><div className="tile-head"><span className="tile-label">{targets[k]?<NavigationLink href={base+targets[k]}>{human(k)}</NavigationLink>:human(k)}</span><span className="tile-icon"><Icon size={17}/></span></div><strong>{tileValue(k,v)}</strong></div>})}</div>
 }
 function Table({rows,heading,buttons,empty,only}:{rows?:Row[],heading?:string,buttons?:(r:Row)=>React.ReactNode,empty?:string,only?:string[]}){
  const [sort,setSort]=useState<{key:string;dir:1|-1}|null>(null)
@@ -308,7 +310,7 @@ function Table({rows,heading,buttons,empty,only}:{rows?:Row[],heading?:string,bu
  },[rows,sort])
  const toggle=(key:string)=>setSort(prev=>prev?.key===key?{key,dir:prev.dir===1?-1:1}:{key,dir:1})
  if(!rows)return null
- return <section className="panel"><div className="panel-head">{heading&&<h2>{heading}</h2>}{!!rows.length&&<span className="muted">{rows.length} record{rows.length===1?'':'s'}</span>}</div>{!rows.length?<div className="empty"><strong>No records</strong><span>{empty||'Nothing to display for this view yet.'}</span></div>:<div className="scroll"><table><thead><tr>{keys.map(k=><th key={k} className="sortable" onClick={()=>toggle(k)} aria-sort={sort?.key===k?(sort.dir===1?'ascending':'descending'):'none'}>{human(k)}<span className="sort-ind" aria-hidden="true">{sort?.key===k?(sort.dir===1?'\u25B2':'\u25BC'):'\u2195'}</span></th>)}{buttons&&<th className="actions-col">Actions</th>}</tr></thead><tbody>{sorted.map((r,i)=><tr key={String(r.id||i)}>{keys.map(k=><td key={k}>{k==='name'&&r.code?<a className="entity-link" href={base+'companies/'+String(r.id||'')}>{String(r.name||'-')}</a>:(()=>{const value=fmtValue(k,r[k]);return typeof value==='string'?titleize(value):value})()}</td>)}{buttons&&<td className="actions-col"><div className="row">{buttons(r)}</div></td>}</tr>)}</tbody></table></div>}</section>
+ return <section className="panel"><div className="panel-head">{heading&&<h2>{heading}</h2>}{!!rows.length&&<span className="muted">{rows.length} record{rows.length===1?'':'s'}</span>}</div>{!rows.length?<div className="empty"><strong>No records</strong><span>{empty||'Nothing to display for this view yet.'}</span></div>:<div className="scroll"><table><thead><tr>{keys.map(k=><th key={k} className="sortable" onClick={()=>toggle(k)} aria-sort={sort?.key===k?(sort.dir===1?'ascending':'descending'):'none'}>{human(k)}<span className="sort-ind" aria-hidden="true">{sort?.key===k?(sort.dir===1?'\u25B2':'\u25BC'):'\u2195'}</span></th>)}{buttons&&<th className="actions-col">Actions</th>}</tr></thead><tbody>{sorted.map((r,i)=><tr key={String(r.id||i)}>{keys.map(k=><td key={k}>{k==='name'&&r.code?<NavigationLink className="entity-link" href={base+'companies/'+String(r.id||'')}>{String(r.name||'-')}</NavigationLink>:(()=>{const value=fmtValue(k,r[k]);return typeof value==='string'?titleize(value):value})()}</td>)}{buttons&&<td className="actions-col"><div className="row">{buttons(r)}</div></td>}</tr>)}</tbody></table></div>}</section>
 }
 function ModuleToggle({row,busy,onSet}:{row:Row;busy:boolean;onSet:(mode:string)=>void}){
  const current=String(row.override||'Inherited').toLowerCase()
@@ -340,9 +342,9 @@ function PlatformProfile({actor}:{actor:Row}){
    <div className="profile-card span-5">
     <div className="profile-card-head"><span className="profile-card-icon amber"><Settings size={16}/></span><h3>Quick actions</h3></div>
     <div className="profile-actions">
-     <a className="button primary" href={base+'password'}>Change password</a>
-     <a className="button" href={base+'audit'}>Security &amp; audit logs</a>
-     <a className="button" href={base+'dashboard'}>Platform dashboard</a>
+     <NavigationLink className="button primary" href={base+'password'}>Change password</NavigationLink>
+     <NavigationLink className="button" href={base+'audit'}>Security &amp; audit logs</NavigationLink>
+     <NavigationLink className="button" href={base+'dashboard'}>Platform dashboard</NavigationLink>
     </div>
    </div>
   </div>
@@ -405,6 +407,7 @@ function CompanyDetails({row}:{row:Row}){
  </section>
 }
 export default function Panel({path,filter}:{path:string[],filter:string}){
+ const router=useRouter()
  const [page,id,tab='overview']=path,api='/api/platform/'+path.join('/')
  const [data,setData]=useState<Data>()
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
@@ -420,17 +423,17 @@ export default function Panel({path,filter}:{path:string[],filter:string}){
  const [nonce,setNonce]=useState(0)
  const reload=useCallback(()=>{setNonce(n=>n+1)},[])
  useEffect(()=>{
-  let cancelled=false
+  const controller=new AbortController()
   ;(async()=>{
    try{
-    const res=await fetch(api+'?'+filter,{cache:'no-store'})
+    const res=await fetch(api+'?'+filter,{cache:'no-store',signal:controller.signal})
     const payload=await res.json().catch(()=>({}))
-    if(cancelled)return
+    if(controller.signal.aborted)return
     if(!res.ok)throw Error(typeof payload.error==='string'?payload.error:'Request failed')
     setData(payload);setError('')
-   }catch(e){if(!cancelled)setError(e instanceof Error?e.message:'Request failed')}
+   }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Request failed')}
   })()
-  return ()=>{cancelled=true}
+  return ()=>controller.abort()
  },[api,filter,nonce])
  useEffect(()=>{
   const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&mobile){setMobile(false);trigger.current?.focus()}}
@@ -475,7 +478,7 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
  function link(n:number){const p=new URLSearchParams(filter);p.set('page',String(n));return '?'+p}
  function rowButtons(row:Row){
   const target=String(row.id||'')
-  if(companyList){const icons:Record<string,LucideIcon>={overview:LayoutDashboard,dashboard:TrendingUp,modules:Layers,subscription:CreditCard,security:ShieldCheck};return <>{Object.entries(tabs).slice(0,5).map(([k,v])=>{const Icon=icons[k]||LayoutDashboard;return <a key={k} className="button action-icon" title={v} aria-label={v} href={base+'companies/'+String(target)+'/'+k}><Icon size={15}/></a>})}</>}
+  if(companyList){const icons:Record<string,LucideIcon>={overview:LayoutDashboard,dashboard:TrendingUp,modules:Layers,subscription:CreditCard,security:ShieldCheck};return <>{Object.entries(tabs).slice(0,5).map(([k,v])=>{const Icon=icons[k]||LayoutDashboard;return <NavigationLink key={k} className="button action-icon" title={v} aria-label={v} href={base+'companies/'+String(target)+'/'+k}><Icon size={15}/></NavigationLink>})}</>}
   if(page==='registrations'&&['PENDING','CLARIFY'].includes(String(row.status||'')))return <>{btn('approve','Verify and approve',{confirm:''},{target},'Confirm manual verification by entering '+String(row.companyCode||'')+'. Provisioning runs locally.','primary')}{btn('clarify','Request clarification',{},{target})}{btn('reject','Reject',{},{target},'','danger')}</>
   if(page==='billing'&&String(row.status||'')==='PENDING')return <>{btn('verify','Verify full payment',{reference:''},{target},'Verify receipt against invoice '+String(row.invoiceNo||''),'primary')}{btn('rejectPayment','Reject payment',{reference:''},{target},'','danger')}</>
   if(page==='modules'&&!row.core){const on=isOn(row.available);return btn('global',on?'Disable globally':'Enable globally',{},{key:String(row.key||''),mode:on?'disable':'enable'},String(row.key||'')+' · Currently entitled companies '+show(row.companies))}
@@ -490,9 +493,9 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
   if(!links.length)return null
   const expanded=!!search||open===index
   return index===0
-   ?<a key={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} href={base+'dashboard'} onClick={()=>setMobile(false)}><Icon size={19}/><span>{label}</span></a>
+   ?<NavigationLink key={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} href={base+'dashboard'} onNavigate={()=>setMobile(false)}><Icon size={19}/><span>{label}</span></NavigationLink>
    :<section key={label}><button title={label} className={active?'ancestor':''} aria-expanded={expanded&&!collapsed} onClick={()=>{setRail(false);setOpen(expanded&&!collapsed?-1:index)}}><Icon size={19}/><span>{label}</span>{!collapsed&&<ChevronDown size={15} style={{marginLeft:'auto',opacity:.7}}/>}</button>
-  {!collapsed&&expanded&&<div>{links.map(([k,l])=><a key={k} href={base+k} aria-current={page===k?'page':undefined} className={page===k?'active':''} onClick={()=>setMobile(false)}>{l}</a>)}</div>}</section>
+  {!collapsed&&expanded&&<div>{links.map(([k,l])=><NavigationLink key={k} href={base+k} aria-current={page===k?'page':undefined} className={page===k?'active':''} onNavigate={()=>setMobile(false)}>{l}</NavigationLink>)}</div>}</section>
  })
  const heading=company?.name||company?.code||title(page)||'Platform'
  return <>
@@ -504,15 +507,15 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
  <div className="side-bottom">
  {!collapsed&&<div className="muted" style={{padding:'6px 10px',fontSize:12}}>{String(data?.actor?.name||data?.actor?.email||'Platform administrator')}</div>}
  
- <a href={base+'profile'} title="Platform profile"><ShieldCheck size={18}/><span>Platform profile</span></a>
- <a href={base+'password'} title="Change password"><Settings size={18}/><span>Change password</span></a>
+ <NavigationLink href={base+'profile'} title="Platform profile"><ShieldCheck size={18}/><span>Platform profile</span></NavigationLink>
+ <NavigationLink href={base+'password'} title="Change password"><Settings size={18}/><span>Change password</span></NavigationLink>
  <button title="Logout" onClick={()=>submit(new FormData(),true)}><LogOut size={18}/><span>Logout</span></button>
  </div>
  </aside>
  <main>
  <div className="page-head">
   <div>
-   <div className="crumbs"><button ref={trigger} aria-label="Open navigation" className="mobile" onClick={()=>setMobile(true)}><Menu size={18}/></button><span>Platform</span><span>/</span>{id?<><a href={base+'companies'}>Companies</a><span>/</span><span>{String(company?.name||company?.code||'Company')}</span><span>/</span><span>{tabs[tab]||tab}</span></>:<span>{String(title(page)||heading)}</span>}</div>
+   <div className="crumbs"><button ref={trigger} aria-label="Open navigation" className="mobile" onClick={()=>setMobile(true)}><Menu size={18}/></button><span>Platform</span><span>/</span>{id?<><NavigationLink href={base+'companies'}>Companies</NavigationLink><span>/</span><span>{String(company?.name||company?.code||'Company')}</span><span>/</span><span>{tabs[tab]||tab}</span></>:<span>{String(title(page)||heading)}</span>}</div>
    <h1>{String(heading)}</h1>
    {!id&&page==='dashboard'&&<p className="lede">Monitor company operations, subscriptions, support activity, and platform health from one place.</p>}
   </div>
@@ -527,8 +530,8 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
 {message&&<div role="status" className="notice"><p style={{margin:0,minWidth:220,flex:'1 1 280px'}}>{message}</p><div className="row" style={{marginLeft:'auto'}}>{reset&&<><button className="primary" onClick={()=>{window.open(location.origin+'/reset-password?token='+encodeURIComponent(reset.token),'erp-reset-password','popup=yes,width=560,height=760');}}>Open reset password form</button><button onClick={()=>{void navigator.clipboard?.writeText(location.origin+'/reset-password?token='+encodeURIComponent(reset.token)).catch(()=>{});}}>Copy link</button></>}<button onClick={()=>{setMessage('');setReset(null)}}>Dismiss</button></div></div>}
  {!data&&!error&&<section className="panel"><div className="empty"><strong>Loading platform data…</strong><span>Fetching the latest records.</span></div></section>}
  {data&&<>
- {company&&<><nav className="tabs" aria-label="Company sections">{Object.entries(tabs).map(([k,v])=><a key={k} className={'button '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} href={base+'companies/'+id+'/'+k}>{v}</a>)}</nav>
- {tab==='dashboard'?<div className="notice"><p>Viewing {String(company.name||company.code||'company')} in read-only Super Admin mode.{data.fenced?' Live reporting is unavailable while the company is suspended or not provisioned. Reactivate it from Security to resume metrics.':''}</p><a className="button" href={base+'dashboard'}>Back to Platform Dashboard</a></div>:<div className="meta"><span className="meta-chip">Code <b>{show(company.code)}</b></span><span className="meta-chip">Status <b>{show(company.status)}</b></span><span className="meta-chip">Plan <b>{show(company.plan||'No current plan')}</b></span><span className="meta-chip">Subscription <b>{show(company.subscription||'Unassigned')}</b></span><span className="meta-chip">Provisioning <b>{show(company.provisioning)}</b></span></div>}
+ {company&&<><nav className="tabs" aria-label="Company sections">{Object.entries(tabs).map(([k,v])=><NavigationLink key={k} className={'button '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} href={base+'companies/'+id+'/'+k}>{v}</NavigationLink>)}</nav>
+ {tab==='dashboard'?<div className="notice"><p>Viewing {String(company.name||company.code||'company')} in read-only Super Admin mode.{data.fenced?' Live reporting is unavailable while the company is suspended or not provisioned. Reactivate it from Security to resume metrics.':''}</p><NavigationLink className="button" href={base+'dashboard'}>Back to Platform Dashboard</NavigationLink></div>:<div className="meta"><span className="meta-chip">Code <b>{show(company.code)}</b></span><span className="meta-chip">Status <b>{show(company.status)}</b></span><span className="meta-chip">Plan <b>{show(company.plan||'No current plan')}</b></span><span className="meta-chip">Subscription <b>{show(company.subscription||'Unassigned')}</b></span><span className="meta-chip">Provisioning <b>{show(company.provisioning)}</b></span></div>}
  {tab==='overview'&&<><CompanyDetails row={company}/> {!data.summary&&<div className="notice"><p>Open Company Dashboard to refresh usage and reporting metrics.</p></div>}</>}
 {tab==='security'&&(()=>{const requested=isOn(company.requested);const held=isOn(company.held);const adminName=String(company.adminName||'Company administrator');const adminInitials=adminName.split(' ').filter(Boolean).map(p=>p[0]).slice(0,2).join('').toUpperCase()||'CA';return <section className="panel"><div className="panel-head"><h2>Administrator access</h2><Badge value={company.status}/></div><div className="admin-card"><span className="admin-avatar">{adminInitials}</span><div className="admin-meta"><b>{adminName}</b><span>{show(company.adminEmail)}</span></div><span className="admin-role">Company administrator</span></div><div className="row admin-actions">{String(company.status)==='ACTIVE'?btn('suspend','Suspend company',undefined,undefined,'Suspending blocks company access.','danger'):String(company.status)==='SUSPENDED'&&!requested?btn('reactivate','Reactivate company',undefined,undefined,'Restore company access.','primary'):null}{btn('revoke','Revoke sessions',undefined,undefined,'Sign out all active company sessions.')}{String(company.status)==='ACTIVE'&&btn('reset','Reset company password',{},{target:String(company.adminId||'')},'Generates a one-time reset link for the verified company administrator. Existing sessions are revoked.')}{String(company.status)==='SUSPENDED'&&!held&&process.env.NODE_ENV!=='production'&&btn('deleteCompany','Delete company',{confirmDelete:''},undefined,'Permanently removes the company and its platform records. This cannot be undone.','danger')}</div></section>})()}
  {tab==='modules'&&access&&<Table heading="Effective module access" empty="No module access data." rows={Object.keys(dependencies).map(key=>({key,plan:access.included.includes(key)?'Included':'Excluded',override:key in access.overrides?access.overrides[key]?'Enabled':'Disabled':'Inherited',effective:access.blocked.includes(key)?'Unavailable':access.modules.includes(key)?'Enabled':'Disabled',requires:dependencies[key].join(', ')||'—'}))} buttons={row=>core.includes(String(row.key||''))?<span className="muted">Required</span>:<ModuleToggle row={row} busy={busy} onSet={mode=>override(String(row.key||''),mode)}/>}/> } 
@@ -545,11 +548,11 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
  {page==='settings'&&<section className="panel"><div className="panel-head"><h2>Registration policy</h2></div><p className="muted" style={{marginTop:0}}>Control whether new company registration requests are accepted from the public site.</p>{btn('configure','Update registration policy',{value:['open','closed']},undefined,'Choose open or closed.','primary')}</section>}
  {page==='audit'&&<><Table rows={data.sessions} heading="Platform sessions" empty="No active platform sessions."/>{<section className="panel"><div className="panel-head"><h2>Session control</h2></div><p className="muted" style={{marginTop:0}}>Revoke all active sessions for your platform administrator account.</p>{btn('revokePlatform','Revoke all my sessions',undefined,undefined,'This signs you out everywhere.','danger')}</section>}</>}
  {page==='backups'&&<section className="panel"><div className="panel-head"><h2>Backup schedule</h2></div><div className="meta"><span className="meta-chip">Automatic interval (days) <b>{String(data.policy?.[0]?.value??'—')}</b></span></div><p className="muted">Set to 0 to disable automatic scheduling. Retention reviews are dry-run only; no permanent deletion is performed here.</p>{btn('schedule','Edit backup interval',{value:['0','1','7']},undefined,'Automatic interval in days. 0 disables automatic scheduling.','primary')}</section>}
- {(companyList||page==='billing'||page==='audit')&&<form className="toolbar" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const p=new URLSearchParams(filter);['q','plan','status','from'].forEach(k=>{const v=String(fd.get(k)||'').trim();if(v)p.set(k,v);else p.delete(k)});p.delete('page');location.href='?'+p.toString()}}>
+ {(companyList||page==='billing'||page==='audit')&&<form className="toolbar" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const p=new URLSearchParams(filter);['q','plan','status','from'].forEach(k=>{const v=String(fd.get(k)||'').trim();if(v)p.set(k,v);else p.delete(k)});p.delete('page');router.push('?'+p.toString())}}>
   <label>Search<input name="q" placeholder={page==='audit'?'Action, actor, or reason':'Company name, code, or email'} defaultValue={params.get('q')||''}/></label>
   {page!=='audit'&&<><label>Plan<input name="plan" placeholder="Plan key" defaultValue={params.get('plan')||''}/></label><label>Status<input name="status" placeholder="Status" defaultValue={params.get('status')||''}/></label></>}
   {page==='billing'&&<label>From<input type="date" name="from" defaultValue={params.get('from')||''}/></label>}
-  <div className="actions"><button className="primary" type="submit">Apply filters</button>{filter&&<a className="button" href={location.pathname}>Clear</a>}</div>
+  <div className="actions"><button className="primary" type="submit">Apply filters</button>{filter&&<NavigationLink className="button" href={base+path.join('/')}>Clear</NavigationLink>}</div>
  </form>}
  {companyList&&!!data.rows?.length&&<div className="row" style={{margin:'8px 0 14px'}}><button onClick={()=>{
  const keys=Object.keys(data.rows?.[0]||{}).filter(k=>!['id','companyId','adminId','subscriptionId','versionId','terms','metrics','draft','backupId'].includes(k))
@@ -571,7 +574,7 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
  const draft=row.draft as Row|undefined
  return <section key={String(row.contentKey||'')} className="panel content-card"><div className="content-card-head"><span className="content-key"><span className="content-dot"/>{String(row.contentKey||'')}</span>{draft?<Badge value="Draft"/>:<Badge value="Published"/>}<div className="row" style={{marginLeft:'auto'}}>{btn('save','Edit draft',{body:String(draft?.contentValue||row.contentValue||'')},{target:String(row.contentKey||'')},'Save a draft. Publishing makes it live.','primary')}{draft&&btn('publishContent','Publish',String(row.contentKey||'').startsWith('legal.')?{confirm:''}:{},{target:String(row.contentKey||''),version:String(draft.id||'')},String(row.contentKey||'').startsWith('legal.')?'For legal pages type OWNER REVIEWED after approval.':'Publish this draft to the live site.')}</div></div><p className="content-value">{String(row.contentValue||'')||'No content yet.'}</p>{draft&&<div className="content-draft"><span className="content-draft-label">Draft preview</span><p>{String(draft.contentValue||'')}</p></div>}</section>
 })}</div>:<Table rows={data.rows} only={companyList?['name','code','status','plan','subscription','adminEmail','expiresAt']:page==='registrations'?['companyName','companyCode','adminName','email','planKey','status','createdAt']:undefined} buttons={companyList||['support','billing','demos','enquiries','registrations','modules'].includes(page)?rowButtons:undefined} empty={page==='audit'?'No audit events match the current filter.':'No records found for this view.'}/>}
-{!!data.rows&&(num>1||data.rows.length===20)&&<nav className="row" style={{marginTop:14}}>{num>1&&<a className="button" href={link(num-1)}>Previous</a>}<span className="muted">Page {num}</span>{data.rows.length===20&&<a className="button" href={link(num+1)}>Next</a>}</nav>}
+{!!data.rows&&(num>1||data.rows.length===20)&&<nav className="row" style={{marginTop:14}}>{num>1&&<NavigationLink className="button" href={link(num-1)}>Previous</NavigationLink>}<span className="muted">Page {num}</span>{data.rows.length===20&&<NavigationLink className="button" href={link(num+1)}>Next</NavigationLink>}</nav>}
  </>}
  </main>
 <dialog ref={dialog} onClose={()=>setControl(undefined)}>{control&&<form method="dialog" onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget))}}><h2>{control.label}</h2>{control.hint?<p>{control.hint}</p>:<p>Confirm this action. A reason is recorded in the audit log.</p>}{Object.entries(control.fields||{}).map(([key,value])=>key==='mode'&&Array.isArray(value)?<div key={key} className="field-block"><span className="field-label">{human(key)}</span><div className="mode-toggle">{value.filter(v=>v!=='inherit').map(v=><label key={v} className={'mode-option '+v}><input type="radio" name={key} value={v} defaultChecked={value[0]===v}/>{v==='enable'?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>}<span>{v==='enable'?'Enable':'Disable'}</span></label>)}</div>{value.includes('inherit')&&<label className="mode-inherit"><input type="radio" name={key} value="inherit" defaultChecked={value[0]==='inherit'}/>Use plan default (inherit)</label>}</div>:<label key={key}>{human(key)}{Array.isArray(value)?<select name={key} defaultValue={value[0]}>{value.map(v=><option key={v} value={v}>{v}</option>)}</select>:['body','modules','reason'].includes(key)?<textarea rows={5} name={key} required defaultValue={String(value)}/>:key.toLowerCase().includes('password')?<PasswordInput name={key} autoComplete="new-password" required={key!=='scheduled'} defaultValue={String(value)}/>:<input name={key} type={key==='scheduled'?'datetime-local':'text'} inputMode={key.toLowerCase().includes('price')||key.toLowerCase().includes('percent')||key.toLowerCase().includes('limit')||key.toLowerCase().includes('days')?'decimal':undefined} autoComplete="off" required={key!=='scheduled'} defaultValue={String(value)}/>}</label>)}
