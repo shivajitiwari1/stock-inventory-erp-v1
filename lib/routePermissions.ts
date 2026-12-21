@@ -21,6 +21,7 @@ export const API_ROUTE_RULES: RouteRule[] = [
   { prefix: '/api/files/ocr', page: 'ocr', moduleKey: 'ocr' },
   { prefix: '/api/files/mrn', page: 'grn', moduleKey: 'mrn' },
   { prefix: '/api/files/receipts', page: 'supply-receipts', moduleKey: 'grn' },
+  { prefix: '/api/files/gate-entry', page: 'gate-entry', moduleKey: 'gate-entry' },
   { prefix: '/api/files', page: 'dashboard' },
   { prefix: '/api/products', page: 'products', moduleKey: 'masters' },
   { prefix: '/api/inventory', page: 'inventory', moduleKey: 'inventory' },

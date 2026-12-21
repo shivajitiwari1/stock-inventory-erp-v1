@@ -1058,6 +1058,25 @@ CREATE TABLE "receipt_attachments" (
 CREATE INDEX "idx_receipt_attachments_idx_attach_company" ON "receipt_attachments" ("companyId");
 CREATE INDEX "idx_receipt_attachments_idx_attach_grn" ON "receipt_attachments" ("grnId");
 
+CREATE TABLE "gate_entry_attachments" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "gateEntryId" extensions.citext NOT NULL,
+  "category" extensions.citext DEFAULT 'GATE_ENTRY' NOT NULL,
+  "fileName" extensions.citext NOT NULL,
+  "storedPath" extensions.citext NOT NULL,
+  "mimeType" extensions.citext NOT NULL,
+  "sizeBytes" bigint NOT NULL,
+  "sha256" extensions.citext NOT NULL,
+  "uploadedBy" extensions.citext,
+  "uploadedByName" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_gate_entry_attachments" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_gate_entry_attachments_uq_gate_attach_dedupe" UNIQUE ("gateEntryId", "sha256")
+);
+CREATE INDEX "idx_gate_entry_attachments_idx_gate_attach_company" ON "gate_entry_attachments" ("companyId");
+CREATE INDEX "idx_gate_entry_attachments_idx_gate_attach_entry" ON "gate_entry_attachments" ("gateEntryId");
+
 CREATE TABLE "rfq_items" (
   "id" extensions.citext NOT NULL,
   "rfqId" extensions.citext NOT NULL,
@@ -1555,6 +1574,7 @@ ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_g
 ALTER TABLE "quotation_items" ADD CONSTRAINT "fk_quotation_items_fk_quote_item_quote" FOREIGN KEY ("quotationId") REFERENCES "supplier_quotations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "reason_codes" ADD CONSTRAINT "fk_reason_codes_fk_reason_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "receipt_attachments" ADD CONSTRAINT "fk_receipt_attachments_fk_attach_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "gate_entry_attachments" ADD CONSTRAINT "fk_gate_entry_attachments_fk_gate_attach_entry" FOREIGN KEY ("gateEntryId") REFERENCES "gate_entries" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "rfq_items" ADD CONSTRAINT "fk_rfq_items_fk_rfq_item_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "rfqs" ADD CONSTRAINT "fk_rfqs_fk_rfq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "roles" ADD CONSTRAINT "fk_roles_fk_roles_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;

@@ -407,7 +407,8 @@
   "manager": "manager",
   "capacity": "capacity",
   "currentusage": "currentUsage",
-  "archivedat": "archivedAt"
+  "archivedat": "archivedAt",
+  "gateentryid": "gateEntryId"
  },
  "ambiguous": []
 }

@@ -42,6 +42,9 @@ async function runGET(
     } else if (prefix === 'ocr') {
       const [doc] = await d1Query('SELECT id FROM ocr_documents WHERE storedPath = ? AND companyId = ?', [key, user.companyId]);
       if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    } else if (prefix === 'gate-entry') {
+      const [doc] = await d1Query('SELECT id FROM gate_entry_attachments WHERE storedPath = ? AND companyId = ?', [key, user.companyId]);
+      if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     } else {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }

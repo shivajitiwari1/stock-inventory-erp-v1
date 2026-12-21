@@ -121,7 +121,6 @@ export const TENANT_MENU: MenuGroupDef[] = [
   {
     key: 'documents', label: 'Document Management', icon: 'fileText',
     items: [
-      { href: '/upload-receipt', label: 'Uploaded Documents', icon: 'upload', permission: { page: 'grn' }, keywords: ['receipt'] },
       { href: '/ocr', label: 'OCR Processing', icon: 'search', permission: { page: 'ocr' }, keywords: ['scan'] },
     ],
   },

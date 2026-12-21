@@ -37,12 +37,24 @@ async function authorize(r:NextRequest,c:Context){
   }
   if(r.headers.get('content-type')?.startsWith('multipart/form-data')){
    // Storage usage from document metadata (the bucket is the only file store).
-   const [usage]=await query(`select
-     coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
-    +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
-    +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0) used`,
-    [c.company.id,c.company.id,c.company.id],c.db)
-   check(Number(usage.used)+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
+   let used=0
+   try{
+    const [usage]=await query(`select
+      coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
+     +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
+     +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0)
+     +coalesce((select sum(sizeBytes) from gate_entry_attachments where companyId=?),0) used`,
+     [c.company.id,c.company.id,c.company.id,c.company.id],c.db)
+    used=Number(usage.used)
+   }catch{
+    const [usage]=await query(`select
+      coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
+     +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
+     +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0) used`,
+     [c.company.id,c.company.id,c.company.id],c.db)
+    used=Number(usage.used)
+   }
+   check(used+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
    if(p.startsWith('/api/ocr')){
     const [usage]=await query("select coalesce(sum(greatest(pages,1)),0) n from ocr_documents where createdAt>=date_trunc('month',utc_timestamp())",[],c.db)
     check(usage.n<Number(c.terms.ocrPageLimit),'Page allowance reached',429)
@@ -51,7 +63,7 @@ async function authorize(r:NextRequest,c:Context){
  }
  check(can(c.user,rule.page,action))
  if(p==='/api/analytics/dmr')check(c.modules.includes('dmr'))
- if(p.includes('/attachments'))check(c.modules.includes('mrn'))
+ if(p.includes('/attachments'))check(p.startsWith('/api/gate-entries')?c.modules.includes('gate-entry'):c.modules.includes('mrn'))
  if(p.startsWith('/api/files/'))check(can(c.user,rule.page,'view'))
 }
 

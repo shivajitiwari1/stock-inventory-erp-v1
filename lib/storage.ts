@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export const BUCKET = process.env.SUPABASE_DOCUMENTS_BUCKET || 'erp-documents';
-export const DOCUMENT_TYPES = new Set(['receipts', 'mrn', 'ocr', 'invoice', 'po', 'mis', 'dmr', 'imports', 'misc']);
+export const DOCUMENT_TYPES = new Set(['receipts', 'mrn', 'ocr', 'invoice', 'po', 'mis', 'dmr', 'imports', 'misc', 'gate-entry']);
 
 const MIME: Record<string, string> = {
   '.pdf': 'application/pdf',
