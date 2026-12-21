@@ -14,11 +14,11 @@ const mock = { calls: [], rows: [], run: null };
 globalThis[Symbol.for('erp.navigation.performance.test')] = mock;
 const sessionSource = read('lib/session.ts')
   .replace("import {NextRequest,NextResponse} from 'next/server'", 'const NextResponse={}')
-  .replace("import {config,query,tenantDB,check,type Context} from './controlDb'", `
+  .replace("import {config,query,tenantDB,pool,check,assertTenantMarker,type Context} from './controlDb'", `
     const mock=globalThis[Symbol.for('erp.navigation.performance.test')];
     const config=()=>({key:'test-only-secret-not-a-real-key'});
     const query=(sql,params,conn)=>{mock.calls.push({sql,params,conn}); return mock.run?mock.run(sql,params,conn):Promise.resolve(mock.rows.shift()??[])};
-    const tenantDB=()=>{throw Error('Unexpected tenant database call')};
+    const tenantDB=()=>{throw Error('Unexpected tenant database call')};const pool=tenantDB;const assertTenantMarker=tenantDB;
     const check=(condition,message='Forbidden',status=403)=>{if(!condition)throw Object.assign(Error(message),{status})};
   `)
   .replace("import {effective} from './modules'", 'const effective=(included,overrides,blocked)=>included.filter(x=>overrides[x]!==false&&!blocked.includes(x))');

@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {createHash,randomBytes,createHmac} from 'node:crypto'
-import {config,query,tenantDB,check,type Context} from './controlDb'
+import {config,query,tenantDB,pool,check,assertTenantMarker,type Context} from './controlDb'
 import {effective} from './modules'
 import type {RowDataPacket,PoolConnection} from '@/lib/sql-types'
 
@@ -40,17 +40,23 @@ export async function issue(aud:Portal,actor:string,version:number,companyId:str
  res.cookies.set(cookie(aud),secret,{httpOnly:true,sameSite:'strict',path:'/',maxAge:age,secure:process.env.NODE_ENV==='production'})
  return res
 }
-export async function session(r:NextRequest,aud:Portal){
+function sessionDigest(r:NextRequest,aud:Portal){
  safeRequest(r)
  const raw=r.cookies.get(cookie(aud))?.value
  check(raw&&/^[a-f0-9]{64}$/.test(raw),'Sign in required',401)
- const digest=hash(raw)
+ return hash(raw)
+}
+async function touchSession(digest:string,needsTouch:unknown){
+ if(needsTouch!==false)await query('update sessions set touched=utc_timestamp() where digest=? and touched<utc_timestamp()-interval 1 minute',[digest])
+}
+export async function session(r:NextRequest,aud:Portal){
+ const digest=sessionDigest(r,aud)
  const [s]=await query('select *,verified>utc_timestamp()-interval 10 minute recent,touched<utc_timestamp()-interval 1 minute as needs_touch from sessions where digest=? and audience=? and expires>utc_timestamp() and touched>utc_timestamp()-interval 30 minute',[digest,aud])
  check(s,'Session expired',401)
  if(!['GET','HEAD'].includes(r.method))check(r.headers.get('x-erp-csrf')===csrf(digest),'Invalid CSRF token')
  // Use the database clock from the authenticated SELECT: avoid a no-op UPDATE
  // on every click. Keep the UPDATE predicate for concurrent requests.
- if(s.needs_touch!==false)await query('update sessions set touched=utc_timestamp() where digest=? and touched<utc_timestamp()-interval 1 minute',[digest])
+ await touchSession(digest,s.needs_touch)
  return s
 }
 export async function platformActor(r:NextRequest,step=false){
@@ -68,14 +74,65 @@ export async function entitlements(id:string,terms:RowDataPacket,conn?:PoolConne
  const [overrideData,policyData]=conn
   ? [await overrideRows(),await policyRows()]
   : await Promise.all([overrideRows(),policyRows()])
+ return resolveEntitlements(terms,overrideData,policyData.map(m=>m.name))
+}
+function resolveEntitlements(terms:RowDataPacket,overrideData:RowDataPacket[],policyNames:string[]){
  const overrides=Object.fromEntries(overrideData.map(m=>[m.moduleKey,!!m.enabled]))
- const blocked=policyData.map(m=>m.name.slice(9))
+ const blocked=policyNames.map(name=>name.slice(9))
  const included=JSON.parse(terms.modulesJson) as string[]
  return {included,blocked,overrides,modules:effective(included,overrides,blocked)}
 }
 export const activeSQL="c.status='ACTIVE' and r.provisioning='READY' and s.status in ('ACTIVE','TRIAL','DEMO','COMPLIMENTARY') and s.startedAt<=utc_timestamp() and (s.expiresAt is null or s.expiresAt>utc_timestamp())"
 export const companySQL="select c.id,c.name,c.code,c.status,s.plan,s.status subscription,s.startedAt,s.expiresAt,s.terms,s.cycle,r.namespace,r.epoch from companies c join registry r on r.companyId=c.id join subscriptions s on s.companyId=c.id where "+activeSQL
+
+// Read-only requests authenticate from two fresh, schema-scoped statements.
+// The left join preserves the distinction between revoked session (401)
+// and unavailable/suspended company (403). Never cache auth or permissions.
+export const readTenantSessionSQL=`select ss.digest as session_digest,ss.actor as session_actor,
+ ss.version as session_version,ss.touched<utc_timestamp()-interval 1 minute as needs_touch,
+ co.*,
+ coalesce((select json_agg(json_build_object('moduleKey',cm.moduleKey,'enabled',cm.enabled))
+   from company_modules cm where cm.companyId=co.id),'[]'::json) as module_overrides,
+ coalesce((select json_agg(p.name) from policies p where p.name like 'disabled.%' and p.value='1'),'[]'::json) as disabled_policies
+ from sessions ss left join (${companySQL}) co on co.id=ss.companyId and co.epoch=ss.epoch
+ where ss.digest=? and ss.audience='tenant' and ss.expires>utc_timestamp()
+ and ss.touched>utc_timestamp()-interval 30 minute`
+
+// Read the marker and membership together, still requiring the expected
+// marker namespace, company ID, schema version and active membership.
+export const readTenantMemberSQL=`select tm.tenant as marker_tenant,tm.namespace as marker_namespace,
+ tm.schemaVersion as marker_version,u.id,u.email,u.name,u.role,u.permissions,u.mustChangePassword,u.status,
+ m.userId as membership_user,m.isCompanyAdmin
+ from (select tenant,namespace,schemaVersion from tenant_marker limit 1) tm
+ left join users u on u.id=? and u.companyId=? and u.sessionVersion=? and u.status='ACTIVE'
+ left join company_memberships m on m.userId=u.id and m.companyId=u.companyId and m.role=u.role and m.status='ACTIVE'`
+
+async function readTenantActor(r:NextRequest):Promise<Context>{
+ const digest=sessionDigest(r,'tenant')
+ const [auth]=await query(readTenantSessionSQL,[digest])
+ check(auth,'Session expired',401)
+ await touchSession(digest,auth.needs_touch)
+ check(auth.id&&auth.namespace,'Company access unavailable')
+ const {id,name,code,status,plan,subscription,startedAt,expiresAt,terms:rawTerms,cycle,namespace,epoch}=auth
+ const db=pool(namespace)
+ const [member]=await query(readTenantMemberSQL,[auth.session_actor,id,auth.session_version],db)
+ assertTenantMarker(id,namespace,member&&{tenant:member.marker_tenant,namespace:member.marker_namespace,schemaVersion:member.marker_version})
+ check(member?.id&&member.membership_user===member.id,'Session expired',401)
+ const terms=JSON.parse(rawTerms)
+ // The pg compatibility layer decodes json/jsonb into JSON strings.
+ const overrides=JSON.parse(auth.module_overrides)
+ const policies=JSON.parse(auth.disabled_policies)
+ const {modules}=resolveEntitlements(terms,overrides,policies)
+ return verifiedTenantContext(r,db,digest,{id,name,code,status,plan,subscription,startedAt,expiresAt,terms:rawTerms,cycle,namespace,epoch},terms,modules,member)
+}
+function verifiedTenantContext(r:NextRequest,db:Context['db'],digest:string,c:RowDataPacket,terms:RowDataPacket,modules:string[],u:RowDataPacket):Context{
+ check(u&&(u.role!=='ADMIN'||u.isCompanyAdmin===1),'Session expired',401)
+ check(!u.mustChangePassword||['/change-password','/api/auth/change-password','/api/auth/logout','/api/auth/me'].includes(r.nextUrl.pathname),'Password change required',428)
+ return {db,namespace:c.namespace,digest,terms,modules,company:c,user:{id:u.id,name:u.name,email:u.email,status:u.status,companyId:c.id,role:u.role,permissions:JSON.parse(u.permissions||'{}'),portal:'tenant'}}
+}
+
 export async function tenantActor(r:NextRequest,conn?:PoolConnection):Promise<Context>{
+ if(!conn&&['GET','HEAD'].includes(r.method))return readTenantActor(r)
  const s=await session(r,'tenant')
  if(conn)await query('select companyId from registry where companyId=? for update',[s.companyId],conn)
  const [c]=await query(companySQL+' and c.id=? and r.epoch=?',[s.companyId,s.epoch],conn)
@@ -87,8 +144,6 @@ export async function tenantActor(r:NextRequest,conn?:PoolConnection):Promise<Co
   query("select u.id,u.email,u.name,u.role,u.permissions,u.mustChangePassword,u.status,m.isCompanyAdmin from users u join company_memberships m on m.userId=u.id and m.companyId=u.companyId and m.role=u.role where u.id=? and u.companyId=? and u.sessionVersion=? and u.status='ACTIVE' and m.status='ACTIVE'",[s.actor,c.id,s.version],db),
   entitlements(c.id,terms,conn),
  ])
- check(u&&(u.role!=='ADMIN'||u.isCompanyAdmin===1),'Session expired',401)
- check(!u.mustChangePassword||['/change-password','/api/auth/change-password','/api/auth/logout','/api/auth/me'].includes(r.nextUrl.pathname),'Password change required',428)
- return {db,namespace:c.namespace,digest:s.digest,terms,modules,company:c,user:{id:u.id,name:u.name,email:u.email,status:u.status,companyId:c.id,role:u.role,permissions:JSON.parse(u.permissions||'{}'),portal:'tenant'}}
+ return verifiedTenantContext(r,db,s.digest,c,terms,modules,u)
 }
 

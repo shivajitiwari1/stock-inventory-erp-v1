@@ -16,7 +16,7 @@ export const platformSchema = process.env.PLATFORM_SCHEMA ?? 'platform'
 export const tenantPrefix = 'erp_tenant_'
 const TENANT_NS = /^[a-z0-9_]{1,50}$/
 
-const globals = globalThis as typeof globalThis & { erpPools?: Map<string, Pool> }
+const globals = globalThis as typeof globalThis & { erpPools?: Map<string, Pool>; erpBasePool?: Pool }
 const pools: Map<string, Pool> = globals.erpPools ??= new Map()
 
 export function config(name = controlName) {
@@ -43,13 +43,13 @@ function sslOptions() {
   return { rejectUnauthorized: false }
 }
 
-let basePool: Pool | null = null
+// Share the physical pg pool across route bundles within the same warm process.
+// Schema views remain separately keyed; no sessions or result data are cached here.
 function base(): Pool {
-  if (basePool) return basePool
+  if (globals.erpBasePool) return globals.erpBasePool
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw Error('DATABASE_URL is not configured')
-  basePool = createPool({ connectionString, schema: platformSchema, max: Number(process.env.DB_POOL_MAX ?? 5), ssl: sslOptions() })
-  return basePool
+  return globals.erpBasePool = createPool({ connectionString, schema: platformSchema, max: Number(process.env.DB_POOL_MAX ?? 5), ssl: sslOptions() })
 }
 
 export function pool(name = controlName): Pool {
@@ -80,8 +80,11 @@ export async function tenantDB(id: string, namespace: string): Promise<Pool> {
   const db = pool(namespace)
   const [marker] = await query<{ tenant: string; namespace: string; schemaVersion: number }>(
     'select tenant,namespace,schemaVersion from tenant_marker limit 1', [], db)
-  if (marker?.tenant !== id || marker?.namespace !== namespace || Number(marker?.schemaVersion) !== 23) throw Error('Tenant unavailable')
+  assertTenantMarker(id, namespace, marker)
   return db
+}
+export function assertTenantMarker(id: string, namespace: string, marker?: { tenant: string; namespace: string; schemaVersion: number }) {
+  if (marker?.tenant !== id || marker?.namespace !== namespace || Number(marker?.schemaVersion) !== 23) throw Error('Tenant unavailable')
 }
 export type Context = { user: AuthUser; db: Pool; namespace: string; modules: string[]; terms: Row; company: Row; digest: string }
 export const scope = new AsyncLocalStorage<Context>()
