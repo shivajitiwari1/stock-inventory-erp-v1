@@ -51,6 +51,7 @@ export default function SupplierInvoicesPage() {
   const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', remarks: '' });
   const [lines, setLines] = useState<DraftLine[]>([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
   const [saving, setSaving] = useState(false);
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [paymentRef, setPaymentRef] = useState('');
 
   const fetchRows = useCallback(async () => {
@@ -122,10 +123,22 @@ export default function SupplierInvoicesPage() {
       });
       const data = await res.json();
       if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
-      setMessage(`Created ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}`);
+      let uploadNote = '';
+      if (invoiceFile && form.grnId) {
+        const fd = new FormData();
+        fd.append('file', invoiceFile);
+        fd.append('category', 'SUPPLIER_INVOICE');
+        const up = await fetch(`/api/grn/${form.grnId}/attachments`, { method: 'POST', body: fd });
+        if (!up.ok) {
+          const ue = await up.json().catch(() => ({}));
+          uploadNote = ` · document upload failed: ${ue.error ?? up.status}`;
+        }
+      }
+      setMessage(`Created ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}${uploadNote}`);
       setShowCreate(false);
       setLines([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
       setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', remarks: '' });
+      setInvoiceFile(null);
       fetchRows();
       openDetail(data.id);
     } finally { setSaving(false); }
@@ -221,6 +234,20 @@ export default function SupplierInvoicesPage() {
                   <option value="">Link GRN (for matching)…</option>
                   {grns.map((g) => <option key={g.id} value={g.id}>{g.mrnNo ?? g.docNo}</option>)}
                 </select>
+                <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+                  <label className={`${input} flex cursor-pointer items-center gap-2 ${!form.grnId ? 'opacity-50' : ''}`} title={form.grnId ? 'Attach the supplier invoice document' : 'Link a GRN first'}>
+                    {invoiceFile ? invoiceFile.name : 'Attach document (PDF / image)'}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="hidden" disabled={!form.grnId}
+                      onChange={(e) => { setInvoiceFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                  </label>
+                  <label className={`${input} flex w-auto cursor-pointer items-center gap-2 ${!form.grnId ? 'opacity-50' : ''}`} title={form.grnId ? 'Capture the document with the camera' : 'Link a GRN first'}>
+                    Take photo
+                    <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!form.grnId}
+                      onChange={(e) => { setInvoiceFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                  </label>
+                  {invoiceFile && <button onClick={() => setInvoiceFile(null)} className="text-xs text-red-500 hover:underline">remove</button>}
+                  {!form.grnId && <span className="text-[11px] text-gray-400">Link a GRN to attach the document.</span>}
+                </div>
                 <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
               </div>
 
