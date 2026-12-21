@@ -1,4 +1,5 @@
 'use client';
+import { fetchLookup } from '@/lib/clientLookup';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -42,6 +43,8 @@ export default function GrnPage() {
   const [detail, setDetail] = useState<GrnDetail | null>(null);
   const [message, setMessage] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [lookupRetry, setLookupRetry] = useState(0);
   const [pos, setPos] = useState<PoOption[]>([]);
   const [warehouses, setWarehouses] = useState<Option[]>([]);
   const [selectedPo, setSelectedPo] = useState('');
@@ -68,20 +71,20 @@ export default function GrnPage() {
   }, [page, search, status]);
 
   useEffect(() => {
+    // Initial list and non-search navigation start immediately.
+    if (!search.trim()) { void fetchRows(); return; }
     const t = setTimeout(fetchRows, 250);
     return () => clearTimeout(t);
-  }, [fetchRows]);
+  }, [fetchRows, search]);
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/po?status=ISSUED').then((r) => r.json()),
-      fetch('/api/po?status=PARTIAL_RECEIVED').then((r) => r.json()),
-      fetch('/api/warehouses').then((r) => r.json()),
-    ]).then(([issued, partial, whs]) => {
-      setPos([...(issued.rows ?? []), ...(partial.rows ?? [])]);
-      setWarehouses(whs ?? []);
-    }).catch(() => {});
-  }, []);
+    if (!showCreate) return;
+    const controller = new AbortController();
+    Promise.all([fetchLookup<PoOption>('/api/po?status=ISSUED', controller.signal), fetchLookup<PoOption>('/api/po?status=PARTIAL_RECEIVED', controller.signal), fetchLookup<Option>('/api/warehouses', controller.signal)])
+      .then(([issued, partial, warehouses]) => { if (!controller.signal.aborted) { setPos([...issued, ...partial]); setWarehouses(warehouses); setLookupState('ready'); } })
+      .catch(() => { if (!controller.signal.aborted) setLookupState('error'); });
+    return () => controller.abort();
+  }, [showCreate, lookupRetry]);
 
   const selectPo = async (poId: string) => {
     setSelectedPo(poId);
@@ -179,7 +182,7 @@ export default function GrnPage() {
           <p className="text-sm text-gray-500 dark:text-slate-400">Receive against PO, inspect quantities, then post stock</p>
         </div>
         {canDo('grn', 'add') && (
-          <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+          <button onClick={() => { setLookupState('loading'); setShowCreate(true); }} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
             <FiPlus /> New GRN
           </button>
         )}
@@ -245,6 +248,8 @@ export default function GrnPage() {
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
+              {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
+              {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <select value={selectedPo} onChange={(e) => selectPo(e.target.value)} className={input}>
                   <option value="">Against PO…</option>
@@ -283,7 +288,7 @@ export default function GrnPage() {
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+              <button onClick={create} disabled={saving || lookupState !== 'ready'} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
             </div>
           </div>
         </div>
