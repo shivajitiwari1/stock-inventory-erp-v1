@@ -1,4 +1,4 @@
-﻿-- MySQL/local migration: gate entry document attachments.
+-- MySQL/local migration: gate entry document attachments.
 CREATE TABLE IF NOT EXISTS gate_entry_attachments (
   id             VARCHAR(64)  NOT NULL PRIMARY KEY,
   companyId      VARCHAR(64)  NOT NULL,

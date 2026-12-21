@@ -30,11 +30,22 @@ async function runGET(request: NextRequest) {
 
     const where = `WHERE ${conditions.join(' AND ')}`;
     const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM supplier_invoices i ${where}`, params);
-    const rows = await d1Query(
-      `SELECT i.*, (SELECT COUNT(*) FROM supplier_invoice_items x WHERE x.invoiceId = i.id) AS itemCount
-       FROM supplier_invoices i ${where} ORDER BY i.createdAt DESC LIMIT ? OFFSET ?`,
-      [...params, pageSize, offset]
-    );
+    let rows;
+    try {
+      rows = await d1Query(
+        `SELECT i.*,
+                (SELECT COUNT(*) FROM supplier_invoice_items x WHERE x.invoiceId = i.id) AS itemCount,
+                CASE WHEN i.grnId IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM receipt_attachments a WHERE a.grnId = i.grnId AND a.companyId = i.companyId) END AS attachmentCount
+         FROM supplier_invoices i ${where} ORDER BY i.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    } catch {
+      rows = await d1Query(
+        `SELECT i.*, (SELECT COUNT(*) FROM supplier_invoice_items x WHERE x.invoiceId = i.id) AS itemCount, 0 AS attachmentCount
+         FROM supplier_invoices i ${where} ORDER BY i.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    }
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {
     return handleApiError(err);

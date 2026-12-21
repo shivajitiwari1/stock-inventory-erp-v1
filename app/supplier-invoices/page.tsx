@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthContext';
 interface InvRow {
   id: string; docNo: string; supplierName: string | null; invoiceNo: string | null; status: string;
   totalAmount: string; itemCount: number; createdAt: string;
+  attachmentCount?: number;
 }
 interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
 interface MatchLine { productName: string; invoiceQty: number; invoiceRate: number; grnAcceptedQty: number | null; poRate: number | null; flags: string[] }
@@ -185,19 +186,21 @@ export default function SupplierInvoicesPage() {
                 <th className="px-4 py-2.5">Supplier bill no</th>
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5">Docs</th>
                 <th className="px-4 py-2.5 text-right">Total</th>
                 <th className="px-4 py-2.5">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
+              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.invoiceNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600">📎{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                   </tr>

@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthContext';
 interface GateRow {
   id: string; docNo: string; poId: string | null; supplierName: string | null; entryDate: string | null;
   vehicleNo: string | null; challanNo: string | null; billNo: string | null; status: string; createdAt: string;
+  attachmentCount?: number;
 }
 interface GateDetail extends GateRow {
   driverName: string | null; transporterName: string | null; materialSummary: string | null;
@@ -175,13 +176,14 @@ export default function GateEntryPage() {
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">Vehicle</th>
                 <th className="px-4 py-2.5">Challan</th>
+                <th className="px-4 py-2.5">Docs</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No gate entries yet</td></tr>
+              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No gate entries yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>

@@ -1,4 +1,4 @@
-﻿-- Gate entry document attachments (additive, non-destructive).
+-- Gate entry document attachments (additive, non-destructive).
 -- New tenants get this from database/postgres/tenant.sql; existing tenant
 -- schemas must apply this file once.
 CREATE TABLE IF NOT EXISTS gate_entry_attachments (

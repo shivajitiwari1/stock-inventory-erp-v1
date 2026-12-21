@@ -39,13 +39,26 @@ async function runGET(request: NextRequest) {
     const where = `WHERE ${conditions.join(' AND ')}`;
     const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM mrn_receipts m ${where}`, params);
     console.log('MRN List - total query result:', total);
-    const rows = await d1Query(
-      `SELECT m.*, 
-              (SELECT COUNT(*) FROM mrn_items i WHERE i.mrnId = m.id) AS itemCount,
-              (SELECT COUNT(*) FROM mrn_documents d WHERE d.mrnId = m.id) AS docCount
-       FROM mrn_receipts m ${where} ORDER BY m.createdAt DESC LIMIT ? OFFSET ?`,
-      [...params, pageSize, offset]
-    );
+    let rows;
+    try {
+      rows = await d1Query(
+        `SELECT m.*, 
+                (SELECT COUNT(*) FROM mrn_items i WHERE i.mrnId = m.id) AS itemCount,
+                (SELECT COUNT(*) FROM mrn_documents d WHERE d.mrnId = m.id) AS docCount,
+                (SELECT COUNT(*) FROM receipt_attachments a WHERE a.grnId = m.id AND a.companyId = m.companyId) AS attachmentCount
+         FROM mrn_receipts m ${where} ORDER BY m.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    } catch {
+      rows = await d1Query(
+        `SELECT m.*, 
+                (SELECT COUNT(*) FROM mrn_items i WHERE i.mrnId = m.id) AS itemCount,
+                (SELECT COUNT(*) FROM mrn_documents d WHERE d.mrnId = m.id) AS docCount,
+                0 AS attachmentCount
+         FROM mrn_receipts m ${where} ORDER BY m.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    }
     console.log('MRN List - rows query result:', rows.length);
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {

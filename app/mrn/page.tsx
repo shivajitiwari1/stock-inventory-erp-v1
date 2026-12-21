@@ -8,6 +8,7 @@ interface GrnRow {
   id: string; docNo: string; mrnNo: string | null; mrnDate: string | null;
   supplierName: string | null; billNo: string | null; status: string;
   receiptDate: string | null; createdAt: string; itemCount: number;
+  attachmentCount?: number;
 }
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
@@ -101,8 +102,8 @@ export default function MrnRegisterPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">No receipts yet</td></tr>
+              {loading ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">No receipts yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} className="hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.mrnNo ?? '—'}</td>
@@ -110,6 +111,7 @@ export default function MrnRegisterPage() {
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.billNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600">📎{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.mrnDate ?? r.receiptDate ?? new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
                     <td className="px-4 py-2.5 text-right">

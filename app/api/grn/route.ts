@@ -29,14 +29,23 @@ async function runGET(request: NextRequest) {
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
-    const [[{ total }], rows] = await Promise.all([
-      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM grn_receipts g ${where}`, params),
-      d1Query(
-      `SELECT g.*, (SELECT COUNT(*) FROM grn_items i WHERE i.grnId = g.id) AS itemCount
-       FROM grn_receipts g ${where} ORDER BY g.createdAt DESC LIMIT ? OFFSET ?`,
-      [...params, pageSize, offset]
-    ),
-    ]);
+    const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM grn_receipts g ${where}`, params);
+    let rows;
+    try {
+      rows = await d1Query(
+        `SELECT g.*,
+                (SELECT COUNT(*) FROM grn_items i WHERE i.grnId = g.id) AS itemCount,
+                (SELECT COUNT(*) FROM receipt_attachments a WHERE a.grnId = g.id AND a.companyId = g.companyId) AS attachmentCount
+         FROM grn_receipts g ${where} ORDER BY g.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    } catch {
+      rows = await d1Query(
+        `SELECT g.*, (SELECT COUNT(*) FROM grn_items i WHERE i.grnId = g.id) AS itemCount, 0 AS attachmentCount
+         FROM grn_receipts g ${where} ORDER BY g.createdAt DESC LIMIT ? OFFSET ?`,
+        [...params, pageSize, offset]
+      );
+    }
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {
     return handleApiError(err);
