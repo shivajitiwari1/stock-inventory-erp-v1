@@ -28,7 +28,18 @@ export function config(name = controlName) {
 
 function sslOptions() {
   if (process.env.SUPABASE_CA_CERT) return { rejectUnauthorized: true, ca: process.env.SUPABASE_CA_CERT.replace(/\\n/g, '\n') }
-  if (process.env.DB_SSL === 'disable') return false
+  const production = process.env.NODE_ENV === 'production'
+  if (process.env.DB_SSL === 'disable') {
+    // Fail securely instead of silently downgrading to plaintext in production.
+    if (production) throw Error('DB_SSL=disable is not allowed in production - use TLS')
+    return false
+  }
+  if (production) {
+    // The Supabase pooler presents a self-signed chain, so verification is
+    // only possible with the project CA certificate. Encrypt the connection
+    // but surface the missing configuration loudly instead of hiding it.
+    console.error('SECURITY: SUPABASE_CA_CERT is not configured - database TLS certificate cannot be verified');
+  }
   return { rejectUnauthorized: false }
 }
 
