@@ -211,7 +211,7 @@ export default function OcrPage() {
             Drag & drop a receipt here, or choose a file. <span className="text-gray-400">PDF, JPG, PNG, TIFF, WEBP · camera capture supported on mobile</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <select value={docType} onChange={(e) => setDocType(e.target.value)} className={`${input} w-52`}>
+            <select value={docType} onChange={(e) => setDocType(e.target.value)} aria-label="Document type" className={`${input} w-52`}>
               {['MRN', 'GRN', 'PO', 'MREQ', 'MIS', 'MRTN', 'INVOICE', 'CHALLAN', 'GATE_ENTRY', 'PURCHASE_RETURN'].map((t) => (
                 <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
               ))}

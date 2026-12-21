@@ -156,7 +156,7 @@ export default function QuotationsPage() {
       {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Filter by status" className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'SELECTED', 'REJECTED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -209,11 +209,11 @@ export default function QuotationsPage() {
             </div>
             <div className="px-5 py-4 space-y-3">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <select value={form.rfqId} onChange={(e) => selectRfq(e.target.value)} className={input}>
+                <select value={form.rfqId} onChange={(e) => selectRfq(e.target.value)} aria-label="Select RFQ" className={input}>
                   <option value="">RFQ (optional)…</option>
                   {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo}</option>)}
                 </select>
-                <select value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} className={input}>
+                <select value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} aria-label="Select supplier" className={input}>
                   <option value="">Supplier…</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>

@@ -1,34 +1,20 @@
-import { test, expect, type Page } from '@playwright/test';
-
-const email = process.env.QA_COMPANY_ADMIN_EMAIL;
-const password = process.env.QA_COMPANY_ADMIN_PASSWORD;
+import { test, expect } from '@playwright/test';
 
 test.describe('Company admin browser flows', () => {
-  test.skip(!email || !password, 'QA company admin credentials are not configured (QA_COMPANY_ADMIN_EMAIL / QA_COMPANY_ADMIN_PASSWORD)');
-
-  async function login(page: Page) {
-    await page.goto('/login');
-    await page.getByPlaceholder('Enter your email').fill(email!);
-    await page.getByPlaceholder('Enter your password').fill(password!);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL('**/dashboard', { timeout: 45_000 });
-  }
-
-  test('login reaches the dashboard without server errors', async ({ page }) => {
+  test('dashboard is reachable with an authenticated session', async ({ page }) => {
     const pageErrors: string[] = [];
     const serverErrors: string[] = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
     page.on('response', (r) => { if (r.status() >= 500) serverErrors.push(`${r.status()} ${r.url()}`); });
 
-    await login(page);
-    await expect(page).toHaveURL(/dashboard/);
+    await page.goto('/dashboard');
+    await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Internal server error');
     expect(pageErrors, 'uncaught browser errors').toEqual([]);
     expect(serverErrors, 'API responses with status >= 500').toEqual([]);
   });
 
   test('key module pages render without 5xx responses', async ({ page }) => {
-    await login(page);
     const serverErrors: string[] = [];
     const pageErrors: string[] = [];
     page.on('response', (r) => { if (r.status() >= 500) serverErrors.push(`${r.status()} ${r.url()}`); });

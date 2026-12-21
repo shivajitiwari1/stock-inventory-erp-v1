@@ -12,6 +12,7 @@ for (const file of ['.env.local', '.env']) {
 }
 
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3000';
+const storageState = 'playwright/.auth/admin.json';
 
 export default defineConfig({
   testDir: './e2e',
@@ -29,8 +30,17 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile-chromium', use: { ...devices['Pixel 5'] } },
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'mobile-chromium',
+      use: { ...devices['Pixel 5'], storageState },
+      dependencies: ['setup'],
+    },
   ],
   webServer: {
     command: 'npm start',
