@@ -41,3 +41,19 @@ Status: PARTIAL - executed suites pass; full browser matrix pending
 ## Not executed
 
 Super Admin browser flows, company registration browser flow, master-data CRUD browser matrix, full procurement E2E, DMR workbook import, reports/exports, responsive and accessibility checks.
+
+
+---
+
+## Update 2026-12-21 - Playwright browser suite executed
+
+Playwright 1.66.1 was installed with Chromium and real browser tests were executed against the local production build (`npm start` via Playwright webServer).
+
+- chromium (Desktop Chrome): **7 passed**
+- mobile-chromium (Pixel 5): **7 passed**
+
+Covered: company admin login -> dashboard; 15 module pages with zero HTTP >= 500 responses and zero uncaught page errors; super-admin login page; mobile login layout; password visibility toggle (input type password -> text -> password); two password toggles on the reset page; MRN print resolving the warehouse name and PO number while never printing internal ids (BUG-003 verified in a real browser).
+
+Artifacts: `playwright-report/` (HTML report), `test-results/` (trace, video and screenshot on failure) - both gitignored. Run with `npm run test:e2e` (or `npm run test:e2e:chromium`).
+
+Still not covered: full procurement/inventory/OCR/DMR workflows through the browser, Super Admin MFA login, accessibility (axe) and the 320-1920px breakpoint matrix.
