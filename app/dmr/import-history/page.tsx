@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiDatabase, FiRefreshCw } from 'react-icons/fi';
@@ -15,6 +16,7 @@ const when = (v: string) => v ? new Date(v.includes('T') ? v : v.replace(' ', 'T
 export default function DmrImportHistoryPage() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -31,6 +33,8 @@ export default function DmrImportHistoryPage() {
   }, []);
 
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

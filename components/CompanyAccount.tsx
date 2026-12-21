@@ -1,4 +1,5 @@
 'use client'
+import PageLoader from './PageLoader'
 import {useAuth} from './AuthContext'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
@@ -56,6 +57,7 @@ export default function CompanyAccount({tab}:{tab:string}){
  const currency=invoices[0]?.currency||'INR'
  const inr=(value:number)=>currency==='INR'?'₹'+value.toLocaleString('en-IN',{maximumFractionDigits:2}):currency+' '+value.toLocaleString('en-IN',{maximumFractionDigits:2})
 
+ if(loading)return <PageLoader/>
  return <section className="space-y-6">
   <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
    <div>

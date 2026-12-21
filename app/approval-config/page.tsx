@@ -1,4 +1,5 @@
 'use client';
+import PageLoader from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiSave, FiTrash2 } from 'react-icons/fi';
@@ -30,7 +31,7 @@ export default function ApprovalConfigPage() {
     setDrafts(Object.fromEntries(json.docTypes.map((t: string) => [t, (json.policies[t] ?? []).map((p: Policy) => p.requiredRole)])));
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load().catch(() => setError('Unable to load approval policies. Please refresh the page.')); }, [load]);
 
   const setStep = (docType: string, idx: number, role: string) =>
     setDrafts((prev) => ({ ...prev, [docType]: prev[docType].map((r, i) => (i === idx ? role : r)) }));
@@ -53,7 +54,7 @@ export default function ApprovalConfigPage() {
   };
 
   if (error) return <p className="text-red-600 p-6">{error}</p>;
-  if (!data) return <p className="text-gray-400 p-6">Loading approval policies…</p>;
+  if (!data) return <PageLoader />;
 
   return (
     <div className="space-y-4">

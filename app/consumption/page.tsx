@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 
@@ -12,14 +13,19 @@ export default function ConsumptionPage() {
   const [rows, setRows] = useState<ConsumptionRow[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
 
   useEffect(() => {
     fetch('/api/consumption')
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('Unable to load consumption'); return r.json(); })
       .then((d) => { setRows(d.rows ?? []); setTotals(d.totals ?? null); })
-      .catch(() => {})
+      .catch(() => setPageLoadError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiCheck, FiX, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
@@ -37,20 +38,23 @@ export default function ApprovalsPage() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [busyId, setBusyId] = useState('');
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
       const sp = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (statusFilter) sp.set('status', statusFilter);
       const res = await fetch(`/api/approvals?${sp}`);
+      if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
-    } finally {
-      setLoading(false);
+    } catch { setPageLoadError(true); } finally { setLoading(false);
     }
   }, [page, statusFilter]);
 
@@ -82,6 +86,9 @@ export default function ApprovalsPage() {
   };
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

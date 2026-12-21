@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiSearch, FiX, FiChevronLeft, FiChevronRight, FiFileText } from 'react-icons/fi';
@@ -46,6 +47,7 @@ export default function DmrRegisterPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [detail, setDetail] = useState<DmrRow | null>(null);
   const [error, setError] = useState('');
 
@@ -89,6 +91,8 @@ export default function DmrRegisterPage() {
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const money = (v: string | null) => (v === null ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-4">

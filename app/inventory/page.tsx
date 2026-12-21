@@ -1,4 +1,5 @@
 'use client';
+import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState, useMemo } from 'react';
 import { FiSearch, FiFilter, FiDownload, FiBox, FiLayers, FiX } from 'react-icons/fi';
@@ -187,14 +188,7 @@ export default function InventoryPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <h1 className="sr-only">Inventory Management</h1>
-        <div className="h-12 w-12 animate-spin rounded-full border-2 border-blue-500/25 border-t-blue-500" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

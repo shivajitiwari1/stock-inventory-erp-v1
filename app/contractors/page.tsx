@@ -1,4 +1,5 @@
 'use client';
+import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiX, FiLoader, FiClock } from 'react-icons/fi';
@@ -100,11 +101,7 @@ export default function ContractorsPage() {
       return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
     });
 
-  if (loading) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-blue-600" />
-    </div>
-  );
+  if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

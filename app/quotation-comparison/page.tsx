@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError } from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -20,11 +21,18 @@ export default function QuotationComparisonPage() {
   const [data, setData] = useState<ComparisonData | null>(null);
   const [error, setError] = useState('');
 
+  const [loading, setLoading] = useState(true);
+  const [lookupError, setLookupError] = useState('');
+
   useEffect(() => {
     fetch('/api/rfqs?pageSize=100')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error('Unable to load records. Please try again.');
+        return r.json();
+      })
       .then((d) => setRfqs(d.rows ?? []))
-      .catch(() => {});
+      .catch(() => setLookupError('Unable to load records. Please refresh the page.'))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -53,6 +61,9 @@ export default function QuotationComparisonPage() {
   /** Pre-tax (taxable) total for one quotation: sum of its line amounts. */
   const preTaxTotal = (q: QuoteRef): number =>
     (data?.quotationItems ?? []).filter((x) => x.quotationId === q.id).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+  if (loading) return <PageLoader />;
+  if (lookupError) return <PageLoadError message={lookupError} />;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 'use client'
+import PageLoader from '@/components/PageLoader'
 import {useEffect,useState} from 'react'
 import PasswordInput from '@/components/PasswordInput'
 export default function Backup(){
@@ -26,6 +27,7 @@ export default function Backup(){
    form.reset();setData(await (await request()).json())
   }catch(e){setMessage((e as Error).message)}
  }
+ if(!data&&!message)return <PageLoader/>
  return <section className="dark:text-white p-6 space-y-5"><h1 className="text-2xl font-semibold">Company Backup & Export</h1><p>Portable exports exclude credentials and internal support notes. Restore requires verified owner authorization.</p>
  {message&&<p role="status">{message}</p>}
  {data&&<><form onSubmit={submit} className="grid max-w-lg gap-4"><PasswordInput className="border rounded-lg p-3" placeholder="Current password" name="password" required/><button className="p-3 bg-blue-600 text-white rounded-lg" value="request">Request verified backup</button>

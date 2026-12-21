@@ -1,4 +1,5 @@
 'use client';
+import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthContext';
@@ -138,13 +139,7 @@ export default function WarehousesPage() {
       return sortDir === 'asc' ? cmp : -cmp;
     });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-blue-600"></div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

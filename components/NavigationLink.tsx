@@ -6,29 +6,7 @@ import type { ComponentProps } from 'react';
 function PendingHint() {
   const { pending } = useLinkStatus();
 
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className={pending ? 'motion-safe:animate-spin' : ''}
-        style={{
-          position: 'absolute',
-          top: 4,
-          right: 4,
-          width: 10,
-          height: 10,
-          border: '1.5px solid currentColor',
-          borderTopColor: 'transparent',
-          borderRadius: '50%',
-          opacity: pending ? 0.9 : 0,
-          pointerEvents: 'none',
-        }}
-      />
-      <span className="sr-only" role="status">
-        {pending ? 'Loading page…' : ''}
-      </span>
-    </>
-  );
+  return pending ? <span hidden aria-hidden="true" data-erp-route-pending="true" /> : null;
 }
 
 /** Client-side link with feedback while a protected route is being authorized.

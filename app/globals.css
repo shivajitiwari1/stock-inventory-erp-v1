@@ -904,3 +904,49 @@ th.table-sort-th[data-sort-dir="asc"]::after { content: "\25B2"; opacity: .95; }
 th.table-sort-th[data-sort-dir="desc"]::after { content: "\25BC"; opacity: .95; }
 th.table-sort-th:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; border-radius: 4px; }
 @media print { th.table-sort-th::after { display: none; } }
+
+
+/* One main-content loader. Link pending state never adds a spinner to the menu. */
+.erp-page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: calc(100dvh - 112px);
+  width: 100%;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+}
+.dark .erp-page-loader { color: #b8c7dd; }
+.platform .erp-page-loader { color: var(--muted, #64748b); }
+.erp-page-loader-spinner {
+  width: 42px;
+  height: 42px;
+  border: 3px solid rgba(59, 130, 246, .22);
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: erpPageLoadSpin .8s linear infinite;
+}
+@keyframes erpPageLoadSpin { to { transform: rotate(360deg); } }
+.erp-shell main > .erp-page-loader { animation: none; }
+.erp-navigation-loader { display: none; }
+:is(.erp-shell, .platform):has([data-erp-route-pending="true"]) > main > :not(.erp-navigation-loader) {
+  display: none !important;
+}
+:is(.erp-shell, .platform):has([data-erp-route-pending="true"]) > main > .erp-navigation-loader {
+  display: flex;
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp-page-loader-spinner { animation: none; }
+}
+
+.erp-page-load-retry {
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+}
+.erp-page-load-retry:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }

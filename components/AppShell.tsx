@@ -8,6 +8,7 @@ import Sidebar from './Sidebar';
 import { SidebarProvider, useSidebar } from './SidebarContext';
 import { FiMenu } from 'react-icons/fi';
 import NotificationBanner from './NotificationBanner';
+import PageLoader from './PageLoader';
 
 function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -47,6 +48,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
         <span className="text-[15px] font-bold text-gray-900 dark:text-white truncate">{brand}</span>
       </div>
       <main ref={mainRef} className={`flex-1 ${mainMargin} pt-20 lg:pt-5 px-3 sm:px-5 lg:px-6 pb-6 overflow-y-auto bg-[#f3f4f6] dark:bg-[#0b1220] transition-all duration-300 min-w-0 print:ml-0 print:pt-0 print:px-0 print:overflow-visible print:bg-white`}>
+        <PageLoader navigation />
         {user.portal !== 'platform' ? <NotificationBanner /> : null}
         {children}
       </main>
