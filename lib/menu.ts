@@ -51,6 +51,25 @@ export const TENANT_MENU: MenuGroupDef[] = [
     ],
   },
   {
+    key: 'invoices', label: 'Supplier Invoices', icon: 'creditCard',
+    items: [
+      { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
+    ],
+  },
+  {
+    key: 'dmr', label: 'DMR Register', icon: 'book',
+    items: [
+          { href: '/dmr/dashboard', label: 'DMR Dashboard', icon: 'barChart', permission: { page: 'dmr' } },
+          { href: '/dmr', label: 'Daily Material Register', icon: 'book', permission: { page: 'dmr' } },
+          { href: '/dmr/import', label: 'Import DMR', icon: 'upload', permission: { page: 'dmr' } },
+          { href: '/dmr/import-history', label: 'Import History', icon: 'database', permission: { page: 'dmr' } },
+          { href: '/dmr/reconciliation', label: 'Reconciliation', icon: 'check', permission: { page: 'dmr' } },
+          { href: '/dmr/exceptions', label: 'Exceptions', icon: 'alert', permission: { page: 'dmr' } },
+          { href: '/dmr/mapping', label: 'MRN / GRN Mapping', icon: 'layers', permission: { page: 'dmr' } },
+          { href: '/dmr/reports', label: 'DMR Reports', icon: 'fileText', permission: { page: 'dmr' } },
+    ],
+  },
+  {
     key: 'approvals', label: 'My Approvals', icon: 'check',
     items: [
       { href: '/approvals', label: 'Pending Approvals', icon: 'check', permission: { page: 'approvals' }, keywords: ['inbox'] },
@@ -107,25 +126,6 @@ export const TENANT_MENU: MenuGroupDef[] = [
     ],
   },
   {
-    key: 'invoices', label: 'Supplier Invoices', icon: 'creditCard',
-    items: [
-      { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
-    ],
-  },
-  {
-    key: 'dmr', label: 'DMR Register', icon: 'book',
-    items: [
-          { href: '/dmr/dashboard', label: 'DMR Dashboard', icon: 'barChart', permission: { page: 'dmr' } },
-          { href: '/dmr', label: 'Daily Material Register', icon: 'book', permission: { page: 'dmr' } },
-          { href: '/dmr/import', label: 'Import DMR', icon: 'upload', permission: { page: 'dmr' } },
-          { href: '/dmr/import-history', label: 'Import History', icon: 'database', permission: { page: 'dmr' } },
-          { href: '/dmr/reconciliation', label: 'Reconciliation', icon: 'check', permission: { page: 'dmr' } },
-          { href: '/dmr/exceptions', label: 'Exceptions', icon: 'alert', permission: { page: 'dmr' } },
-          { href: '/dmr/mapping', label: 'MRN / GRN Mapping', icon: 'layers', permission: { page: 'dmr' } },
-          { href: '/dmr/reports', label: 'DMR Reports', icon: 'fileText', permission: { page: 'dmr' } },
-    ],
-  },
-  {
     key: 'reports', label: 'Reports & MIS', icon: 'barChart',
     items: [
       { href: '/reports', label: 'Inventory Reports', icon: 'barChart', permission: { page: 'reports' } },
@@ -176,6 +176,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/company-settings?tab=profile', label: 'My Profile', icon: 'user', permission: { page: 'dashboard' } },
     ],
   },
+
 ];
 
 export function flattenMenu(groups: MenuGroupDef[]): MenuItemDef[] {
