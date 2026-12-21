@@ -88,8 +88,8 @@ async function runPOST(request: NextRequest) {
         if (item.mreqId) {
           const [mreqRows] = await conn.query<RowDataPacket[]>('SELECT id, status FROM mreq_requests WHERE id = ? AND companyId = ?', [item.mreqId, user.companyId]);
           if (!mreqRows[0]) throw Object.assign(new Error('Unknown MREQ'), { status: 400 });
-          if (!['APPROVED', 'SUBMITTED', 'PARTIAL', 'CLOSED'].includes(String(mreqRows[0].status))) {
-            // allow draft/submitted/approved; reject cancelled/rejected unknown states
+          if (['CANCELLED', 'REJECTED'].includes(String(mreqRows[0].status))) {
+            throw Object.assign(new Error(`MREQ is ${mreqRows[0].status} and cannot be converted`), { status: 409 });
           }
         }
         if (item.mreqItemId) {
