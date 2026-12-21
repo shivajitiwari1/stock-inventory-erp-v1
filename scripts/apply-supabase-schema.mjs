@@ -30,6 +30,8 @@ for (const file of ['.env.local', '.env']) {
 }
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const sqlLiteral = (s) => `'${String(s).replaceAll("'", "''")}'`;
+const quoteIdent = (s) => `"${String(s).replaceAll('"', '""')}"`;
 const useApi = process.argv.includes('--api') || !process.env.MIGRATION_DATABASE_URL;
 const token = process.env.SUPABASE_ACCESS_TOKEN;
 const ref = new URL(process.env.SUPABASE_URL).hostname.split('.')[0];
@@ -99,8 +101,44 @@ CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON platform.rate_limits ("reset
   await run(`CREATE TABLE IF NOT EXISTS platform.schema_template (
     kind text NOT NULL, version integer NOT NULL, sql text NOT NULL, checksum text NOT NULL,
     PRIMARY KEY (kind, version));`);
-  await run(`INSERT INTO platform.schema_template(kind, version, sql, checksum) VALUES ('tenant', 23, $tpl$${tenantSql}$tpl$, '${templateChecksum}')
-    ON CONFLICT (kind, version) DO UPDATE SET sql = EXCLUDED.sql, checksum = EXCLUDED.checksum;`);
+  const [templateRow] = await run(`SELECT checksum FROM platform.schema_template WHERE kind = 'tenant' AND version = 23`);
+  if (templateRow?.checksum === templateChecksum) {
+    console.log('= tenant template (already current)');
+  } else {
+    console.log('> storing tenant template');
+    await run(`INSERT INTO platform.schema_template(kind, version, sql, checksum)
+      VALUES ('tenant', 23, $tpl$${tenantSql}$tpl$, ${sqlLiteral(templateChecksum)})
+      ON CONFLICT (kind, version) DO UPDATE SET sql = EXCLUDED.sql, checksum = EXCLUDED.checksum;`);
+  }
+
+  // Apply additive tenant migrations to existing company schemas.
+  const tenantSchemas = await run(`SELECT nspname FROM pg_namespace WHERE nspname LIKE 'erp_tenant_%' ORDER BY nspname`);
+  const additive = [
+    { id: 'tenant/0026_gate_entry_attachments.sql', sql: fs.readFileSync('database/tenant/0026_gate_entry_attachments.sql', 'utf-8') },
+    { id: 'tenant/0027_gate_entry_attachment_fk.sql', sql: fs.readFileSync('database/tenant/0027_gate_entry_attachment_fk.sql', 'utf-8') },
+  ];
+  for (const schema of tenantSchemas) {
+    const nspname = schema.nspname;
+    if (!/^erp_tenant_[a-z0-9_]{1,50}$/.test(nspname)) continue;
+    for (const file of additive) {
+      const migrationId = `${nspname}/${file.id}`;
+      const checksum = sha256(file.sql);
+      const [done] = await run(`SELECT checksum FROM platform.schema_migrations WHERE id = ${sqlLiteral(migrationId)}`);
+      if (done) {
+        if (done.checksum !== checksum) throw new Error(`${migrationId} changed after being applied (checksum mismatch)`);
+        console.log(`= ${migrationId} (already applied)`);
+        continue;
+      }
+      console.log(`> applying ${migrationId}`);
+      await run(`BEGIN;
+SET LOCAL search_path TO ${quoteIdent(nspname)}, platform, compat, extensions, public;
+${file.sql}
+INSERT INTO platform.schema_migrations(id, checksum) VALUES (${sqlLiteral(migrationId)}, ${sqlLiteral(checksum)});
+COMMIT;`);
+    }
+    const [table] = await run(`SELECT to_regclass(${sqlLiteral(`${nspname}.gate_entry_attachments`)}) AS regclass`);
+    console.log(`  gate_entry_attachments: ${table?.regclass ? 'present' : 'missing'}`);
+  }
 
   await run(`
 CREATE OR REPLACE FUNCTION platform.provision_tenant(schema_name text, company_id text, namespace text)

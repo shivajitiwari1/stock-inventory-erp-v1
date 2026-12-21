@@ -2,7 +2,7 @@
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiPlus, FiX } from 'react-icons/fi';
+import { FiPlus, FiX, FiPaperclip } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
 interface InvRow {
@@ -13,6 +13,7 @@ interface InvRow {
 interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
 interface MatchLine { productName: string; invoiceQty: number; invoiceRate: number; grnAcceptedQty: number | null; poRate: number | null; flags: string[] }
 interface InvDetail extends InvRow { items: InvItem[]; match: MatchLine[]; matchOk: boolean; subtotal: string; taxAmount: string; grnId: string | null; poId: string | null }
+interface Attachment { id: string; category: string; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string }
 interface Option { id: string; name: string }
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierName: string | null; status: string }
 
@@ -45,6 +46,7 @@ export default function SupplierInvoicesPage() {
   const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<InvDetail | null>(null);
+  const [detailAttachments, setDetailAttachments] = useState<Attachment[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
@@ -89,7 +91,15 @@ export default function SupplierInvoicesPage() {
 
   const openDetail = async (id: string) => {
     const res = await fetch(`/api/supplier-invoices/${id}`);
-    if (res.ok) { setDetail(await res.json()); setPaymentRef(''); }
+    if (!res.ok) return;
+    const data: InvDetail = await res.json();
+    setDetail(data);
+    setPaymentRef('');
+    setDetailAttachments([]);
+    if (data.grnId) {
+      const att = await fetch(`/api/grn/${data.grnId}/attachments`);
+      if (att.ok) setDetailAttachments(await att.json());
+    }
   };
 
   const act = async (action: string) => {
@@ -366,6 +376,35 @@ export default function SupplierInvoicesPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-slate-700 pt-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+                  <FiPaperclip /> Supporting Documents ({detailAttachments.length})
+                </h3>
+                {!detail.grnId ? (
+                  <p className="text-sm text-gray-400">No linked GRN, so there are no documents to display.</p>
+                ) : detailAttachments.length === 0 ? (
+                  <p className="text-sm text-gray-400">No documents attached to this GRN.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {detailAttachments.map((a) => (
+                      <li key={a.id} className="flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-1.5">
+                        <span className="truncate min-w-0">
+                          <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 mr-2">{a.category.replace(/_/g, ' ')}</span>
+                          {a.fileName}
+                          <span className="block text-[10px] text-gray-400">
+                            {(a.sizeBytes / 1024).toFixed(0)} KB{a.uploadedByName ? ` · ${a.uploadedByName}` : ''}
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-2 shrink-0">
+                          <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium">View</a>
+                          <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800 text-xs font-medium">Download</a>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </div>

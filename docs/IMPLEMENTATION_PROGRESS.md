@@ -213,3 +213,17 @@ dashboard, masters, users, backup, support, notifications, approvals, warehouses
 - Root cause fixed: sidebar links had `prefetch={false}` (commit d603925); Next.js now prefetches menu routes.
 - Added route loader + global loading bar (commit abd803c).
 - Report: docs/SIDEBAR_NAVIGATION_OPTIMIZATION_REPORT.md (timing measurement not completed - no numbers claimed).
+
+---
+
+## 2026-12-22 - Gate Entry attachment migration + document visibility
+
+- Fixed `scripts/apply-supabase-schema.mjs` so the Supabase Management API path skips re-uploading an unchanged tenant template and applies additive tenant migrations idempotently with tracked checksums.
+- Added `database/tenant/0027_gate_entry_attachment_fk.sql` to correct a schema-local FK omission: `0026` checked the constraint name globally, so only the first tenant schema received the FK.
+- Applied `0026` and `0027` to both existing Supabase tenant schemas via `node scripts/apply-supabase-schema.mjs --api`.
+- Verified in both tenant schemas: `gate_entry_attachments` present, 12 columns, FK present, `erp_runtime` has SELECT/INSERT/UPDATE/DELETE, migration rows recorded.
+- Added **View** and **Download** links to GRN attachment rows (previously only lowercase `view`).
+- Added a **Supporting Documents** section to the Supplier Invoice detail modal, loading attachments from the linked GRN and showing View/Download with file name, category, size and uploader.
+- Company lists already show a `Docs` count with paperclip on Gate Entry, GRN, MRN register and Supplier Invoices.
+- Verification: `npx tsc --noEmit` PASS; `npm run build` PASS. Targeted lint found only pre-existing `react-hooks/set-state-in-effect` errors on data-loading `useEffect`s in GRN/Supplier Invoices pages; no new lint errors from this change.
+- No deploy was made in this step. Browser/mobile camera verification remains pending.

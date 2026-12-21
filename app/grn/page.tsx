@@ -363,7 +363,10 @@ export default function GrnPage() {
                           <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 mr-2">{a.category.replace(/_/g, ' ')}</span>
                           {a.fileName}
                         </span>
-                        <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium shrink-0">view</a>
+                        <span className="flex items-center gap-2 shrink-0">
+                          <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium">View</a>
+                          <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800 text-xs font-medium">Download</a>
+                        </span>
                       </li>
                     ))}
                   </ul>

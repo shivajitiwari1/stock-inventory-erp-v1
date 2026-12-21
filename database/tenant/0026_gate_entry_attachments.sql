@@ -25,3 +25,8 @@ DO $$ BEGIN
       FOREIGN KEY ("gateEntryId") REFERENCES "gate_entries" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
   END IF;
 END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'erp_runtime') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON "gate_entry_attachments" TO erp_runtime;
+  END IF;
+END $$;

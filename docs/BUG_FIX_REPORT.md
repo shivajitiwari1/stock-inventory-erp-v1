@@ -68,3 +68,35 @@ Build and regression: `tsc` PASS, `npm run build` PASS, API audit 116/116.
 - Changed files: components/Sidebar.tsx, components/AppShell.tsx, components/GlobalLoadingBar.tsx, app/loading.tsx, app/globals.css.
 - Regression: tsc and production build pass; existing Playwright suite passes.
 - Status: FIXED (code). Navigation timing measurement pending - no before/after numbers claimed.
+
+---
+
+## BUG-009 - Gate Entry attachment migration did not reach tenant schemas
+
+- Module: database migrations / Supabase Management API. Severity: P1.
+- Reproduction: `node scripts/apply-supabase-schema.mjs --api` failed before applying tenant migrations; the Management API reported a syntax error at the tenant template insert. A later direct run confirmed the template statement itself was valid, so the script was hardened to skip the template write when the stored checksum already matches.
+- Root cause: the script always re-sent the full 90KB tenant template on every run, and the additive migration loop had not been reached because of the earlier failure.
+- Solution: added checksum comparison for `platform.schema_template`, SQL-literal/identifier helpers for migration IDs and schema names, and idempotent application of `database/tenant/0026_gate_entry_attachments.sql` to each `erp_tenant_*` schema.
+- Changed files: scripts/apply-supabase-schema.mjs, database/tenant/0026_gate_entry_attachments.sql.
+- Regression: `node scripts/apply-supabase-schema.mjs --api` completed and recorded `0026` for both tenant schemas.
+- Status: FIXED - verified.
+
+## BUG-010 - Gate Entry attachment FK missing in second tenant schema
+
+- Module: tenant database schema. Severity: P2.
+- Reproduction: post-migration verification showed the FK present in one tenant schema and missing in the other.
+- Root cause: `0026` checked `pg_constraint.conname` globally; because the constraint name already existed in the first schema, the second schema skipped the `ADD CONSTRAINT`.
+- Solution: added additive corrective migration `database/tenant/0027_gate_entry_attachment_fk.sql`, which checks `conrelid = to_regclass('gate_entry_attachments')` so the check is schema-local. Added it to the migration runner.
+- Changed files: database/tenant/0027_gate_entry_attachment_fk.sql, scripts/apply-supabase-schema.mjs.
+- Regression: both tenant schemas now report `fk_present: 1`.
+- Status: FIXED - verified.
+
+## BUG-011 - Uploaded documents not visibly downloadable in detail views
+
+- Module: GRN / Supplier Invoices UI. Severity: P2.
+- Reproduction: GRN attachment rows exposed only a lowercase `view` link; Supplier Invoice detail had no Supporting Documents section even though the list showed a `Docs` count.
+- Root cause: Supplier Invoices stored the uploaded file against the linked GRN attachment store but never fetched that store in the detail view; GRN did not render a download link.
+- Solution: added a Download link in GRN attachments; Supplier Invoice detail now fetches `/api/grn/:grnId/attachments` and renders View/Download with metadata.
+- Changed files: app/grn/page.tsx, app/supplier-invoices/page.tsx.
+- Regression: `npx tsc --noEmit` PASS; `npm run build` PASS. Browser click-through of the new links is pending.
+- Status: FIXED (code) - browser verification pending.
