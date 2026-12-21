@@ -166,11 +166,13 @@ export async function admitApiRequest(opts: {
   if (opts.userId) checks.push({ scope: 'user', key: `cost:user:${opts.userId}`, limit: s.userPerMinute });
   checks.push({ scope: 'ip', key: `cost:ip:${opts.clientIp}`, limit: s.ipPerMinute });
 
-  for (const check of checks) {
-    const r = await rateLimit(check.key, check.limit, 60_000);
-    if (!r.ok) {
+  // Each limiter call is one atomic upsert; run them concurrently and keep the
+  // global -> company -> user -> ip priority when reporting the first refusal.
+  const results = await Promise.all(checks.map((check) => rateLimit(check.key, check.limit, 60_000)));
+  for (let i = 0; i < checks.length; i++) {
+    if (!results[i].ok) {
       recordBlocked('rate');
-      return { allowed: false, retryAfterSeconds: r.retryAfterSeconds, scope: check.scope };
+      return { allowed: false, retryAfterSeconds: results[i].retryAfterSeconds, scope: checks[i].scope };
     }
   }
   return { allowed: true, retryAfterSeconds: 0 };
