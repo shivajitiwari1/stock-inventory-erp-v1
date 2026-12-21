@@ -10,3 +10,20 @@ export function effective(included:string[],overrides:Record<string,boolean>,blo
  return Object.keys(dependencies).filter(enabled)
 }
 
+
+/** Platform module toggles grouped exactly like the company sidebar menu. */
+export const moduleGroups: Array<{ key: string; label: string; modules: string[] }> = [
+  { key: 'dashboard', label: 'Dashboard', modules: ['dashboard'] },
+  { key: 'approvals', label: 'My Approvals', modules: ['approvals'] },
+  { key: 'procurement', label: 'Procurement', modules: ['mreq', 'pr', 'rfq', 'po', 'purchase-returns'] },
+  { key: 'receipts', label: 'Material Receipts', modules: ['gate-entry', 'grn', 'mrn', 'quality'] },
+  { key: 'inventory', label: 'Inventory & Warehouses', modules: ['warehouses', 'inventory', 'transfers', 'adjustments', 'counts'] },
+  { key: 'issues', label: 'Material Issues & Returns', modules: ['mis', 'mrtn'] },
+  { key: 'documents', label: 'Document Management', modules: ['ocr'] },
+  { key: 'invoices', label: 'Supplier Invoices', modules: ['invoices'] },
+  { key: 'dmr', label: 'DMR Register', modules: ['dmr'] },
+  { key: 'reports', label: 'Reports & MIS', modules: ['reports'] },
+  { key: 'masters', label: 'Master Data', modules: ['masters', 'suppliers'] },
+  { key: 'admin', label: 'Administration', modules: ['users', 'backup'] },
+  { key: 'account', label: 'Account', modules: ['support', 'notifications'] },
+];
