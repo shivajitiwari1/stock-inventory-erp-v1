@@ -72,11 +72,14 @@ export async function tenantActor(r:NextRequest,conn?:PoolConnection):Promise<Co
  const [c]=await query(companySQL+' and c.id=? and r.epoch=?',[s.companyId,s.epoch],conn)
  check(c,'Company access unavailable')
  const db=await tenantDB(c.id,c.namespace)
- const [u]=await query("select u.id,u.email,u.name,u.role,u.permissions,u.mustChangePassword,u.status,m.isCompanyAdmin from users u join company_memberships m on m.userId=u.id and m.companyId=u.companyId and m.role=u.role where u.id=? and u.companyId=? and u.sessionVersion=? and u.status='ACTIVE' and m.status='ACTIVE'",[s.actor,c.id,s.version],db)
+ const terms=JSON.parse(c.terms)
+ // The user lookup and the entitlement checks are independent - one round trip less per request.
+ const [[u],{modules}]=await Promise.all([
+  query("select u.id,u.email,u.name,u.role,u.permissions,u.mustChangePassword,u.status,m.isCompanyAdmin from users u join company_memberships m on m.userId=u.id and m.companyId=u.companyId and m.role=u.role where u.id=? and u.companyId=? and u.sessionVersion=? and u.status='ACTIVE' and m.status='ACTIVE'",[s.actor,c.id,s.version],db),
+  entitlements(c.id,terms,conn),
+ ])
  check(u&&(u.role!=='ADMIN'||u.isCompanyAdmin===1),'Session expired',401)
  check(!u.mustChangePassword||['/change-password','/api/auth/change-password','/api/auth/logout','/api/auth/me'].includes(r.nextUrl.pathname),'Password change required',428)
- const terms=JSON.parse(c.terms)
- const {modules}=await entitlements(c.id,terms,conn)
  return {db,namespace:c.namespace,digest:s.digest,terms,modules,company:c,user:{id:u.id,name:u.name,email:u.email,status:u.status,companyId:c.id,role:u.role,permissions:JSON.parse(u.permissions||'{}'),portal:'tenant'}}
 }
 

@@ -36,12 +36,14 @@ export interface DashboardData {
  * Quantities are per inventory row and never summed across incompatible units.
  */
 export const getDashboardData = async (companyId: string): Promise<DashboardData> => {
-  const products = await d1Query('SELECT * FROM products WHERE companyId = ?', [companyId]);
-  const inventory = await d1Query('SELECT * FROM inventory WHERE companyId = ?', [companyId]);
-  const movements = await d1Query('SELECT * FROM stock_movements WHERE companyId = ? ORDER BY createdAt DESC LIMIT 100', [companyId]);
-  const warehouses = await d1Query('SELECT * FROM warehouses WHERE companyId = ?', [companyId]);
-
-  const [erpRow] = await d1Query<Record<string, unknown>>(
+  // All six reads are independent - run them in parallel instead of paying
+  // six sequential database round-trips on every dashboard load.
+  const [products, inventory, movements, warehouses, erpRows, dmrRows] = await Promise.all([
+    d1Query('SELECT * FROM products WHERE companyId = ?', [companyId]),
+    d1Query('SELECT * FROM inventory WHERE companyId = ?', [companyId]),
+    d1Query('SELECT * FROM stock_movements WHERE companyId = ? ORDER BY createdAt DESC LIMIT 100', [companyId]),
+    d1Query('SELECT * FROM warehouses WHERE companyId = ?', [companyId]),
+    d1Query<Record<string, unknown>>(
     `SELECT
        (SELECT COUNT(*) FROM approval_requests  WHERE companyId = ? AND status = 'PENDING')                             AS pendingApprovals,
        (SELECT COUNT(*) FROM purchase_orders    WHERE companyId = ? AND status IN ('ISSUED','PARTIAL_RECEIVED'))         AS openPurchaseOrders,
@@ -53,14 +55,17 @@ export const getDashboardData = async (companyId: string): Promise<DashboardData
        (SELECT COALESCE(SUM(totalAmount),0) FROM supplier_invoices WHERE companyId = ? AND status IN ('APPROVED','PAID')) AS invoiceApprovedTotal,
        (SELECT COUNT(*) FROM supplier_invoices  WHERE companyId = ? AND status = 'SUBMITTED')                           AS pendingInvoices,
        (SELECT COUNT(*) FROM stock_counts       WHERE companyId = ? AND status IN ('COUNTING','SUBMITTED'))              AS openCounts`,
-    Array(10).fill(companyId)
-  );
-  const [dmrRow] = await d1Query<Record<string, unknown>>(
-    `SELECT COUNT(*) AS lineCount, COUNT(DISTINCT r.legacyMrnNo) AS mrns, COALESCE(SUM(r.billAmount), 0) AS billTotal
-     FROM dmr_import_rows r JOIN dmr_import_batches b ON b.id = r.batchId
-     WHERE b.companyId = ?`,
-    [companyId]
-  );
+      Array(10).fill(companyId)
+    ),
+    d1Query<Record<string, unknown>>(
+      `SELECT COUNT(*) AS lineCount, COUNT(DISTINCT r.legacyMrnNo) AS mrns, COALESCE(SUM(r.billAmount), 0) AS billTotal
+       FROM dmr_import_rows r JOIN dmr_import_batches b ON b.id = r.batchId
+       WHERE b.companyId = ?`,
+      [companyId]
+    ),
+  ]);
+  const erpRow = erpRows[0];
+  const dmrRow = dmrRows[0];
 
   const totalStock = inventory.reduce((sum: number, item: any) => sum + (item.totalQuantity || 0), 0);
   const availableStock = inventory.reduce((sum: number, item: any) => sum + (item.availableQuantity || 0), 0);
