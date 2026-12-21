@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX, FiSearch, FiCheckCircle, FiPackage } from 'react-icons/fi';
@@ -36,6 +37,8 @@ export default function GrnPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [detail, setDetail] = useState<GrnDetail | null>(null);
   const [message, setMessage] = useState('');
   const [showCreate, setShowCreate] = useState(false);
@@ -51,15 +54,17 @@ export default function GrnPage() {
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
       const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
       if (search.trim()) sp.set('search', search.trim());
       if (status) sp.set('status', status);
       const res = await fetch(`/api/grn?${sp}`);
+      if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
-    } finally { setLoading(false); }
+    } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page, search, status]);
 
   useEffect(() => {
@@ -162,6 +167,9 @@ export default function GrnPage() {
   const pages = Math.max(1, Math.ceil(total / 20));
   const setLine = (idx: number, field: keyof DraftLine, value: string) =>
     setDraftLines(draftLines.map((l, i) => i === idx ? { ...l, [field]: value } : l));
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

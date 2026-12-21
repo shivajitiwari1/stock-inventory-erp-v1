@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiHash, FiEdit2, FiCheck, FiX } from 'react-icons/fi';
@@ -18,6 +19,8 @@ export default function SequencesPage() {
   const { canDo } = useAuth();
   const [rows, setRows] = useState<Sequence[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [editingId, setEditingId] = useState('');
   const [editPrefix, setEditPrefix] = useState('');
   const [editWidth, setEditWidth] = useState('5');
@@ -26,12 +29,13 @@ export default function SequencesPage() {
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
       const res = await fetch('/api/admin/sequences');
+      if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
       setRows(Array.isArray(data) ? data : []);
-    } finally {
-      setLoading(false);
+    } catch { setPageLoadError(true); } finally { setLoading(false);
     }
   }, []);
 
@@ -63,6 +67,9 @@ export default function SequencesPage() {
 
   const previewFor = (s: Sequence) =>
     `${editingId === s.id ? editPrefix : s.prefix}${String(s.nextNumber).padStart(editingId === s.id ? Number(editWidth) || 1 : s.width, '0')}`;
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

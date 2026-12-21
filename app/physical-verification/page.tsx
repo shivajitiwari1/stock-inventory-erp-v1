@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
@@ -32,6 +33,8 @@ export default function PhysicalVerificationPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<CountDetail | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -42,11 +45,14 @@ export default function PhysicalVerificationPage() {
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
-      const data = await (await fetch(`/api/stock-counts?page=${page}&pageSize=20`)).json();
+      const res = await fetch(`/api/stock-counts?page=${page}&pageSize=20`);
+      if (!res.ok) throw new Error('Unable to load page data');
+      const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
-    } finally { setLoading(false); }
+    } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page]);
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
@@ -108,6 +114,9 @@ export default function PhysicalVerificationPage() {
   };
 
   const pages = Math.max(1, Math.ceil(total / 20));
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

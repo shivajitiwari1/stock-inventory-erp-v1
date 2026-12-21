@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiCheckSquare, FiGrid, FiLock, FiPlus, FiSave, FiShield, FiUsers, FiX } from 'react-icons/fi';
@@ -26,6 +27,7 @@ export default function RolesPage() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [selected, setSelected] = useState<RoleRow | null>(null);
   const [draftPerms, setDraftPerms] = useState<Record<string, Record<string, boolean>>>({});
   const [showCreate, setShowCreate] = useState(false);
@@ -111,6 +113,8 @@ export default function RolesPage() {
   const customRoles = roles.length - systemRoles;
   const enabledModules = selected ? (selected.isAdmin ? MODULES.length : MODULES.filter(m => Object.values(draftPerms[m] ?? {}).some(Boolean)).length) : 0;
   const totalGrants = selected ? (selected.isAdmin ? MODULES.length * ACTIONS.length : MODULES.reduce((sum, m) => sum + ACTIONS.filter(a => draftPerms[m]?.[a]).length, 0)) : 0;
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

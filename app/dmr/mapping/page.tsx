@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiChevronLeft, FiChevronRight, FiDownload, FiInfo, FiLayers, FiSearch } from 'react-icons/fi';
@@ -22,6 +23,7 @@ export default function DmrMappingPage() {
   const [vendor, setVendor] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -61,6 +63,8 @@ export default function DmrMappingPage() {
     a.click();
     URL.revokeObjectURL(a.href);
   };
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

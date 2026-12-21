@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiUpload, FiPaperclip } from 'react-icons/fi';
@@ -32,11 +33,18 @@ export default function UploadReceiptPage() {
   const [rotation, setRotation] = useState(0);
   const [zoom, setZoom] = useState(1);
 
+  const [loading, setLoading] = useState(true);
+  const [lookupError, setLookupError] = useState(false);
+
   useEffect(() => {
     fetch('/api/grn?pageSize=50')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error('Unable to load records. Please try again.');
+        return r.json();
+      })
       .then((d) => setGrns(d.rows ?? []))
-      .catch(() => {});
+      .catch(() => setLookupError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   const loadAttachments = useCallback(async (grnId: string) => {
@@ -67,6 +75,9 @@ export default function UploadReceiptPage() {
 
   const openPreview = (a: Attachment) => { setPreview(a); setRotation(0); setZoom(1); };
   const isImage = (mime: string) => mime.startsWith('image/');
+
+  if (loading) return <PageLoader />;
+  if (lookupError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiArchive, FiCheck, FiEdit2, FiLayers, FiPlus, FiSearch, FiX } from 'react-icons/fi';
@@ -33,6 +34,7 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
   const [form, setForm] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
@@ -137,6 +139,8 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
   }, [filtered, sortKey, sortDir]);
 
   const firstColumn = columns[0];
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

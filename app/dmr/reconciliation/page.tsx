@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
@@ -32,6 +33,7 @@ export default function DmrReconciliationPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
 
   const [severity, setSeverity] = useState('');
   const [code, setCode] = useState('');
@@ -109,6 +111,8 @@ export default function DmrReconciliationPage() {
   };
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-4">

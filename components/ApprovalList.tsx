@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -24,22 +25,29 @@ export default function ApprovalListPage({ mode }: { mode: 'pending' | 'history'
   const [page, setPage] = useState(1);
   const [docType, setDocType] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
       const sp = new URLSearchParams({ page: String(page), pageSize: '25', status: mode === 'pending' ? 'PENDING' : 'DECIDED' });
       if (docType.trim()) sp.set('docType', docType.trim());
       const res = await fetch(`/api/approvals?${sp}`);
+      if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
-    } finally { setLoading(false); }
+    } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page, docType, mode]);
 
   useEffect(() => { load(); }, [load]);
 
   const pages = Math.max(1, Math.ceil(total / 25));
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -28,6 +29,7 @@ export default function DmrDashboardPage() {
   const [report, setReport] = useState<Record<string, unknown>>({});
   const [filters, setFilters] = useState({ dateFrom: '', dateTo: '', batchId: '', vendor: '', material: '' });
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [error, setError] = useState('');
 
   const query = useMemo(() => {
@@ -101,6 +103,8 @@ export default function DmrDashboardPage() {
     ['Suppliers', count(summary.uniqueVendors)],
     ['Materials', count(summary.uniqueMaterials)],
   ] as Array<[string, string]>;
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

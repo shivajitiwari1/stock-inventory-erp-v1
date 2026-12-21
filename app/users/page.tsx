@@ -1,4 +1,5 @@
 'use client';
+import PageLoader from '@/components/PageLoader';
 
 import React, { useState, useEffect } from 'react';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiShield, FiUsers, FiToggleLeft, FiToggleRight, FiX, FiLoader, FiKey } from 'react-icons/fi';
@@ -200,11 +201,7 @@ const UsersPage: React.FC = () => {
 
   const getRoleName = (key: string) => roles.find(r => r.key === key)?.name || key;
 
-  if (loading) return (
-    <div className="flex min-h-[60vh] items-center justify-center">
-      <div className="h-12 w-12 animate-spin rounded-full border-2 border-blue-500/25 border-t-blue-500" />
-    </div>
-  );
+  if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 import { FiPrinter, FiRefreshCw } from 'react-icons/fi';
@@ -35,6 +36,7 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
   const [data, setData] = useState<ReportData | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
 
   const load = () => {
     setLoading(true);
@@ -51,6 +53,8 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
   };
 
   useEffect(load, [kind]);
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-4">

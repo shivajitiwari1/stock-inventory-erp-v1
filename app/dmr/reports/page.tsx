@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiBarChart2, FiDownload, FiPrinter, FiRefreshCw } from 'react-icons/fi';
@@ -30,6 +31,7 @@ export default function DmrReportsPage() {
   const [filters, setFilters] = useState({ dateFrom: '', dateTo: '', vendor: '', material: '', mrn: '' });
   const [payload, setPayload] = useState<Payload>({});
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
   const [error, setError] = useState('');
 
   const query = useMemo(() => {
@@ -72,6 +74,8 @@ export default function DmrReportsPage() {
     a.click();
     URL.revokeObjectURL(a.href);
   };
+
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-6">

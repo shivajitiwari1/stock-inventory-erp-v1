@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
@@ -26,6 +27,8 @@ export default function ReservationsPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [products, setProducts] = useState<Option[]>([]);
@@ -36,13 +39,16 @@ export default function ReservationsPage() {
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
+    setPageLoadError(false);
     try {
       const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
       if (status) sp.set('status', status);
-      const data = await (await fetch(`/api/reservations?${sp}`)).json();
+      const res = await fetch(`/api/reservations?${sp}`);
+      if (!res.ok) throw new Error('Unable to load page data');
+      const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
-    } finally { setLoading(false); }
+    } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page, status]);
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
@@ -91,6 +97,9 @@ export default function ReservationsPage() {
   };
 
   const pages = Math.max(1, Math.ceil(total / 20));
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">

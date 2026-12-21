@@ -1,4 +1,5 @@
 'use client';
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiUpload, FiRefreshCw, FiSave, FiCheckCircle, FiX, FiAlertTriangle } from 'react-icons/fi';
@@ -46,6 +47,8 @@ export default function OcrPage() {
   const { canDo } = useAuth();
   const [rows, setRows] = useState<OcrDocRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<OcrDetail | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -59,10 +62,13 @@ export default function OcrPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
+    setPageLoadError(false);
     try {
-      const data = await (await fetch('/api/ocr/documents?pageSize=50')).json();
+      const res = await fetch('/api/ocr/documents?pageSize=50');
+      if (!res.ok) throw new Error('Unable to load page data');
+      const data = await res.json();
       setRows(data.rows ?? []);
-    } finally { setLoading(false); }
+    } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -187,6 +193,9 @@ export default function OcrPage() {
   const supplierSuggestion = fields.supplierName
     ? suppliers.find((s) => s.name.toLowerCase().includes(fields.supplierName.toLowerCase().slice(0, 6)))
     : undefined;
+
+  if (initialLoading) return <PageLoader />;
+  if (pageLoadError) return <PageLoadError />;
 
   return (
     <div className="space-y-4">
