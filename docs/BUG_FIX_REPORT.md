@@ -57,3 +57,14 @@ Canonical path: `docs/BUG_FIX_REPORT.md`. Severity: P1 = critical business funct
 | BUG-008 | MREQ approval history | P2 | Cancelled MREQ showed pending steps | UI ignored the approval request status | Render cancelled/skipped from request status | app/mreq/page.tsx | Playwright cancelled MREQ test | FIXED - browser verified |
 
 Build and regression: `tsc` PASS, `npm run build` PASS, API audit 116/116.
+
+---
+
+## BUG-NAV-001 - slow sidebar tab switching
+
+- Module: application shell / navigation. Severity: P2.
+- Root cause: `prefetch={false}` on all sidebar `next/link` links forced the route chunk to download after the click; each page also refetches its data on mount.
+- Solution: enabled Next.js prefetching (d603925); added immediate route loader and global loading bar (abd803c).
+- Changed files: components/Sidebar.tsx, components/AppShell.tsx, components/GlobalLoadingBar.tsx, app/loading.tsx, app/globals.css.
+- Regression: tsc and production build pass; existing Playwright suite passes.
+- Status: FIXED (code). Navigation timing measurement pending - no before/after numbers claimed.

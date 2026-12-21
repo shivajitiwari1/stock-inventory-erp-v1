@@ -205,3 +205,11 @@ dashboard, masters, users, backup, support, notifications, approvals, warehouses
 
 ## Supporting evidence
 `docs/BUG_FIX_REPORT.md`, `docs/REGRESSION_TEST_REPORT_V2.md`, `docs/SECURITY_VERIFICATION_REPORT_V2.md`, `docs/PERFORMANCE_BEFORE_AFTER.md`, `docs/OCR_PROCESSING_REPORT.md`, `docs/DMR_TEST_REPORT.md`, `docs/FINAL_PRODUCTION_READINESS_REPORT.md`.
+
+---
+
+## 2026-12-21 - sidebar navigation optimization
+
+- Root cause fixed: sidebar links had `prefetch={false}` (commit d603925); Next.js now prefetches menu routes.
+- Added route loader + global loading bar (commit abd803c).
+- Report: docs/SIDEBAR_NAVIGATION_OPTIMIZATION_REPORT.md (timing measurement not completed - no numbers claimed).
