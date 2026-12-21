@@ -103,6 +103,11 @@ export default function UploadReceiptPage() {
           <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden" disabled={!selected || uploading}
             onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
         </label>
+        <label className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg cursor-pointer ${!selected || uploading ? 'bg-gray-300 text-gray-500 dark:bg-slate-600 dark:text-slate-400' : 'bg-purple-600 text-white hover:bg-purple-700'}`}>
+          <FiUpload /> Take photo
+          <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!selected || uploading}
+            onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+        </label>
         <span className="text-[11px] text-gray-400">JPG, PNG, WEBP, PDF · max 15MB each · duplicates rejected</span>
       </div>
 

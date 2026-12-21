@@ -107,6 +107,12 @@ export const TENANT_MENU: MenuGroupDef[] = [
     ],
   },
   {
+    key: 'invoices', label: 'Supplier Invoices', icon: 'creditCard',
+    items: [
+      { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
+    ],
+  },
+  {
     key: 'dmr', label: 'DMR Register', icon: 'book',
     items: [
           { href: '/dmr/dashboard', label: 'DMR Dashboard', icon: 'barChart', permission: { page: 'dmr' } },
@@ -117,12 +123,6 @@ export const TENANT_MENU: MenuGroupDef[] = [
           { href: '/dmr/exceptions', label: 'Exceptions', icon: 'alert', permission: { page: 'dmr' } },
           { href: '/dmr/mapping', label: 'MRN / GRN Mapping', icon: 'layers', permission: { page: 'dmr' } },
           { href: '/dmr/reports', label: 'DMR Reports', icon: 'fileText', permission: { page: 'dmr' } },
-    ],
-  },
-  {
-    key: 'invoices', label: 'Supplier Invoices', icon: 'creditCard',
-    items: [
-      { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
     ],
   },
   {
