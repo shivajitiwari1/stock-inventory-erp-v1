@@ -2,7 +2,7 @@ import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
-import { getAuthUser } from '@/lib/rbac';
+import { getAuthUser, requirePermission } from '@/lib/rbac';
 import { applyInventory } from '@/lib/transferPosting';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -39,6 +39,25 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       if (!existing) throw Object.assign(new Error('Transfer not found'), { status: 404 });
 
       const newStatus = body.status ?? existing.status;
+      // Enforce the transfer workflow - a status can never be jumped to.
+      if (newStatus !== existing.status) {
+        const FLOW: Record<string, string[]> = {
+          DRAFT: ['SUBMITTED', 'CANCELLED'],
+          SUBMITTED: ['APPROVED', 'REJECTED', 'CANCELLED'],
+          APPROVED: ['DISPATCHED', 'CANCELLED'],
+          DISPATCHED: ['IN_TRANSIT', 'RECEIVED'],
+          IN_TRANSIT: ['RECEIVED'],
+          RECEIVED: ['COMPLETED'],
+          PENDING: ['COMPLETED', 'CANCELLED'],
+          COMPLETED: [], CANCELLED: [], REJECTED: [],
+        };
+        const allowed = FLOW[existing.status] ?? [];
+        if (!allowed.includes(newStatus)) {
+          throw Object.assign(new Error(`Cannot move transfer from ${existing.status} to ${newStatus}`), { status: 409 });
+        }
+        if (['APPROVED', 'REJECTED'].includes(newStatus)) requirePermission(user, 'stock-transfers', 'approve');
+        if (['DISPATCHED', 'IN_TRANSIT', 'RECEIVED', 'COMPLETED'].includes(newStatus)) requirePermission(user, 'stock-transfers', 'post');
+      }
       const fromWhId = body.fromWarehouseId ?? existing.fromWarehouseId;
       const toWhId = body.toWarehouseId ?? existing.toWarehouseId;
       const productName = body.productName ?? existing.productName;
@@ -46,8 +65,9 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       const now = new Date().toISOString();
       if (!Number.isFinite(qty) || qty <= 0) throw Object.assign(new Error('Invalid quantity'), { status: 400 });
 
-      const [warehouses] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id IN (?, ?) AND companyId = ?', [fromWhId, toWhId, user.companyId]);
+      const [warehouses] = await conn.query<RowDataPacket[]>('SELECT id, projectId FROM warehouses WHERE id IN (?, ?) AND companyId = ?', [fromWhId, toWhId, user.companyId]);
       if (warehouses.length !== 2) throw Object.assign(new Error('Unknown source or destination warehouse'), { status: 400 });
+      const projectOf = (whId: string) => warehouses.find((w) => w.id === whId)?.projectId ?? null;
 
       let productId = body.productId ?? existing.productId ?? '';
       if (!productId && productName) {
@@ -68,9 +88,12 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       }
 
       await conn.query(
-        `UPDATE stock_transfers SET fromWarehouseId = ?, toWarehouseId = ?, productName = ?, productId = ?, quantity = ?, status = ? WHERE id = ? AND companyId = ?`,
-        [fromWhId, toWhId, productName, productId, qty, newStatus, id, user.companyId]
+        `UPDATE stock_transfers SET fromWarehouseId = ?, toWarehouseId = ?, fromProjectId = ?, toProjectId = ?, productName = ?, productId = ?, quantity = ?, status = ? WHERE id = ? AND companyId = ?`,
+        [fromWhId, toWhId, projectOf(fromWhId), projectOf(toWhId), productName, productId, qty, newStatus, id, user.companyId]
       );
+      if (newStatus === 'APPROVED') await conn.query('UPDATE stock_transfers SET approvedBy = ? WHERE id = ?', [user.id, id]);
+      if (newStatus === 'DISPATCHED' || newStatus === 'IN_TRANSIT') await conn.query('UPDATE stock_transfers SET dispatchedAt = NOW() WHERE id = ?', [id]);
+      if (newStatus === 'RECEIVED' || newStatus === 'COMPLETED') await conn.query('UPDATE stock_transfers SET receivedQty = quantity, receivedAt = NOW() WHERE id = ?', [id]);
 
       if (isCompleted && productId) {
         await applyInventory(conn, {

@@ -1343,11 +1343,26 @@ CREATE TABLE "stock_transfers" (
   "status" extensions.citext DEFAULT 'PENDING',
   "date" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "fromProjectId" extensions.citext,
+  "toProjectId" extensions.citext,
+  "transferType" extensions.citext DEFAULT 'INTERNAL' NOT NULL,
+  "unit" extensions.citext,
+  "receivedQty" integer DEFAULT 0 NOT NULL,
+  "expectedReceiptDate" extensions.citext,
+  "reason" extensions.citext,
+  "remarks" extensions.citext,
+  "requestedBy" extensions.citext,
+  "approvedBy" extensions.citext,
+  "dispatchedAt" timestamp(0) without time zone,
+  "receivedAt" timestamp(0) without time zone,
   CONSTRAINT "pk_stock_transfers" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_stock_transfers_idx_transfers_company" ON "stock_transfers" ("companyId");
 CREATE INDEX "idx_stock_transfers_idx_transfers_from" ON "stock_transfers" ("fromWarehouseId");
 CREATE INDEX "idx_stock_transfers_idx_transfers_to" ON "stock_transfers" ("toWarehouseId");
+CREATE INDEX "idx_stock_transfers_from_project" ON "stock_transfers" ("fromProjectId");
+CREATE INDEX "idx_stock_transfers_to_project" ON "stock_transfers" ("toProjectId");
+CREATE INDEX "idx_stock_transfers_status" ON "stock_transfers" ("status");
 
 CREATE TABLE "supplier_invoice_items" (
   "id" extensions.citext NOT NULL,

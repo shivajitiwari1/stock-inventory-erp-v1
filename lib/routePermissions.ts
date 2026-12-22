@@ -70,6 +70,7 @@ export const API_AUTH_ONLY = [
   '/api/auth/logout',
   '/api/auth/change-password',
   '/api/company/modules',
+  '/api/projects/context',
 ];
 
 /** Page paths mapped to the permission that guards their data. */

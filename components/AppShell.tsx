@@ -9,6 +9,8 @@ import { SidebarProvider, useSidebar } from './SidebarContext';
 import { FiMenu } from 'react-icons/fi';
 import NotificationBanner from './NotificationBanner';
 import NotificationsBell from './NotificationsBell';
+import { ProjectProvider } from './ProjectContext';
+import ProjectSelector from './ProjectSelector';
 import PageLoader from './PageLoader';
 
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -52,8 +54,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
       <main ref={mainRef} className={`flex-1 ${mainMargin} pt-20 lg:pt-5 px-3 sm:px-5 lg:px-6 pb-6 overflow-y-auto bg-[#f3f4f6] dark:bg-[#0b1220] transition-all duration-300 min-w-0 print:ml-0 print:pt-0 print:px-0 print:overflow-visible print:bg-white`}>
         <PageLoader navigation />
         {user.portal !== 'platform' && (
-          <div className="hidden lg:flex items-center justify-end mb-1 print:hidden">
-            <NotificationsBell />
+          <div className="mb-1 flex items-center justify-end gap-2 print:hidden">
+            <ProjectSelector />
+            <NotificationsBell className="hidden lg:grid" />
           </div>
         )}
         {user.portal !== 'platform' ? <NotificationBanner /> : null}
@@ -69,7 +72,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider key={path === '/login' ? 'login' : 'tenant'}>
       <SidebarProvider>
-        <AppLayout>{children}</AppLayout>
+        <ProjectProvider>
+          <AppLayout>{children}</AppLayout>
+        </ProjectProvider>
       </SidebarProvider>
     </AuthProvider>
   );

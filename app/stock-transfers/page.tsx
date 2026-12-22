@@ -9,9 +9,13 @@ interface Transfer {
   id: string;
   fromWarehouseId: string;
   toWarehouseId: string;
+  fromProjectId?: string | null;
+  toProjectId?: string | null;
   productName: string;
+  unit?: string | null;
   quantity: number;
-  status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
+  receivedQty?: number;
+  status: string;
   date: string;
 }
 
@@ -42,6 +46,7 @@ function writeCache<T>(list: T[]) {
 export default function StockTransfersPage() {
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string; code?: string }[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const { canDo } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -76,6 +81,10 @@ export default function StockTransfersPage() {
         const [whData, prData] = await Promise.all([whRes.json(), prRes.json()]);
         setWarehouses(whData || []);
         setProducts(prData || []);
+        fetch('/api/projects/context')
+          .then((r) => (r.ok ? r.json() : { projects: [] }))
+          .then((d) => setProjects(Array.isArray(d) ? d : (d.projects ?? [])))
+          .catch(() => setProjects([]));
       } catch (error) {
         console.error('Failed to fetch transfers:', error);
       } finally {
@@ -88,6 +97,8 @@ export default function StockTransfersPage() {
 
   const warehouseName = (id: string) =>
     warehouses.find((w) => w.id === id)?.name || id;
+  const projectName = (id?: string | null) =>
+    !id ? 'Central' : (projects.find((p) => p.id === id)?.name || 'Unknown project');
 
   const handleSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
@@ -199,6 +210,8 @@ export default function StockTransfersPage() {
             <thead className="bg-gray-50">
               <tr>
                 <th onClick={() => handleSort('id')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Transfer ID {sortKey === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Source Project</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Destination Project</th>
                 <th onClick={() => handleSort('fromWarehouseId')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">From {sortKey === 'fromWarehouseId' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('toWarehouseId')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">To {sortKey === 'toWarehouseId' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('productName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Product {sortKey === 'productName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
@@ -211,11 +224,13 @@ export default function StockTransfersPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredTransfers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-gray-400">No transfers found.</td>
+                  <td colSpan={10} className="px-6 py-10 text-center text-gray-400">No transfers found.</td>
                 </tr>
               ) : filteredTransfers.map((transfer) => (
                 <tr key={transfer.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm font-medium text-gray-900 hidden sm:table-cell">{transfer.id}</td>
+                  <td className="px-6 py-4 text-sm text-gray-500 hidden md:table-cell">{projectName(transfer.fromProjectId)}</td>
+                  <td className="px-6 py-4 text-sm text-gray-500 hidden md:table-cell">{projectName(transfer.toProjectId)}</td>
                   <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouseName(transfer.fromWarehouseId)}</td>
                   <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouseName(transfer.toWarehouseId)}</td>
                   <td className="px-6 py-4 text-sm text-gray-900">{transfer.productName}</td>
@@ -271,6 +286,7 @@ export default function StockTransfersPage() {
         <TransferModal
           transfer={editingTransfer}
           warehouses={warehouses}
+          projects={projects}
           products={products}
           onClose={() => { setShowModal(false); setEditingTransfer(null); }}
           onSave={(saved: Transfer) => {
@@ -323,13 +339,19 @@ export default function StockTransfersPage() {
   );
 }
 
-function TransferModal({ transfer, warehouses, products, onClose, onSave }: any) {
+function TransferModal({ transfer, warehouses, projects, products, onClose, onSave }: any) {
   const [formData, setFormData] = useState(transfer || {
     fromWarehouseId: '',
     toWarehouseId: '',
+    fromProjectId: '',
+    toProjectId: '',
+    transferType: 'INTERNAL',
     productName: '',
+    unit: '',
     quantity: '',
-    status: 'PENDING',
+    expectedReceiptDate: '',
+    reason: '',
+    remarks: '',
   });
   const [inventory, setInventory] = useState<any[]>([]);
   const [loadingInventory, setLoadingInventory] = useState(false);
@@ -346,6 +368,9 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
   }, [formData.fromWarehouseId]);
 
   const activeWarehouses = warehouses.filter((w: any) => w.status !== 'ARCHIVED');
+  const fromWarehouses = activeWarehouses.filter((w: any) => !formData.fromProjectId || w.projectId === formData.fromProjectId || Number(w.shared) === 1);
+  const toWarehouses = activeWarehouses.filter((w: any) =>
+    (!formData.toProjectId || w.projectId === formData.toProjectId || Number(w.shared) === 1) && w.id !== formData.fromWarehouseId);
 
   // Products with available stock in selected From Warehouse
   const availableProducts = formData.fromWarehouseId
@@ -370,8 +395,9 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
   const isSubmitDisabled = !!sameWarehouse || !!qtyExceedsStock;
 
   const handleFromWarehouseChange = (warehouseId: string) => {
-    // Reset product when warehouse changes so stale selection doesn't carry over
-    setFormData((prev: any) => ({ ...prev, fromWarehouseId: warehouseId, productName: '', quantity: '' }));
+    // Derive the project from the warehouse and reset dependent selections.
+    const wh = warehouses.find((w: any) => w.id === warehouseId);
+    setFormData((prev: any) => ({ ...prev, fromWarehouseId: warehouseId, fromProjectId: wh?.projectId ?? '', productName: '', quantity: '' }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -409,6 +435,28 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">From Project</label>
+              <select
+                value={formData.fromProjectId ?? ''}
+                onChange={(e) => setFormData({ ...formData, fromProjectId: e.target.value, fromWarehouseId: '', productName: '', quantity: '' })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Central / all projects</option>
+                {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">To Project</label>
+              <select
+                value={formData.toProjectId ?? ''}
+                onChange={(e) => setFormData({ ...formData, toProjectId: e.target.value, toWarehouseId: '' })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Central / all projects</option>
+                {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
+              </select>
+            </div>
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">From Warehouse</label>
               <select
                 value={formData.fromWarehouseId}
@@ -417,8 +465,8 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
                 required
               >
                 <option value="">Select warehouse...</option>
-                {activeWarehouses.map((w: any) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
+                {fromWarehouses.map((w: any) => (
+                  <option key={w.id} value={w.id}>{w.name}{w.projectId ? '' : ' (shared)'}</option>
                 ))}
               </select>
             </div>
@@ -431,11 +479,9 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
                 required
               >
                 <option value="">Select warehouse...</option>
-                {activeWarehouses
-                  .filter((w: any) => w.id !== formData.fromWarehouseId)
-                  .map((w: any) => (
-                    <option key={w.id} value={w.id}>{w.name}</option>
-                  ))}
+                {toWarehouses.map((w: any) => (
+                  <option key={w.id} value={w.id}>{w.name}{w.projectId ? '' : ' (shared)'}</option>
+                ))}
               </select>
               {sameWarehouse && (
                 <p className="mt-1 text-xs text-red-600">Cannot transfer to the same warehouse.</p>
@@ -450,7 +496,7 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
               </label>
               <select
                 value={formData.productName}
-                onChange={(e) => setFormData({ ...formData, productName: e.target.value, quantity: '' })}
+                onChange={(e) => setFormData({ ...formData, productName: e.target.value, unit: products.find((p: any) => p.name === e.target.value)?.unitType ?? '', quantity: '' })}
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
                 required
                 disabled={loadingInventory || (formData.fromWarehouseId !== '' && availableProducts.length === 0)}
@@ -505,17 +551,49 @@ function TransferModal({ transfer, warehouses, products, onClose, onSave }: any)
             </div>
           )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="PENDING">Pending</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Transfer Type</label>
+              <select
+                value={formData.transferType ?? 'INTERNAL'}
+                onChange={(e) => setFormData({ ...formData, transferType: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="INTERNAL">Within project</option>
+                <option value="PROJECT_TO_PROJECT">Project to project</option>
+                <option value="CENTRAL_TO_PROJECT">Central to project</option>
+                <option value="PROJECT_TO_CENTRAL">Project to central</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Transfer Date</label>
+              <input type="date" value={String(formData.date ?? new Date().toISOString()).slice(0, 10)}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Expected Receipt Date</label>
+              <input type="date" min={String(formData.date ?? new Date().toISOString()).slice(0, 10)}
+                value={String(formData.expectedReceiptDate ?? '').slice(0, 10)}
+                onChange={(e) => setFormData({ ...formData, expectedReceiptDate: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Unit of Measurement</label>
+              <input value={formData.unit ?? 'PCS'} readOnly
+                className="w-full px-3 py-2 border rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-600 dark:text-slate-300" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Transfer Reason</label>
+              <input value={formData.reason ?? ''} onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                placeholder="e.g. Material shifted to site store"
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+              <input value={formData.remarks ?? ''} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            </div>
           </div>
 
           <div className="flex space-x-2">
