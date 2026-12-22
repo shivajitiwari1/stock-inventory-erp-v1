@@ -234,7 +234,7 @@ export default function QuotationsPage() {
               ) : (
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
-                    <span>Product</span><span>Qty</span><span>Rate</span><span>Tax %</span><span className="text-right">Amount</span>
+                    <span>Product</span><span>Qty</span><span>Rate</span><span>GST %</span><span className="text-right">Amount</span>
                   </div>
                   {lines.map((l, idx) => (
                     <div key={idx} className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 items-center">

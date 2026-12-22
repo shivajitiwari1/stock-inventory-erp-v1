@@ -5,6 +5,7 @@ import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { decideApproval } from '@/services/approvalService';
+import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -13,6 +14,7 @@ const DOC_TARGETS: Record<string, { table: string; approved: string; rejected: s
   MREQ: { table: 'mreq_requests', approved: 'APPROVED', rejected: 'REJECTED' },
   PO: { table: 'purchase_orders', approved: 'APPROVED', rejected: 'REJECTED' },
   PR: { table: 'purchase_requisitions', approved: 'APPROVED', rejected: 'REJECTED' },
+  SI: { table: 'supplier_invoices', approved: 'APPROVED', rejected: 'REJECTED' },
 };
 
 /** Decide an approval: { decision: 'APPROVED' | 'REJECTED', comment? }. */
@@ -34,8 +36,26 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       const approval = rows[0];
       if (!approval) throw Object.assign(new Error('Not found'), { status: 404 });
 
-      const moduleKey=({MREQ:'mreq',PR:'pr',PO:'po',RFQ:'rfq',COUNT:'counts',GRN:'grn'} as Record<string,string>)[approval.docType];
+      const moduleKey=({MREQ:'mreq',PR:'pr',PO:'po',RFQ:'rfq',COUNT:'counts',GRN:'grn',SI:'po'} as Record<string,string>)[approval.docType];
       if(!moduleKey||!tenantContext().modules.includes(moduleKey))throw Object.assign(Error('Module unavailable'),{status:403})
+
+      // Supplier invoices must pass the 3-way match before a normal approval.
+      if (approval.docType === 'SI' && decision === 'APPROVED') {
+        const [invoice] = await conn.query<RowDataPacket[]>(
+          'SELECT grnId, createdBy FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE',
+          [approval.docId, user.companyId]
+        );
+        if (!invoice[0]) throw Object.assign(new Error('Invoice not found'), { status: 404 });
+        if (invoice[0].createdBy === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
+        if (invoice[0].grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [invoice[0].grnId, user.companyId]);
+        }
+        const match = await computeInvoiceMatch(conn, user.companyId, approval.docId);
+        if (!match.ok) {
+          throw Object.assign(new Error(`Cannot approve: ${match.blockers.map((b) => b.message).join(' ')}`), { status: 409 });
+        }
+      }
+
       const outcome = await decideApproval(conn, {
         requestId: id,
         approverId: user.id,

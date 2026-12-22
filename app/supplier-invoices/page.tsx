@@ -2,9 +2,12 @@
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiPlus, FiX, FiPaperclip, FiSearch, FiEye, FiDownload, FiTrash2 } from 'react-icons/fi';
+import { FiPlus, FiX, FiPaperclip, FiSearch, FiEye, FiDownload, FiTrash2, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
+import Link from 'next/link';
 import { useAuth } from '@/components/AuthContext';
+import { useSidebar } from '@/components/SidebarContext';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
+import { FormDatePicker, FormFileUpload, FormInput, FormSection, FormSelect } from '@/components/ui/form';
 
 interface InvRow {
   id: string; docNo: string; supplierName: string | null; invoiceNo: string | null; status: string;
@@ -12,16 +15,63 @@ interface InvRow {
   attachmentCount?: number;
 }
 interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
-interface MatchLine { productName: string; invoiceQty: number; invoiceRate: number; grnAcceptedQty: number | null; poRate: number | null; flags: string[] }
-interface InvDetail extends InvRow { items: InvItem[]; match: MatchLine[]; matchOk: boolean; subtotal: string; taxAmount: string; grnId: string | null; poId: string | null }
+interface MatchLine {
+  productId: string; productName: string; unit: string | null;
+  invoiceQty: number; invoiceRate: number; invoiceTaxPercent: number | null;
+  grnReceivedQty: number | null; grnAcceptedQty: number | null; returnedQty: number | null; previouslyInvoicedQty: number | null; remainingBillableQty: number | null;
+  poOrderedQty: number | null; poRate: number | null; poTaxPercent: number | null;
+  rateVariance: number | null; rateVariancePct: number | null; qtyVariance: number | null;
+  flags: string[];
+}
+interface MatchBlocker { code: string; message: string }
+interface MatchResult {
+  grnDocNo: string | null; grnStatus: string | null;
+  poDocNo: string | null; poStatus: string | null; poApproved: boolean;
+  ok: boolean; blockers: MatchBlocker[]; warnings: MatchBlocker[];
+  priceVarianceApproved: boolean;
+  lines: MatchLine[];
+  summary: { lineCount: number; totalInvoiceQty: number; totalRemainingQty: number; maxRateVariancePct: number };
+}
+interface InvDetail extends InvRow {
+  items: InvItem[]; matchResult: MatchResult; subtotal: string; taxAmount: string;
+  grnId: string | null; poId: string | null; createdBy?: string | null;
+  invoiceDate?: string | null; dueDate?: string | null;
+}
+interface GrnBillableLine { productId: string; productName: string; unit: string; poRate: number | null; taxPercent: number | null; grnAcceptedQty: number; returnedQty: number; previouslyInvoicedQty: number; remainingBillableQty: number }
+interface GrnLinesInfo { grn: { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null }; po: { id: string; docNo: string; status: string; approved: boolean } | null; lines: GrnBillableLine[] }
 interface Attachment { id: string; category: string; invoiceId?: string | null; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string }
 interface Option { id: string; name: string }
-interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierName: string | null; status: string }
+interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierId: string | null; supplierName: string | null; status: string }
 
 interface DraftLine { productId: string; productName: string; quantity: string; rate: string; taxPercent: string }
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
+/** DD/MM/YYYY display for date-only values (never shifts the day). */
+const fmtDate = (v?: string | null) => {
+  if (!v) return '—';
+  const s = String(v).slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+};
+const TONE: Record<string, string> = {
+  good: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  warn: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+  bad: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  neutral: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+};
+const matchBadge = (m: MatchResult | null): { label: string; tone: string } => {
+  if (!m) return { label: 'Not checked', tone: 'neutral' };
+  if (!m.grnDocNo) return { label: 'GRN Missing', tone: 'bad' };
+  if (!m.poDocNo) return { label: 'Purchase Order Missing', tone: 'bad' };
+  if (!m.poApproved) return { label: 'PO Not Approved', tone: 'bad' };
+  if (m.lines.some((l) => l.flags.includes('NO_PO_RATE'))) return { label: 'PO Rate Not Available', tone: 'bad' };
+  if (m.lines.some((l) => l.flags.includes('RATE_DIFF'))) return { label: 'Price Mismatch', tone: 'warn' };
+  if (m.lines.some((l) => l.flags.includes('QTY_OVER_GRN'))) return { label: 'Quantity Mismatch', tone: 'bad' };
+  if (!m.ok) return { label: 'Matching Failed', tone: 'bad' };
+  return { label: '3-Way Match Passed', tone: 'good' };
+};
+ 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
   SUBMITTED: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
@@ -33,11 +83,20 @@ const STATUS_STYLES: Record<string, string> = {
 const FLAG_STYLES: Record<string, string> = {
   QTY_OVER_GRN: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
   RATE_DIFF: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
+  RATE_DIFF_APPROVED: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   NO_GRN: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+  NO_PO: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
+  PO_NOT_APPROVED: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  NO_PO_RATE: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  PRODUCT_NOT_IN_GRN: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  TAX_DIFF: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
 };
 
 export default function SupplierInvoicesPage() {
-  const { canDo } = useAuth();
+  const { canDo, canView } = useAuth();
+  const { isOpen, isMobile } = useSidebar();
+  // Keep wide modals inside the content area instead of under the sidebar.
+  const overlayStyle = !isMobile ? { left: isOpen ? 288 : 84 } : undefined;
   const [rows, setRows] = useState<InvRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -94,11 +153,18 @@ export default function SupplierInvoicesPage() {
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
   const [grns, setGrns] = useState<GrnOption[]>([]);
-  const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', remarks: '' });
+  const [pos, setPos] = useState<{ id: string; docNo: string; supplierId: string | null; supplierName: string | null; status: string }[]>([]);
+  const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '' });
   const [lines, setLines] = useState<DraftLine[]>([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
   const [saving, setSaving] = useState(false);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [paymentRef, setPaymentRef] = useState('');
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [grnLinesInfo, setGrnLinesInfo] = useState<GrnLinesInfo | null>(null);
+  const [varianceReason, setVarianceReason] = useState('');
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [acting, setActing] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -131,6 +197,10 @@ export default function SupplierInvoicesPage() {
     if (!grns.length) {
       const data = await (await fetch('/api/grn?status=POSTED&pageSize=100')).json();
       setGrns(data.rows ?? []);
+    }
+    if (!pos.length) {
+      const data = await (await fetch('/api/po?pageSize=100')).json();
+      setPos((data.rows ?? []).filter((p: { status: string }) => ['APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED'].includes(p.status)));
     }
   };
 
@@ -165,20 +235,114 @@ export default function SupplierInvoicesPage() {
     } finally { setGrnDocBusyId(null); }
   };
 
-  const act = async (action: string) => {
+  const act = async (action: string, extra: Record<string, unknown> = {}) => {
     if (!detail) return;
     setMessage('');
-    const res = await fetch(`/api/supplier-invoices/${detail.id}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, paymentRef: action === 'mark-paid' ? paymentRef : undefined }),
+    setActing(action);
+    try {
+      const res = await fetch(`/api/supplier-invoices/${detail.id}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, paymentRef: action === 'mark-paid' ? paymentRef : undefined, ...extra }),
+      });
+      const data = await res.json();
+      setMessage(res.ok ? `${action}: ${data.status}` : (data.error ?? 'Action failed'));
+      if (res.ok && action === 'reject') { setRejectOpen(false); setRejectReason(''); }
+      openDetail(detail.id);
+      fetchRows();
+    } finally { setActing(null); }
+  };
+
+  const approveVariance = async () => {
+    if (!detail) return;
+    if (varianceReason.trim().length < 5) { setMessage('Enter a reason (at least 5 characters) for the price variance'); return; }
+    setActing('approve-variance');
+    try {
+      const res = await fetch(`/api/supplier-invoices/${detail.id}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'approve-variance', reason: varianceReason }),
+      });
+      const data = await res.json();
+      setMessage(res.ok ? 'Price variance approved' : (data.error ?? 'Variance approval failed'));
+      if (res.ok) setVarianceReason('');
+      openDetail(detail.id);
+    } finally { setActing(null); }
+  };
+
+  const loadGrnLines = async (grnId: string, poId?: string): Promise<GrnLinesInfo | null> => {
+    setGrnLinesInfo(null);
+    if (!grnId) return null;
+    const qs = new URLSearchParams({ grnId });
+    if (poId) qs.set('poId', poId);
+    const res = await fetch(`/api/supplier-invoices/grn-lines?${qs}`);
+    if (!res.ok) return null;
+    const data: GrnLinesInfo = await res.json();
+    setGrnLinesInfo(data);
+    return data;
+  };
+  const applyGrnLines = (info: GrnLinesInfo) => {
+    const billable = info.lines.filter((l) => l.remainingBillableQty > 0);
+    if (!billable.length) return;
+    setLines(billable.map((l) => ({
+      productId: l.productId, productName: l.productName,
+      quantity: String(l.remainingBillableQty),
+      rate: l.poRate === null ? '' : String(l.poRate),
+      taxPercent: l.taxPercent === null ? '' : String(l.taxPercent),
+    })));
+  };
+  /** Fill empty rate/tax cells from the approved PO rate (never overwrite typed values). */
+  const applyPoRates = (info: GrnLinesInfo) => {
+    setLines((prev) => prev.map((l) => {
+      const found = info.lines.find((x) => x.productId === l.productId);
+      if (!found) return l;
+      return {
+        ...l,
+        rate: l.rate || (found.poRate !== null ? String(found.poRate) : ''),
+        taxPercent: l.taxPercent || (found.taxPercent !== null ? String(found.taxPercent) : ''),
+      };
+    }));
+  };
+  const onGrnChange = async (grnId: string) => {
+    setForm((f) => ({ ...f, grnId }));
+    const untouched = lines.every((l) => !l.productId && !l.quantity && !l.rate && !l.taxPercent);
+    const info = await loadGrnLines(grnId, form.poId || undefined);
+    if (info?.po) setForm((f) => ({ ...f, poId: f.poId || info.po!.id }));
+    if (info && untouched) applyGrnLines(info);
+  };
+  const onPoChange = async (poId: string) => {
+    setForm((f) => ({ ...f, poId }));
+    if (!form.grnId) return;
+    const info = await loadGrnLines(form.grnId, poId || undefined);
+    if (info) applyPoRates(info);
+  };
+  const onLineProduct = (idx: number, productId: string) => {
+    const info = grnLinesInfo?.lines.find((l) => l.productId === productId);
+    setLines(lines.map((x, i) => i === idx ? {
+      ...x, productId, productName: info?.productName ?? x.productName,
+      rate: x.rate || (info?.poRate != null ? String(info.poRate) : ''),
+      taxPercent: x.taxPercent || (info?.taxPercent != null ? String(info.taxPercent) : ''),
+      quantity: x.quantity || (info?.remainingBillableQty ? String(info.remainingBillableQty) : ''),
+    } : x));
+  };
+
+  const validateCreate = () => {
+    const errs: Record<string, string> = {};
+    if (!form.supplierId) errs.supplierId = 'Select a supplier.';
+    if (form.invoiceDate && form.dueDate && form.dueDate < form.invoiceDate) errs.dueDate = 'Due date cannot be before the invoice date.';
+    lines.forEach((l, idx) => {
+      const touched = l.productId || l.quantity || l.rate || l.taxPercent;
+      if (!touched) return;
+      if (!l.productId) errs[`line-${idx}-product`] = 'Product is required.';
+      if (!(Number(l.quantity) > 0)) errs[`line-${idx}-qty`] = 'Quantity must be greater than 0.';
+      if (l.rate === '' || Number(l.rate) < 0) errs[`line-${idx}-rate`] = 'Rate is required.';
+      if (l.taxPercent !== '' && (Number(l.taxPercent) < 0 || Number(l.taxPercent) > 100)) errs[`line-${idx}-tax`] = 'Tax must be between 0 and 100.';
     });
-    const data = await res.json();
-    setMessage(res.ok ? `${action}: ${data.status}` : (data.error ?? 'Action failed'));
-    openDetail(detail.id);
-    fetchRows();
+    if (!lines.some((l) => l.productId && Number(l.quantity) > 0 && l.rate !== '')) errs.lines = 'Add at least one line with product, quantity and rate.';
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
   const create = async () => {
+    if (!validateCreate()) return;
     setSaving(true); setMessage('');
     try {
       const res = await fetch('/api/supplier-invoices', {
@@ -211,18 +375,21 @@ export default function SupplierInvoicesPage() {
       }
       setMessage(`Created ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}${uploadNote}`);
       setShowCreate(false);
+      setFormErrors({});
       setLines([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
-      setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', remarks: '' });
+      setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '' });
       setInvoiceFile(null);
       fetchRows();
       openDetail(data.id);
     } finally { setSaving(false); }
   };
 
-  const totalDraft = lines.reduce((s, l) => {
+  const subtotalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
+  const taxDraft = lines.reduce((s, l) => {
     const base = (Number(l.quantity) || 0) * (Number(l.rate) || 0);
-    return s + base + base * (Number(l.taxPercent) || 0) / 100;
+    return s + base * (Number(l.taxPercent) || 0) / 100;
   }, 0);
+  const totalDraft = subtotalDraft + taxDraft;
   const pages = Math.max(1, Math.ceil(total / 20));
   const totalInvoices = Object.values(statusCounts).reduce((sum, n) => sum + Number(n || 0), 0);
   const stats = [
@@ -315,7 +482,7 @@ export default function SupplierInvoicesPage() {
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.invoiceNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
-                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600">📎{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600"><FiPaperclip className="w-3.5 h-3.5" />{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                     <td className="px-4 py-2.5 text-center">
@@ -336,67 +503,117 @@ export default function SupplierInvoicesPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={() => setShowCreate(false)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Supplier Invoice</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
             </div>
-            <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <select value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} className={input}>
-                  <option value="">Supplier…</option>
-                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-                <input placeholder="Supplier bill no" value={form.invoiceNo} onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })} className={input} />
-                <input type="date" value={form.invoiceDate} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} className={input} />
-                <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className={input} />
-                <select value={form.grnId} onChange={(e) => setForm({ ...form, grnId: e.target.value })} className={input}>
-                  <option value="">Link GRN (for matching)…</option>
-                  {grns.map((g) => <option key={g.id} value={g.id}>{g.mrnNo ?? g.docNo}</option>)}
-                </select>
-                <div className="flex flex-wrap items-center gap-2 md:col-span-2">
-                  <label className={`${input} flex cursor-pointer items-center gap-2 ${!form.grnId ? 'opacity-50' : ''}`} title={form.grnId ? 'Attach the supplier invoice document' : 'Link a GRN first'}>
-                    {invoiceFile ? invoiceFile.name : 'Attach document (PDF / image)'}
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="hidden" disabled={!form.grnId}
-                      onChange={(e) => { setInvoiceFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                  </label>
-                  <label className={`${input} flex w-auto cursor-pointer items-center gap-2 ${!form.grnId ? 'opacity-50' : ''}`} title={form.grnId ? 'Capture the document with the camera' : 'Link a GRN first'}>
-                    Take photo
-                    <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!form.grnId}
-                      onChange={(e) => { setInvoiceFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                  </label>
-                  {invoiceFile && <button onClick={() => setInvoiceFile(null)} className="text-xs text-red-500 hover:underline">remove</button>}
-                  {!form.grnId && <span className="text-[11px] text-gray-400">Link a GRN to attach the document.</span>}
+            <div className="px-5 py-4 space-y-4">
+              <FormSection title="Invoice details">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <FormSelect label="Supplier" required value={form.supplierId} error={formErrors.supplierId}
+                    onChange={(e) => setForm({ ...form, supplierId: e.target.value, grnId: '', poId: '' })}>
+                    <option value="">Select supplier…</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </FormSelect>
+                  <FormInput label="Supplier Invoice Number" placeholder="e.g. 54322"
+                    helper="The bill number printed on the supplier's invoice."
+                    value={form.invoiceNo} onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })} />
+                  <FormInput label="Remarks" placeholder="Optional note"
+                    value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+                  <FormDatePicker label="Invoice Date" helper="DD/MM/YYYY · date printed on the supplier invoice"
+                    max={form.dueDate || undefined}
+                    value={form.invoiceDate} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+                  <FormDatePicker label="Payment Due Date" helper="DD/MM/YYYY · cannot be before the invoice date"
+                    min={form.invoiceDate || undefined} error={formErrors.dueDate}
+                    value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+                  <FormSelect label="Linked GRN" value={form.grnId} onChange={(e) => onGrnChange(e.target.value)}
+                    helper={form.supplierId ? 'Only posted GRNs of the selected supplier are listed. Selecting a GRN prefills billable lines.' : 'Select a supplier first to narrow the GRN list.'}>
+                    <option value="">No GRN linked</option>
+                    {grns.filter((g) => !form.supplierId || g.supplierId === form.supplierId).map((g) => (
+                      <option key={g.id} value={g.id}>{g.mrnNo ?? g.docNo}{g.supplierName ? ` · ${g.supplierName}` : ''}</option>
+                    ))}
+                  </FormSelect>
+                  <FormSelect label="Linked Purchase Order" value={form.poId} onChange={(e) => onPoChange(e.target.value)}
+                    helper="Approved or issued POs of the selected supplier. Defaults from the linked GRN. Unapproved PO rates are never used for matching.">
+                    <option value="">No purchase order linked</option>
+                    {pos.filter((p) => !form.supplierId || p.supplierId === form.supplierId).map((p) => (
+                      <option key={p.id} value={p.id}>{p.docNo}{p.supplierName ? ` · ${p.supplierName}` : ''} ({p.status})</option>
+                    ))}
+                  </FormSelect>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <FormFileUpload label="Invoice Attachment" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={!form.grnId}
+                      helper={form.grnId ? 'PDF or image, max 15 MB. Stored with this invoice.' : 'Link a GRN to attach the invoice document.'}
+                      file={invoiceFile} onFile={setInvoiceFile} />
+                  </div>
                 </div>
-                <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
-              </div>
+              </FormSection>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs uppercase tracking-wide text-gray-400">Lines</p>
+              {grnLinesInfo && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-200">
+                  <p>
+                    GRN {grnLinesInfo.grn.docNo} · {grnLinesInfo.po ? <>PO {grnLinesInfo.po.docNo} ({grnLinesInfo.po.status}{grnLinesInfo.po.approved ? '' : ' · rate not approved'})</> : 'No purchase order linked'}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span>{grnLinesInfo.lines.filter((l) => l.remainingBillableQty > 0).length} billable product(s) remaining.</span>
+                    <button type="button" onClick={() => applyGrnLines(grnLinesInfo)} className="rounded border border-blue-300 px-2 py-0.5 font-semibold hover:bg-blue-100 dark:border-blue-400/30 dark:hover:bg-blue-500/20">Prefill from GRN</button>
+                  </div>
+                </div>
+              )}
+
+              <FormSection title="Line items" description="Product, quantity and rate are required. Rates default to the approved PO rate when the product exists on the linked GRN.">
+                <div className="overflow-x-auto">
+                  <div className="min-w-[640px] space-y-2">
+                    <div className="grid grid-cols-[1fr_90px_110px_80px_100px_28px] gap-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                      <span>Product *</span><span>Quantity *</span><span>Unit Rate (₹) *</span><span>GST %</span><span className="text-right">Line Total (₹)</span><span />
+                    </div>
+                    {lines.map((l, idx) => {
+                      const lineAmount = (Number(l.quantity) || 0) * (Number(l.rate) || 0);
+                      return (
+                        <div key={idx} className="grid grid-cols-[1fr_90px_110px_80px_100px_28px] items-start gap-2">
+                          <div className="min-w-0">
+                            <select aria-label={`Product for line ${idx + 1} (required)`} value={l.productId} onChange={(e) => onLineProduct(idx, e.target.value)} className={`${input} w-full`}>
+                              <option value="">Select product…</option>
+                              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </select>
+                            {formErrors[`line-${idx}-product`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-product`]}</p>}
+                          </div>
+                          <div>
+                            <input aria-label={`Quantity for line ${idx + 1} (required)`} type="number" min="0.0001" step="any" placeholder="Qty" value={l.quantity}
+                              onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={`${input} w-full`} />
+                            {formErrors[`line-${idx}-qty`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-qty`]}</p>}
+                          </div>
+                          <div>
+                            <input aria-label={`Unit rate for line ${idx + 1} (required)`} type="number" min="0" step="any" placeholder="Rate" value={l.rate}
+                              onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={`${input} w-full`} />
+                            {formErrors[`line-${idx}-rate`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-rate`]}</p>}
+                          </div>
+                          <div>
+                            <input aria-label={`GST percent for line ${idx + 1}`} type="number" min="0" max="100" step="any" placeholder="GST %" value={l.taxPercent}
+                              onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={`${input} w-full`} />
+                            {formErrors[`line-${idx}-tax`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-tax`]}</p>}
+                          </div>
+                          <div className="pt-2 text-right text-sm tabular-nums text-gray-700 dark:text-slate-300">{lineAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</div>
+                          <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded" aria-label={`Remove line ${idx + 1}`}><FiX /></button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button onClick={() => setLines([...lines, { productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }])}
                     className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
+                  {formErrors.lines && <p className="text-xs text-red-500">{formErrors.lines}</p>}
                 </div>
-                {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_80px_80px_70px_32px] gap-2 items-center">
-                    <select value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input}>
-                      <option value="">Product…</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
-                    <input type="number" min="0" step="any" placeholder="Qty" value={l.quantity}
-                      onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
-                    <input type="number" min="0" step="any" placeholder="Rate" value={l.rate}
-                      onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={input} />
-                    <input type="number" min="0" step="any" placeholder="Tax %" value={l.taxPercent}
-                      onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={input} />
-                    <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
-                  </div>
-                ))}
-                <p className="text-right text-sm font-semibold text-gray-800 dark:text-slate-200">Total incl. tax: ₹{totalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
-              </div>
+                <div className="flex flex-col items-end gap-0.5 border-t border-gray-100 pt-2 text-sm dark:border-slate-700">
+                  <p className="text-gray-500 dark:text-slate-400">Subtotal: <span className="font-medium text-gray-800 dark:text-slate-200">₹{subtotalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></p>
+                  <p className="text-gray-500 dark:text-slate-400">GST amount: <span className="font-medium text-gray-800 dark:text-slate-200">₹{taxDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></p>
+                  <p className="font-semibold text-gray-800 dark:text-slate-200">Total Amount Including GST (₹): ₹{totalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+                </div>
+              </FormSection>
             </div>
-            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+            <div className="sticky bottom-0 bg-white dark:bg-slate-800 px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
               <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Invoice'}</button>
             </div>
@@ -404,88 +621,217 @@ export default function SupplierInvoicesPage() {
         </div>
       )}
 
-      {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100">{detail.docNo}</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.invoiceNo ? ` · Bill ${detail.invoiceNo}` : ''}</p>
+      {detail && (() => {
+        const m = detail.matchResult;
+        const badge = matchBadge(m ?? null);
+        const hasRateDiff = Boolean(m?.lines.some((l) => l.flags.includes('RATE_DIFF')));
+        return (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-2 sm:p-4" style={overlayStyle} onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-[1600px] h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            {/* Sticky header */}
+            <div className="shrink-0 border-b border-gray-200 dark:border-slate-700 px-4 sm:px-5 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="flex flex-wrap items-center gap-2 font-bold text-gray-800 dark:text-slate-100">
+                    {detail.docNo}
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? ''}`}>{detail.status}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${TONE[badge.tone]}`}>{badge.label}</span>
+                  </h2>
+                  <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.invoiceNo ? ` · Supplier invoice ${detail.invoiceNo}` : ''}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {detail.status === 'DRAFT' && canDo('po', 'edit') && (
+                    <button onClick={() => act('submit')} disabled={acting !== null}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg disabled:opacity-50">
+                      {acting === 'submit' ? 'Submitting…' : 'Submit'}
+                    </button>
+                  )}
+                  {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (
+                    <>
+                      <button onClick={() => act('approve')} disabled={acting !== null || !m?.ok} title={m?.ok ? 'Approve invoice' : 'Matching must pass before approval'}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">
+                        {acting === 'approve' ? 'Approving…' : 'Approve'}
+                      </button>
+                      <button onClick={() => setRejectOpen(true)} disabled={acting !== null}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">
+                        Reject
+                      </button>
+                    </>
+                  )}
+                  {detail.status === 'APPROVED' && canDo('po', 'approve') && (
+                    <span className="flex items-center gap-2">
+                      <input aria-label="Payment reference" placeholder="Payment reference" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} className={`${input} py-1 w-44`} />
+                      <button onClick={() => act('mark-paid')} disabled={!paymentRef.trim() || acting !== null} className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg disabled:opacity-50">Mark paid</button>
+                    </span>
+                  )}
+                  <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
+                </div>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              {message && <p className="mt-2 rounded-lg bg-gray-50 px-3 py-1.5 text-sm text-gray-700 dark:bg-slate-700/50 dark:text-slate-200">{message}</p>}
             </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? ''}`}>{detail.status}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${detail.matchOk ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'}`}>
-                  {detail.matchOk ? '3-way match OK' : 'Match exceptions'}
-                </span>
-                {detail.status === 'DRAFT' && canDo('po', 'edit') && (
-                  <button onClick={() => act('submit')} className="px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg">Submit</button>
-                )}
-                {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (
-                  <>
-                    <button onClick={() => act('approve')} className="px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg">Approve</button>
-                    <button onClick={() => act('reject')} className="px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg">Reject</button>
-                  </>
-                )}
-                {detail.status === 'APPROVED' && canDo('po', 'approve') && (
-                  <span className="flex items-center gap-2">
-                    <input placeholder="Payment reference" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} className={`${input} py-1 w-44`} />
-                    <button onClick={() => act('mark-paid')} disabled={!paymentRef.trim()} className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg disabled:opacity-50">Mark paid</button>
-                  </span>
-                )}
+
+            {/* Scrollable content */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
+              {/* Invoice identity */}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Internal Invoice No</p><p className="mt-0.5 font-semibold text-gray-800 dark:text-slate-200">{detail.docNo}</p></div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Supplier Name</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{detail.supplierName ?? '—'}</p></div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Supplier Invoice No</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{detail.invoiceNo ?? '—'}</p></div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Invoice Date</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{fmtDate(detail.invoiceDate)}</p></div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Payment Due Date</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{fmtDate(detail.dueDate)}</p></div>
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Linked Purchase Order</p>
+                  {detail.poId && canView('po') ? (
+                    <Link href="/po" className="mt-0.5 inline-block font-medium text-blue-600 hover:underline dark:text-blue-400" title="Open purchase orders">{m?.poDocNo ?? detail.poId}</Link>
+                  ) : <p className="mt-0.5 text-gray-800 dark:text-slate-200">Purchase Order Not Linked</p>}
+                  {m?.poStatus && <p className="text-[11px] text-gray-400">{m.poStatus}{m.poApproved ? '' : ' · rate not approved'}</p>}
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Linked GRN</p>
+                  {detail.grnId && canView('grn') ? (
+                    <Link href="/grn" className="mt-0.5 inline-block font-medium text-blue-600 hover:underline dark:text-blue-400" title="Open goods receipt notes">{m?.grnDocNo ?? detail.grnId}</Link>
+                  ) : <p className="mt-0.5 text-gray-800 dark:text-slate-200">GRN Not Linked</p>}
+                  {m?.grnStatus && <p className="text-[11px] text-gray-400">{m.grnStatus}</p>}
+                </div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Invoice Status</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{detail.status}</p></div>
+                <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Matching Status</p><p className={`mt-0.5 font-semibold ${badge.tone === 'good' ? 'text-green-600' : badge.tone === 'warn' ? 'text-amber-600' : 'text-red-600'}`}>{badge.label}</p></div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 text-sm">
-                <div><p className="text-[10px] uppercase text-gray-400">Subtotal</p><p className="font-semibold">₹{Number(detail.subtotal).toLocaleString('en-IN')}</p></div>
-                <div><p className="text-[10px] uppercase text-gray-400">Tax</p><p className="font-semibold">₹{Number(detail.taxAmount).toLocaleString('en-IN')}</p></div>
-                <div><p className="text-[10px] uppercase text-gray-400">Total</p><p className="font-semibold">₹{Number(detail.totalAmount).toLocaleString('en-IN')}</p></div>
+              {/* Totals */}
+              <div className="grid grid-cols-3 gap-3 rounded-xl border border-gray-100 p-3 text-sm dark:border-slate-700">
+                <div><p className="text-[10px] uppercase text-gray-400">Subtotal (₹)</p><p className="font-semibold text-gray-800 dark:text-slate-200">₹{Number(detail.subtotal).toLocaleString('en-IN')}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">GST Amount (₹)</p><p className="font-semibold text-gray-800 dark:text-slate-200">₹{Number(detail.taxAmount).toLocaleString('en-IN')}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">Total Including GST (₹)</p><p className="font-semibold text-gray-800 dark:text-slate-200">₹{Number(detail.totalAmount).toLocaleString('en-IN')}</p></div>
               </div>
 
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Qty</th><th className="py-1.5 text-center">Rate</th><th className="py-1.5 text-center">Tax %</th><th className="py-1.5 text-center">Amount</th></tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-                  {detail.items.map((i) => (
-                    <tr key={i.id}>
-                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-center">{Number(i.quantity)}</td>
-                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
-                      <td className="py-1.5 text-center">{i.taxPercent == null ? '—' : Number(i.taxPercent)}</td>
-                      <td className="py-1.5 text-center">{Number(i.amount).toFixed(2)}</td>
+              {/* Invoice lines */}
+              <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-slate-700">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-slate-700/60 dark:text-slate-400">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Product Name</th>
+                      <th className="px-3 py-2 text-center">Unit of Measurement</th>
+                      <th className="px-3 py-2 text-center">Current Invoice Quantity</th>
+                      <th className="px-3 py-2 text-center">Supplier Invoice Rate (₹)</th>
+                      <th className="px-3 py-2 text-center">GST (%)</th>
+                      <th className="px-3 py-2 text-center">Line Total (₹)</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">PO-GRN-Invoice matching</h3>
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                    <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Inv qty</th><th className="py-1.5 text-center">GRN accepted</th><th className="py-1.5 text-center">Inv rate</th><th className="py-1.5 text-center">PO rate</th><th className="py-1.5">Flags</th></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-                    {detail.match.map((m, idx) => (
-                      <tr key={idx}>
-                        <td className="py-1.5 text-gray-700 dark:text-slate-300">{m.productName}</td>
-                        <td className="py-1.5 text-center">{m.invoiceQty}</td>
-                        <td className="py-1.5 text-center">{m.grnAcceptedQty ?? '—'}</td>
-                        <td className="py-1.5 text-center">{m.invoiceRate.toFixed(2)}</td>
-                        <td className="py-1.5 text-center">{m.poRate ?? '—'}</td>
-                        <td className="py-1.5">
-                          <span className="flex flex-wrap gap-1">
-                            {m.flags.length === 0 ? <span className="text-green-600 text-xs font-semibold">OK</span>
-                              : m.flags.map((f) => <span key={f} className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${FLAG_STYLES[f] ?? ''}`}>{f.replace(/_/g, ' ')}</span>)}
-                          </span>
-                        </td>
+                    {detail.items.map((i) => (
+                      <tr key={i.id}>
+                        <td className="px-3 py-2 text-gray-700 dark:text-slate-300">{i.productName}</td>
+                        <td className="px-3 py-2 text-center">{i.unit || '—'}</td>
+                        <td className="px-3 py-2 text-center">{Number(i.quantity)}</td>
+                        <td className="px-3 py-2 text-center">{Number(i.rate).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-center">{i.taxPercent == null ? '—' : Number(i.taxPercent)}</td>
+                        <td className="px-3 py-2 text-center">{Number(i.amount).toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
+              {/* 3-way matching */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-gray-800 dark:text-slate-200">PO-GRN-Invoice 3-Way Matching</h3>
+                  <span className="text-xs text-gray-400">Remaining billable = GRN accepted − returns − previously invoiced</span>
+                </div>
+
+                {m && (
+                  <div className={`rounded-xl border px-4 py-3 ${m.ok ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-400/20 dark:bg-emerald-500/10' : 'border-red-200 bg-red-50 dark:border-red-400/20 dark:bg-red-500/10'}`}>
+                    <p className={`flex items-center gap-2 text-sm font-semibold ${m.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`}>
+                      {m.ok ? <FiCheckCircle /> : <FiAlertTriangle />} {m.ok ? '3-Way Match Passed' : 'Normal approval is blocked'}
+                    </p>
+                    {!m.ok && (
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-red-700 dark:text-red-300">
+                        {m.blockers.filter((b, i, arr) => arr.findIndex((x) => x.code === b.code && x.message === b.message) === i).map((b, i) => <li key={`${b.code}-${i}`}>{b.message}</li>)}
+                      </ul>
+                    )}
+                    {m.warnings.length > 0 && (
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-700 dark:text-amber-300">
+                        {m.warnings.map((w, i) => <li key={`${w.code}-${i}`}>{w.message}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                {hasRateDiff && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-400/20 dark:bg-amber-500/10">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300"><FiAlertTriangle /> Price mismatch - normal approval is blocked</p>
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">The supplier&apos;s invoice rate is never changed. A separately authorized approver can accept the variance with a recorded reason, or the PO can be amended.</p>
+                    {canDo('po', 'approve') && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input value={varianceReason} onChange={(e) => setVarianceReason(e.target.value)} aria-label="Reason for price variance approval"
+                          placeholder="Reason for accepting the price variance" className={`${input} min-w-52 flex-1`} />
+                        <button onClick={approveVariance} disabled={acting !== null}
+                          className="px-3 py-1.5 text-xs font-semibold bg-amber-600 text-white rounded-lg disabled:opacity-50">
+                          {acting === 'approve-variance' ? 'Approving…' : 'Approve price variance'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {m?.priceVarianceApproved && (
+                  <p className="flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"><FiCheckCircle /> A price variance approval is recorded for this invoice.</p>
+                )}
+
+                <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-slate-700">
+                  <table className="w-full min-w-[1100px] text-sm">
+                    <thead className="text-[11px] text-gray-500 dark:text-slate-400">
+                      <tr className="bg-gray-50 dark:bg-slate-700/60">
+                        <th rowSpan={2} className="whitespace-nowrap px-3 py-2 text-left">Product Name</th>
+                        <th rowSpan={2} className="whitespace-nowrap px-3 py-2 text-left">UoM</th>
+                        <th colSpan={7} className="whitespace-nowrap border-l border-gray-200 px-3 py-2 text-center dark:border-slate-600">Quantities</th>
+                        <th colSpan={3} className="whitespace-nowrap border-l border-gray-200 px-3 py-2 text-center dark:border-slate-600">Rates (₹)</th>
+                        <th rowSpan={2} className="whitespace-nowrap px-3 py-2 text-left">Matching Status</th>
+                      </tr>
+                      <tr className="bg-gray-50 dark:bg-slate-700/60">
+                        {['PO Quantity', 'GRN Received Quantity', 'GRN Accepted Quantity', 'Previously Invoiced Quantity', 'Available Quantity for Billing', 'Current Invoice Quantity', 'Remaining Quantity After Invoice'].map((h) => (
+                          <th key={h} className="whitespace-nowrap px-3 py-2 text-center font-medium">{h}</th>
+                        ))}
+                        <th className="whitespace-nowrap border-l border-gray-200 px-3 py-2 text-center font-medium dark:border-slate-600">Approved Purchase Order Rate</th>
+                        <th className="whitespace-nowrap px-3 py-2 text-center font-medium">Supplier Invoice Rate</th>
+                        <th className="whitespace-nowrap px-3 py-2 text-center font-medium">Rate Difference</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                      {(m?.lines ?? []).map((l) => {
+                        const remainingAfter = (l.remainingBillableQty ?? 0) - l.invoiceQty;
+                        const rateBad = l.flags.includes('RATE_DIFF');
+                        const qtyBad = l.flags.includes('QTY_OVER_GRN');
+                        return (
+                          <tr key={l.productId}>
+                            <td className="px-3 py-2 text-gray-700 dark:text-slate-300">{l.productName}</td>
+                            <td className="px-3 py-2 text-gray-600 dark:text-slate-400">{l.unit ?? '—'}</td>
+                            <td className="px-3 py-2 text-center">{l.poOrderedQty ?? <span className="text-gray-400">Not linked</span>}</td>
+                            <td className="px-3 py-2 text-center">{l.grnReceivedQty ?? <span className="text-gray-400">Not linked</span>}</td>
+                            <td className="px-3 py-2 text-center">{l.grnAcceptedQty ?? <span className="text-gray-400">Not linked</span>}</td>
+                            <td className="px-3 py-2 text-center">{l.previouslyInvoicedQty ?? '—'}</td>
+                            <td className="px-3 py-2 text-center font-medium">{l.remainingBillableQty ?? '—'}</td>
+                            <td className="px-3 py-2 text-center">{l.invoiceQty}</td>
+                            <td className={`px-3 py-2 text-center font-medium ${remainingAfter < 0 ? 'text-red-600' : ''}`}>{remainingAfter}</td>
+                            <td className="px-3 py-2 text-center">{l.poRate ?? <span className="text-gray-400">Not available</span>}</td>
+                            <td className="px-3 py-2 text-center">{l.invoiceRate.toFixed(2)}</td>
+                            <td className={`px-3 py-2 text-center font-medium ${rateBad ? 'text-red-600' : l.rateVariance ? 'text-amber-600' : ''}`}>{l.rateVariance ?? '—'}</td>
+                            <td className="px-3 py-2">
+                              {l.flags.length === 0
+                                ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600"><FiCheckCircle /> OK</span>
+                                : <span className="flex flex-wrap gap-1">
+                                    {l.flags.map((f) => <span key={f} className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${FLAG_STYLES[f] ?? (f.includes('APPROVED') ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300')}`}>{f.replace(/_/g, ' ')}</span>)}
+                                    {qtyBad && <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">QTY OVER</span>}
+                                  </span>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Documents */}
               <DocumentUploader
                 title="Supporting Documents"
                 documents={invoiceDocs}
@@ -494,9 +840,7 @@ export default function SupplierInvoicesPage() {
                 category={docCategory}
                 onCategoryChange={setDocCategory}
                 categories={[{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'PO_COPY',label:'PO Copy'},{value:'PAYMENT_PROOF',label:'Payment Proof'},{value:'OTHER',label:'Other'}]}
-// @ts-ignore
                 onUpload={uploadInvoiceDocs}
-// @ts-ignore
                 onDelete={deleteInvoiceDoc}
                 uploading={docUploading}
                 busyId={docBusyId}
@@ -507,7 +851,7 @@ export default function SupplierInvoicesPage() {
                     <FiPaperclip /> Invoice Documents ({detailAttachments.length})
                   </h3>
                   {detailAttachments.length === 0 ? (
-                    <p className="text-sm text-gray-400">No invoice documents attached to the linked GRN.</p>
+                    <p className="text-sm text-gray-400">No invoice documents attached to this invoice.</p>
                   ) : (
                     <ul className="space-y-1">
                       {detailAttachments.map((a) => (
@@ -533,6 +877,26 @@ export default function SupplierInvoicesPage() {
                   {grnDocError && <p className="text-xs text-red-600 mt-1">{grnDocError}</p>}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+        );
+      })()}
+
+      {rejectOpen && detail && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" style={overlayStyle} onClick={() => !acting && setRejectOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-gray-900 dark:text-slate-100">Reject {detail.docNo}</h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">A reason is mandatory. It is recorded with the approval history and shown to the creator.</p>
+            <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={3} aria-label="Rejection reason"
+              placeholder="e.g. Rate differs from the approved PO rate; recheck the supplier bill."
+              className="mt-3 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setRejectOpen(false)} disabled={acting === 'reject'} className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200">Cancel</button>
+              <button onClick={() => act('reject', { comment: rejectReason })} disabled={rejectReason.trim().length < 3 || acting === 'reject'}
+                className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+                {acting === 'reject' ? 'Rejecting…' : 'Reject invoice'}
+              </button>
             </div>
           </div>
         </div>

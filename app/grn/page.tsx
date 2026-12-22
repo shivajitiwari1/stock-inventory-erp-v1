@@ -271,18 +271,30 @@ export default function GrnPage() {
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <select value={selectedPo} onChange={(e) => selectPo(e.target.value)} className={input}>
-                  <option value="">Against PO…</option>
-                  {pos.map((p) => <option key={p.id} value={p.id}>{p.docNo} - {p.supplierName}</option>)}
-                </select>
-                <select value={header.warehouseId} onChange={(e) => setHeader({ ...header, warehouseId: e.target.value })} className={input}>
-                  <option value="">Select warehouse…</option>
-                  {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-                <input type="date" value={header.receiptDate} onChange={(e) => setHeader({ ...header, receiptDate: e.target.value })} className={input} />
-                <input placeholder="Bill No" value={header.billNo} onChange={(e) => setHeader({ ...header, billNo: e.target.value })} className={input} />
-                <input placeholder="Challan No" value={header.challanNo} onChange={(e) => setHeader({ ...header, challanNo: e.target.value })} className={input} />
-                <input placeholder="Vehicle No" value={header.vehicleNo} onChange={(e) => setHeader({ ...header, vehicleNo: e.target.value })} className={input} />
+                <label className="erp-field"><span>Purchase Order</span>
+                  <select value={selectedPo} onChange={(e) => selectPo(e.target.value)} className={input}>
+                    <option value="">Against PO…</option>
+                    {pos.map((p) => <option key={p.id} value={p.id}>{p.docNo} - {p.supplierName}</option>)}
+                  </select>
+                </label>
+                <label className="erp-field"><span>Warehouse *</span>
+                  <select value={header.warehouseId} onChange={(e) => setHeader({ ...header, warehouseId: e.target.value })} className={input}>
+                    <option value="">Select warehouse…</option>
+                    {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </label>
+                <label className="erp-field"><span>Receipt Date</span>
+                  <input type="date" value={header.receiptDate} onChange={(e) => setHeader({ ...header, receiptDate: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Bill No</span>
+                  <input placeholder="Supplier bill number" value={header.billNo} onChange={(e) => setHeader({ ...header, billNo: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Challan No</span>
+                  <input placeholder="Delivery challan number" value={header.challanNo} onChange={(e) => setHeader({ ...header, challanNo: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Vehicle No</span>
+                  <input placeholder="e.g. GJ01AB1234" value={header.vehicleNo} onChange={(e) => setHeader({ ...header, vehicleNo: e.target.value })} className={input} />
+                </label>
               </div>
 
               {draftLines.length === 0 ? (
@@ -297,10 +309,10 @@ export default function GrnPage() {
                       <span className="text-sm text-gray-700 dark:text-slate-300 truncate">{l.productName} <span className="text-gray-400">({l.unit})</span></span>
                       <span className="text-sm text-gray-500 text-right">{l.orderedQty}</span>
                       <span className="text-sm text-gray-500 text-right">{l.prevReceived}</span>
-                      <input type="number" min="0" step="any" value={l.receivedQty} onChange={(e) => setLine(idx, 'receivedQty', e.target.value)} className={input} />
-                      <input type="number" min="0" step="any" value={l.acceptedQty} onChange={(e) => setLine(idx, 'acceptedQty', e.target.value)} className={input} />
-                      <input type="number" min="0" step="any" value={l.rejectedQty} onChange={(e) => setLine(idx, 'rejectedQty', e.target.value)} className={input} />
-                      <input type="number" min="0" step="any" value={l.damagedQty} onChange={(e) => setLine(idx, 'damagedQty', e.target.value)} className={input} />
+                      <input aria-label={`Received quantity for ${l.productName}`} type="number" min="0" step="any" value={l.receivedQty} onChange={(e) => setLine(idx, 'receivedQty', e.target.value)} className={input} />
+                      <input aria-label={`Accepted quantity for ${l.productName}`} type="number" min="0" step="any" value={l.acceptedQty} onChange={(e) => setLine(idx, 'acceptedQty', e.target.value)} className={input} />
+                      <input aria-label={`Rejected quantity for ${l.productName}`} type="number" min="0" step="any" value={l.rejectedQty} onChange={(e) => setLine(idx, 'rejectedQty', e.target.value)} className={input} />
+                      <input aria-label={`Damaged quantity for ${l.productName}`} type="number" min="0" step="any" value={l.damagedQty} onChange={(e) => setLine(idx, 'damagedQty', e.target.value)} className={input} />
                     </div>
                   ))}
                 </div>

@@ -63,22 +63,25 @@ export default function ApprovalsPage() {
     return () => clearTimeout(t);
   }, [fetchRows]);
 
-  const decide = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
-    const comment = decision === 'REJECTED' ? (window.prompt('Reason for rejection (required):') ?? '') : (window.prompt('Comment (optional):') ?? '');
-    if (decision === 'REJECTED' && !comment.trim()) {
-      setMessage('Rejection comment is required.');
-      return;
-    }
+  const [decision, setDecision] = useState<{ id: string; decision: 'APPROVED' | 'REJECTED' } | null>(null);
+  const [comment, setComment] = useState('');
+
+  const requestDecision = (id: string, d: 'APPROVED' | 'REJECTED') => { setComment(''); setDecision({ id, decision: d }); };
+  const confirmDecision = async () => {
+    if (!decision) return;
+    if (decision.decision === 'REJECTED' && !comment.trim()) { setMessage('Rejection reason is required.'); return; }
+    const { id, decision: d } = decision;
     setBusyId(id);
     setMessage('');
     try {
       const res = await fetch(`/api/approvals/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, comment: comment.trim() || undefined }),
+        body: JSON.stringify({ decision: d, comment: comment.trim() || undefined }),
       });
       const data = await res.json();
-      setMessage(res.ok ? `Approval ${decision.toLowerCase()}: ${data.status}` : (data.error ?? 'Action failed'));
+      setMessage(res.ok ? `Approval ${d.toLowerCase()}: ${data.status}` : (data.error ?? 'Action failed'));
+      setDecision(null);
       fetchRows();
     } finally {
       setBusyId('');
@@ -151,11 +154,11 @@ export default function ApprovalsPage() {
                     <td className="px-4 py-2.5">
                       {r.status === 'PENDING' && canDo('approvals', 'approve') && (
                         <div className="flex justify-end gap-2">
-                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'APPROVED')} title="Approve" aria-label="Approve"
+                          <button disabled={busyId === r.id} onClick={() => requestDecision(r.id, 'APPROVED')} title="Approve" aria-label="Approve"
                             className="p-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-50">
                             <FiCheck />
                           </button>
-                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'REJECTED')} title="Reject" aria-label="Reject"
+                          <button disabled={busyId === r.id} onClick={() => requestDecision(r.id, 'REJECTED')} title="Reject" aria-label="Reject"
                             className="p-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">
                             <FiX />
                           </button>
@@ -175,6 +178,30 @@ export default function ApprovalsPage() {
           </div>
         </div>
       </div>
+
+      {decision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!busyId) setDecision(null); }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-gray-900 dark:text-slate-100">{decision.decision === 'APPROVED' ? 'Approve request' : 'Reject request'}</h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
+              {decision.decision === 'APPROVED'
+                ? 'A comment is optional. Supplier invoices are re-checked against the PO, GRN and previous invoices on the server.'
+                : 'A rejection reason is mandatory. It is stored in the approval history.'}
+            </p>
+            <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)}
+              aria-label={decision.decision === 'APPROVED' ? 'Approval comment' : 'Rejection reason'}
+              placeholder={decision.decision === 'APPROVED' ? 'Comment (optional)' : 'Reason for rejection'}
+              className="mt-3 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setDecision(null)} disabled={!!busyId} className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200">Cancel</button>
+              <button onClick={confirmDecision} disabled={!!busyId || (decision.decision === 'REJECTED' && !comment.trim())}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 ${decision.decision === 'APPROVED' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}>
+                {busyId ? 'Working…' : decision.decision === 'APPROVED' ? 'Approve' : 'Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

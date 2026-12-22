@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import ExcelJS from 'exceljs';
 import { FiAlertTriangle, FiCheckCircle, FiDatabase, FiFilePlus, FiRefreshCw, FiUploadCloud, FiX } from 'react-icons/fi';
@@ -124,11 +124,11 @@ export default function DmrImportPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!sheet) return;
-    setMapping(defaultMapping(sheet.headers));
-    setPreview(null);
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const switchSheet = (i: number) => {
+    setActive(i);
+    const s = sheets[i];
+    if (s) { setMapping(defaultMapping(s.headers)); setPreview(null); }
+  };
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -239,7 +239,7 @@ export default function DmrImportPage() {
         <>
           {sheets.length > 1 && (
             <div className="erp-segmented">
-              {sheets.map((s, i) => <button key={s.name} onClick={() => setActive(i)} className={`erp-seg ${i === active ? 'erp-seg-active' : ''}`}>{s.name} <span className="rounded-full bg-black/10 px-1.5 text-[10.5px] dark:bg-white/10">{s.rows}</span></button>)}
+              {sheets.map((s, i) => <button key={s.name} onClick={() => switchSheet(i)} className={`erp-seg ${i === active ? 'erp-seg-active' : ''}`}>{s.name} <span className="rounded-full bg-black/10 px-1.5 text-[10.5px] dark:bg-white/10">{s.rows}</span></button>)}
             </div>
           )}
 

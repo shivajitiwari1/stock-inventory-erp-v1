@@ -1,24 +1,18 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { RowDataPacket } from '@/lib/sql-types';
-import { d1Query, withTransaction } from '@/lib/d1';
+import { d1Query, d1Run, getPool, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
+import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
+import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-interface MatchLine {
-  productId: string; productName: string; invoiceQty: number; invoiceRate: number;
-  grnAcceptedQty: number | null; poRate: number | null;
-  flags: string[];
-}
+const newId = (p: string) => `${p}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
-/**
- * Detail with PO-GRN-Invoice matching:
- * - QTY_OVER_GRN  invoice quantity exceeds GRN accepted quantity
- * - RATE_DIFF     invoice rate differs from PO rate by more than 1%
- * - NO_GRN        no GRN linked, quantities cannot be matched
- */
+/** Invoice detail with the full PO-GRN-Invoice 3-way match. */
 async function runGET(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
@@ -28,45 +22,22 @@ async function runGET(request: NextRequest, context: RouteContext) {
     const [header] = await d1Query<RowDataPacket>('SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!header) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const items = await d1Query<RowDataPacket>('SELECT * FROM supplier_invoice_items WHERE invoiceId = ? ORDER BY productName', [id]);
+    const matchResult = await computeInvoiceMatch(getPool(), user.companyId, id);
 
-    const grnAccepted = new Map<string, number>();
-    if (header.grnId) {
-      const grnLines = await d1Query<RowDataPacket>(
-        'SELECT productId, SUM(acceptedQty) AS accepted FROM grn_items WHERE grnId = ? GROUP BY productId', [header.grnId]
-      );
-      for (const g of grnLines) grnAccepted.set(g.productId, Number(g.accepted));
-    }
-    const poRates = new Map<string, number>();
-    if (header.poId) {
-      const poLines = await d1Query<RowDataPacket>('SELECT productId, rate FROM purchase_order_items WHERE poId = ?', [header.poId]);
-      for (const p of poLines) poRates.set(p.productId, Number(p.rate));
-    }
-
-    const match: MatchLine[] = items.map((i) => {
-      const flags: string[] = [];
-      const invoiceQty = Number(i.quantity);
-      const invoiceRate = Number(i.rate);
-      const grnQty = header.grnId ? (grnAccepted.get(i.productId) ?? 0) : null;
-      const poRate = poRates.get(i.productId) ?? null;
-      if (grnQty === null) flags.push('NO_GRN');
-      else if (invoiceQty > grnQty + 1e-9) flags.push('QTY_OVER_GRN');
-      if (poRate !== null && poRate > 0 && Math.abs(invoiceRate - poRate) / poRate > 0.01) flags.push('RATE_DIFF');
-      return { productId: i.productId, productName: i.productName, invoiceQty, invoiceRate, grnAcceptedQty: grnQty, poRate, flags };
-    });
-
-    return NextResponse.json({ ...header, items, match, matchOk: match.every((m) => m.flags.length === 0) });
+    return NextResponse.json({ ...header, items, matchResult });
   } catch (err) {
     return handleApiError(err);
   }
 }
 
-/** Actions: { action: 'submit' | 'approve' | 'reject' | 'mark-paid', paymentRef?, comment? }. */
+/** Actions: submit | approve | reject | approve-variance | mark-paid. */
 async function runPOST(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
     const { id } = await context.params;
     const body = await request.json();
     const action = asString(body.action, 20);
+    const comment = asString(body.comment, 1000) ?? '';
 
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE', [id, user.companyId]);
@@ -76,6 +47,12 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if (action === 'submit') {
         requirePermission(user, 'po', 'edit');
         if (doc.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be submitted'), { status: 409 });
+        await submitForApproval(conn, {
+          companyId: user.companyId, docType: 'SI', docId: id,
+          requestedBy: user.id, requestedByName: user.name,
+          snapshot: { docNo: doc.docNo },
+          steps: await getApprovalSteps(conn, user.companyId, 'SI'),
+        });
         await conn.query(`UPDATE supplier_invoices SET status = 'SUBMITTED' WHERE id = ?`, [id]);
         return { status: 'SUBMITTED' };
       }
@@ -84,9 +61,95 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         requirePermission(user, 'po', 'approve');
         if (doc.status !== 'SUBMITTED') throw Object.assign(new Error('Invoice is not awaiting approval'), { status: 409 });
         if (doc.createdBy === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
-        const status = action === 'approve' ? 'APPROVED' : 'REJECTED';
-        await conn.query('UPDATE supplier_invoices SET status = ? WHERE id = ?', [status, id]);
-        return { status };
+        if (action === 'reject' && comment.length < 3) throw Object.assign(new Error('A rejection reason is required'), { status: 400 });
+
+        // Serialize quantity checks for every approval against the same GRN.
+        if (doc.grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [doc.grnId, user.companyId]);
+        }
+
+        if (action === 'approve') {
+          const match = await computeInvoiceMatch(conn, user.companyId, id);
+          if (!match.ok) {
+            throw Object.assign(new Error(`Cannot approve: ${match.blockers.map((b) => b.message).join(' ')}`), { status: 409 });
+          }
+        }
+
+        let [approvals] = await conn.query<RowDataPacket[]>(
+          `SELECT id FROM approval_requests WHERE docType = 'SI' AND docId = ? AND companyId = ? AND status = 'PENDING' FOR UPDATE`,
+          [id, user.companyId]
+        );
+        // Legacy invoices submitted before the approval engine was wired: open a request now.
+        if (!approvals[0]) {
+          await submitForApproval(conn, {
+            companyId: user.companyId, docType: 'SI', docId: id,
+            requestedBy: String(doc.createdBy ?? user.id), requestedByName: String(doc.createdByName ?? user.name),
+            snapshot: { docNo: doc.docNo, createdAt: doc.createdAt },
+            steps: await getApprovalSteps(conn, user.companyId, 'SI'),
+          });
+          [approvals] = await conn.query<RowDataPacket[]>(
+            `SELECT id FROM approval_requests WHERE docType = 'SI' AND docId = ? AND companyId = ? AND status = 'PENDING' FOR UPDATE`,
+            [id, user.companyId]
+          );
+        }
+        if (!approvals[0]) throw Object.assign(new Error('No pending approval found'), { status: 409 });
+
+        const decision = await decideApproval(conn, {
+          requestId: approvals[0].id, approverId: user.id, approverName: user.name,
+          approverRole: user.role, decision: action === 'approve' ? 'APPROVED' : 'REJECTED',
+          comment: comment || undefined,
+        });
+
+        if (decision.status === 'APPROVED') {
+          const match = await computeInvoiceMatch(conn, user.companyId, id);
+          await conn.query(
+            `UPDATE supplier_invoices SET status = 'APPROVED', matchSummary = ? WHERE id = ?`,
+            [JSON.stringify({ approvedBy: user.name, at: new Date().toISOString(), lines: match.lines.map((l) => ({ productId: l.productId, invoiceQty: l.invoiceQty, grnAcceptedQty: l.grnAcceptedQty, remainingBillableQty: l.remainingBillableQty, poRate: l.poRate, invoiceRate: l.invoiceRate, flags: l.flags })) }), id]
+          );
+        } else if (decision.status === 'REJECTED') {
+          await conn.query(`UPDATE supplier_invoices SET status = 'REJECTED' WHERE id = ?`, [id]);
+        }
+        return {
+          status: decision.status === 'PENDING' ? 'PENDING_APPROVAL' : decision.status,
+          notify: decision.status === 'REJECTED' && doc.createdBy
+            ? { userId: String(doc.createdBy), docNo: String(doc.docNo), reason: comment }
+            : null,
+        };
+      }
+
+      if (action === 'approve-variance') {
+        requirePermission(user, 'po', 'approve');
+        if (doc.createdBy === user.id) throw Object.assign(new Error('The invoice creator cannot approve its price variance'), { status: 403 });
+        const reason = asString(body.reason, 500) ?? '';
+        if (reason.length < 5) throw Object.assign(new Error('A reason (at least 5 characters) is required'), { status: 400 });
+        if (!['DRAFT', 'SUBMITTED'].includes(String(doc.status))) throw Object.assign(new Error('Price variance can only be approved before the invoice is decided'), { status: 409 });
+
+        const match = await computeInvoiceMatch(conn, user.companyId, id);
+        const varianceLines = match.lines.filter((l) => l.flags.includes('RATE_DIFF') || l.flags.includes('RATE_DIFF_APPROVED'));
+        if (!varianceLines.length) throw Object.assign(new Error('This invoice has no rate variance to approve'), { status: 409 });
+        if (match.priceVarianceApproved) throw Object.assign(new Error('The price variance is already approved'), { status: 409 });
+
+        const requestId = newId('apv');
+        await conn.query(
+          `INSERT INTO approval_requests (id, companyId, docType, docId, status, currentStep, requestedBy, requestedByName, snapshotJson, decidedAt)
+           VALUES (?, ?, 'SI_VARIANCE', ?, 'APPROVED', 1, ?, ?, ?, NOW())`,
+          [requestId, user.companyId, id, user.id, user.name,
+            JSON.stringify({ reason, docNo: doc.docNo, lines: varianceLines.map((l) => ({ productId: l.productId, invoiceRate: l.invoiceRate, poRate: l.poRate, variance: l.rateVariance })) })]
+        );
+        await conn.query(
+          `INSERT INTO approval_steps (id, requestId, stepNo, requiredRole, approverId, approverName, decision, comment, decidedAt)
+           VALUES (?, ?, 1, 'ADMIN', ?, ?, 'APPROVED', ?, NOW())`,
+          [newId('apvs'), requestId, user.id, user.name, reason]
+        );
+        await conn.query(
+          `INSERT INTO audit_logs (id, action, entityType, entityId, userId, userName, timestamp, ipAddress, details, companyId)
+           VALUES (?, 'SI_PRICE_VARIANCE_APPROVED', 'supplier_invoice', ?, ?, ?, ?, ?, ?, ?)`,
+          [newId('aud'), id, user.id, user.name, new Date().toISOString(),
+            request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown',
+            JSON.stringify({ requestId, reason, lines: varianceLines.map((l) => ({ productId: l.productId, invoiceRate: l.invoiceRate, poRate: l.poRate })) }),
+            user.companyId]
+        );
+        return { status: 'VARIANCE_APPROVED' };
       }
 
       if (action === 'mark-paid') {
@@ -100,6 +163,18 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
       throw Object.assign(new Error('Unknown action'), { status: 400 });
     });
+
+    // Best-effort in-app notification to the creator after the decision is committed.
+    const notify = (result as { notify?: { userId: string; docNo: string; reason: string } | null }).notify;
+    if (notify?.userId) {
+      await d1Run(
+        `INSERT INTO notifications (id, companyId, type, title, message, targetUserId, targetUserName, createdByName, dismissedBy, createdAt)
+         VALUES (?, ?, 'warning', ?, ?, ?, NULL, ?, '[]', ?)`,
+        [newId('ntf'), user.companyId, 'Supplier invoice rejected',
+          `${notify.docNo} was rejected${notify.reason ? `: ${notify.reason}` : ''}`,
+          notify.userId, user.name, new Date().toISOString()]
+      ).catch(() => {});
+    }
 
     return NextResponse.json(result);
   } catch (err) {

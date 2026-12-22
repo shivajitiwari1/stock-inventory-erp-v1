@@ -77,6 +77,29 @@ async function runPOST(request: NextRequest) {
         supplierName = supRows[0].name;
       }
 
+      // Resolve the PO through the linked GRN so the invoice always references
+      // the correct approved PO (never an unrelated one).
+      let poId = asId(body.poId);
+      const grnId = asId(body.grnId);
+      if (grnId) {
+        const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id, poId, supplierId FROM grn_receipts WHERE id = ? AND companyId = ?', [grnId, user.companyId]);
+        if (!grnRows[0]) throw Object.assign(new Error('Unknown GRN'), { status: 400 });
+        if (supplierId && grnRows[0].supplierId && String(grnRows[0].supplierId) !== supplierId) {
+          throw Object.assign(new Error('The GRN belongs to a different supplier'), { status: 400 });
+        }
+        if (!poId && grnRows[0].poId) poId = String(grnRows[0].poId);
+      }
+
+      // Duplicate supplier invoice number (same company, not rejected).
+      const invoiceNo = asString(body.invoiceNo, 100);
+      if (invoiceNo) {
+        const [dup] = await conn.query<RowDataPacket[]>(
+          `SELECT docNo FROM supplier_invoices WHERE companyId = ? AND invoiceNo = ? AND status <> 'REJECTED' LIMIT 1`,
+          [user.companyId, invoiceNo]
+        );
+        if (dup[0]) throw Object.assign(new Error(`Invoice number ${invoiceNo} is already used by ${dup[0].docNo}`), { status: 409 });
+      }
+
       interface Line { productId: string; productName: string; unit: string; quantity: number; rate: number; taxPercent: number | null; amount: number }
       const lines: Line[] = [];
       let subtotal = 0;
@@ -100,6 +123,11 @@ async function runPOST(request: NextRequest) {
       const totalAmount = round2(subtotal + taxAmount);
 
       const invoiceId = newId('sinv');
+      const invoiceDate = asDateString(body.invoiceDate);
+      const dueDate = asDateString(body.dueDate);
+      if (invoiceDate && dueDate && String(dueDate) < String(invoiceDate)) {
+        throw Object.assign(new Error('Payment due date cannot be before the invoice date'), { status: 400 });
+      }
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'SI', fiscalYear: fiscalYearFor(), prefix: 'SI-',
       });
@@ -109,8 +137,8 @@ async function runPOST(request: NextRequest) {
            (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId,
             subtotal, taxAmount, totalAmount, status, remarks, createdBy, createdByName)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?)`,
-        [invoiceId, user.companyId, docNo, supplierId, supplierName, asString(body.invoiceNo, 100),
-         asDateString(body.invoiceDate), asDateString(body.dueDate), asId(body.poId), asId(body.grnId),
+        [invoiceId, user.companyId, docNo, supplierId, supplierName, invoiceNo,
+         invoiceDate, dueDate, poId, grnId,
          subtotal, taxAmount, totalAmount, asString(body.remarks, 500), user.id, user.name]
       );
 

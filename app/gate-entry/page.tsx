@@ -222,18 +222,36 @@ export default function GateEntryPage() {
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 grid grid-cols-2 md:grid-cols-3 gap-3">
-              <select value={form.poId} onChange={(e) => setForm({ ...form, poId: e.target.value })} className={`${input} col-span-2 md:col-span-3`}>
-                <option value="">Link purchase order (optional)…</option>
-                {pos.map((p) => <option key={p.id} value={p.id}>{p.docNo} - {p.supplierName}</option>)}
-              </select>
-              <input placeholder="Vehicle No" value={form.vehicleNo} onChange={(e) => setForm({ ...form, vehicleNo: e.target.value })} className={input} />
-              <input placeholder="Driver name" value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} className={input} />
-              <input placeholder="Transporter" value={form.transporterName} onChange={(e) => setForm({ ...form, transporterName: e.target.value })} className={input} />
-              <input placeholder="Challan No" value={form.challanNo} onChange={(e) => setForm({ ...form, challanNo: e.target.value })} className={input} />
-              <input placeholder="Bill No" value={form.billNo} onChange={(e) => setForm({ ...form, billNo: e.target.value })} className={input} />
-              <input type="date" value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} className={input} />
-              <input placeholder="Material summary" value={form.materialSummary} onChange={(e) => setForm({ ...form, materialSummary: e.target.value })} className={`${input} col-span-2 md:col-span-3`} />
-              <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={`${input} col-span-2 md:col-span-3`} />
+              <label className="erp-field col-span-2 md:col-span-3"><span>Purchase Order (optional)</span>
+                <select value={form.poId} onChange={(e) => setForm({ ...form, poId: e.target.value })} className={input}>
+                  <option value="">Link purchase order…</option>
+                  {pos.map((p) => <option key={p.id} value={p.id}>{p.docNo} - {p.supplierName}</option>)}
+                </select>
+              </label>
+              <label className="erp-field"><span>Vehicle No</span>
+                <input placeholder="e.g. GJ01AB1234" value={form.vehicleNo} onChange={(e) => setForm({ ...form, vehicleNo: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field"><span>Driver Name</span>
+                <input placeholder="Driver name" value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field"><span>Transporter</span>
+                <input placeholder="Transporter" value={form.transporterName} onChange={(e) => setForm({ ...form, transporterName: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field"><span>Challan No</span>
+                <input placeholder="Delivery challan number" value={form.challanNo} onChange={(e) => setForm({ ...form, challanNo: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field"><span>Bill No</span>
+                <input placeholder="Supplier bill number" value={form.billNo} onChange={(e) => setForm({ ...form, billNo: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field"><span>Gate Entry Date</span>
+                <input type="date" value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field col-span-2 md:col-span-3"><span>Material Summary</span>
+                <input placeholder="Material summary" value={form.materialSummary} onChange={(e) => setForm({ ...form, materialSummary: e.target.value })} className={input} />
+              </label>
+              <label className="erp-field col-span-2 md:col-span-3"><span>Remarks</span>
+                <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
+              </label>
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>

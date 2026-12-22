@@ -29,10 +29,11 @@ export default function NotificationsBell({ className = '' }: { className?: stri
   }, [user]);
 
   useEffect(() => {
-    fetchUnread();
+    const timer = setTimeout(fetchUnread, 0);
     const interval = setInterval(fetchUnread, 60000);
     window.addEventListener('notification-created', fetchUnread);
     return () => {
+      clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener('notification-created', fetchUnread);
     };

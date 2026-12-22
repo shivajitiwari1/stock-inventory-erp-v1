@@ -252,7 +252,7 @@ export default function PoPage() {
               </div>
               <div className="space-y-2">
                 <div className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
-                  <span>Product</span><span>Qty</span><span>Rate</span><span>Tax %</span><span />
+                  <span>Product</span><span>Qty</span><span>Rate</span><span>GST %</span><span />
                 </div>
                 {lines.map((line, idx) => (
                   <div key={idx} className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2">

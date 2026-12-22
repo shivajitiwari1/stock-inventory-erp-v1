@@ -30,7 +30,8 @@ export async function proxy(r:NextRequest){
     const c=await tenantActor(r)
     const rule=matchRule(p,PAGE_ROUTE_RULES)
     const profile=p==='/company-settings'&&r.nextUrl.searchParams.get('tab')==='profile'
-    if(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey)))return new NextResponse('Access denied',{status:403})
+    // Forced password change must stay reachable for every authenticated user.
+    if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))))return new NextResponse('Access denied',{status:403})
    }
   }
   const res=NextResponse.next()
