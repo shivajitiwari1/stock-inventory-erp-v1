@@ -1,12 +1,3 @@
-.env
-.env.*
-tmp/
-backups/
-storage/
-data/
-docs/private/
-simulation-videos/
-.playwright-mcp/
-.next/
-node_modules/
-*.tsbuildinfo
+# Scratch / probe files that must never be uploaded with a deployment
+_tmp*
+_grn_orig.tsx

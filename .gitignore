@@ -71,6 +71,8 @@ staff-*.png
 *.log
 
 # Ad-hoc debug / probe scripts at repo root (not part of the app)
+_tmp*
+_grn_orig.tsx
 /check_memory.mjs
 /create_test_*.mjs
 /fix_*.mjs
