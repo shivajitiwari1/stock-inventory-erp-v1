@@ -142,8 +142,8 @@ export default function PhysicalVerificationPage() {
                 <th className="px-4 py-2.5">Count No</th>
                 <th className="px-4 py-2.5">Warehouse</th>
                 <th className="px-4 py-2.5">Type</th>
-                <th className="px-4 py-2.5 text-right">Lines</th>
-                <th className="px-4 py-2.5 text-right">Variances</th>
+                <th className="px-4 py-2.5 text-center">Lines</th>
+                <th className="px-4 py-2.5 text-center">Variances</th>
                 <th className="px-4 py-2.5">Status</th>
               </tr>
             </thead>
@@ -155,8 +155,8 @@ export default function PhysicalVerificationPage() {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.warehouseName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.countType}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
-                    <td className="px-4 py-2.5 text-right">{r.varianceCount}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center">{r.varianceCount}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                   </tr>
                 ))}
@@ -237,8 +237,8 @@ export default function PhysicalVerificationPage() {
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
                   <tr>
                     <th className="py-1.5">Product</th><th className="py-1.5">Bucket</th>
-                    <th className="py-1.5 text-right">System</th><th className="py-1.5 text-right w-28">Counted</th>
-                    <th className="py-1.5 text-right">Variance</th>
+                    <th className="py-1.5 text-center">System</th><th className="py-1.5 text-center w-28">Counted</th>
+                    <th className="py-1.5 text-center">Variance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -246,15 +246,15 @@ export default function PhysicalVerificationPage() {
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName ?? i.productId} <span className="text-gray-400">({i.unit ?? '—'})</span></td>
                       <td className="py-1.5 text-gray-500">{i.bucket}</td>
-                      <td className="py-1.5 text-right">{Number(i.systemQty)}</td>
-                      <td className="py-1.5 text-right">
+                      <td className="py-1.5 text-center">{Number(i.systemQty)}</td>
+                      <td className="py-1.5 text-center">
                         {detail.status === 'COUNTING' ? (
                           <input type="number" min="0" step="any" value={counts[i.id] ?? ''}
                             onChange={(e) => setCounts({ ...counts, [i.id]: e.target.value })}
                             className={`${input} py-1 w-24 text-right`} />
                         ) : (i.countedQty == null ? <span className="text-gray-400">—</span> : Number(i.countedQty))}
                       </td>
-                      <td className={`py-1.5 text-right font-semibold ${Number(i.variance) > 0 ? 'text-green-600' : Number(i.variance) < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                      <td className={`py-1.5 text-center font-semibold ${Number(i.variance) > 0 ? 'text-green-600' : Number(i.variance) < 0 ? 'text-red-500' : 'text-gray-400'}`}>
                         {i.variance == null ? '—' : Number(i.variance)}
                       </td>
                     </tr>

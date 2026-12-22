@@ -67,7 +67,7 @@ export function DataTable<T = unknown>({
                   </div>
                 </th>
               ))}
-              {actions && <th className="px-4 py-3 font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>}
+              {actions && <th className="px-4 py-3 font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider text-center">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-slate-700 bg-white dark:bg-slate-800">
@@ -95,7 +95,7 @@ export function DataTable<T = unknown>({
                     </td>
                   ))}
                   {actions && (
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-end gap-2">
                         {actions(row)}
                       </div>

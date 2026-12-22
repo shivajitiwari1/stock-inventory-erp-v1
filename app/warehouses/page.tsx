@@ -200,8 +200,8 @@ export default function WarehousesPage() {
                 <th onClick={() => handleSort('name')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Warehouse {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('location')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Location {sortKey === 'location' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('manager')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Manager {sortKey === 'manager' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('capacity')} className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Capacity {sortKey === 'capacity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('currentUsage')} className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Usage {sortKey === 'currentUsage' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('capacity')} className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Capacity {sortKey === 'capacity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('currentUsage')} className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Usage {sortKey === 'currentUsage' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('status')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Actions</th>
               </tr>
@@ -225,8 +225,8 @@ export default function WarehousesPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouse.location}</td>
                     <td className="px-6 py-4 text-sm text-gray-500 hidden md:table-cell">{warehouse.manager}</td>
-                    <td className="px-6 py-4 text-sm text-right text-gray-900 hidden md:table-cell">{warehouse.capacity}</td>
-                    <td className="px-6 py-4 text-sm text-right">
+                    <td className="px-6 py-4 text-sm text-center text-gray-900 hidden md:table-cell">{warehouse.capacity}</td>
+                    <td className="px-6 py-4 text-sm text-center">
                       <div className="flex items-center space-x-2">
                         <div className="w-20 bg-gray-200 rounded-full h-2">
                           <div
@@ -375,10 +375,10 @@ function WarehouseInventoryModal({ warehouse, onClose }: { warehouse: Warehouse;
               <thead className="bg-gray-50 dark:bg-slate-700 sticky top-0">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Available</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Reserved</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Total</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Value</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Available</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Reserved</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Total</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Value</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
@@ -388,10 +388,10 @@ function WarehouseInventoryModal({ warehouse, onClose }: { warehouse: Warehouse;
                       <div className="font-medium text-gray-900 dark:text-slate-100">{item.productName}</div>
                       {item.sku && <div className="text-xs text-gray-400">{item.sku} · {item.unitType}</div>}
                     </td>
-                    <td className="px-4 py-3 text-right text-green-700 font-semibold">{item.availableQuantity}</td>
-                    <td className="px-4 py-3 text-right text-yellow-600">{item.reservedQuantity}</td>
-                    <td className="px-4 py-3 text-right text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
-                    <td className="px-4 py-3 text-right text-gray-700 dark:text-slate-300">
+                    <td className="px-4 py-3 text-center text-green-700 font-semibold">{item.availableQuantity}</td>
+                    <td className="px-4 py-3 text-center text-yellow-600">{item.reservedQuantity}</td>
+                    <td className="px-4 py-3 text-center text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
+                    <td className="px-4 py-3 text-center text-gray-700 dark:text-slate-300">
                       {item.price > 0 ? `₹${(item.price * item.availableQuantity).toLocaleString('en-IN')}` : '—'}
                     </td>
                   </tr>
@@ -400,7 +400,7 @@ function WarehouseInventoryModal({ warehouse, onClose }: { warehouse: Warehouse;
               <tfoot>
                 <tr className="bg-gray-50 dark:bg-slate-700">
                   <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-gray-700 dark:text-slate-300">Total Value</td>
-                  <td className="px-4 py-3 text-right text-sm font-bold text-blue-700 dark:text-blue-400">₹{totalValue.toLocaleString('en-IN')}</td>
+                  <td className="px-4 py-3 text-center text-sm font-bold text-blue-700 dark:text-blue-400">₹{totalValue.toLocaleString('en-IN')}</td>
                 </tr>
               </tfoot>
             </table>

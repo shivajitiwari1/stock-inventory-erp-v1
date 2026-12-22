@@ -158,11 +158,11 @@ export default function DmrRegisterPage() {
                 <th className="px-3 py-2.5">Date</th>
                 <th className="px-3 py-2.5">Vendor</th>
                 <th className="px-3 py-2.5">Material</th>
-                <th className="px-3 py-2.5 text-right">Qty</th>
+                <th className="px-3 py-2.5 text-center">Qty</th>
                 <th className="px-3 py-2.5">Unit</th>
-                <th className="px-3 py-2.5 text-right">Rate</th>
-                <th className="px-3 py-2.5 text-right">Amount</th>
-                <th className="px-3 py-2.5 text-right">Bill Amt</th>
+                <th className="px-3 py-2.5 text-center">Rate</th>
+                <th className="px-3 py-2.5 text-center">Amount</th>
+                <th className="px-3 py-2.5 text-center">Bill Amt</th>
                 <th className="px-3 py-2.5">Status</th>
               </tr>
             </thead>
@@ -179,11 +179,11 @@ export default function DmrRegisterPage() {
                   <td className="px-3 py-2 whitespace-nowrap text-gray-600 dark:text-slate-300">{r.receiptDateParsed ?? r.receiptDateRaw ?? '—'}</td>
                   <td className="px-3 py-2 max-w-40 truncate text-gray-700 dark:text-slate-300" title={r.vendorRaw ?? ''}>{r.vendorRaw ?? '—'}</td>
                   <td className="px-3 py-2 max-w-56 truncate text-gray-700 dark:text-slate-300" title={r.descriptionRaw ?? ''}>{r.descriptionRaw ?? '—'}</td>
-                  <td className="px-3 py-2 text-right text-gray-700 dark:text-slate-300">{r.qty ?? '—'}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 dark:text-slate-300">{r.qty ?? '—'}</td>
                   <td className="px-3 py-2 text-gray-600 dark:text-slate-400">{r.unitRaw ?? '—'}</td>
-                  <td className="px-3 py-2 text-right text-gray-700 dark:text-slate-300">{money(r.rate)}</td>
-                  <td className="px-3 py-2 text-right text-gray-700 dark:text-slate-300">{money(r.amount)}</td>
-                  <td className="px-3 py-2 text-right font-medium text-gray-800 dark:text-slate-200">{money(r.billAmount)}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 dark:text-slate-300">{money(r.rate)}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 dark:text-slate-300">{money(r.amount)}</td>
+                  <td className="px-3 py-2 text-center font-medium text-gray-800 dark:text-slate-200">{money(r.billAmount)}</td>
                   <td className="px-3 py-2">
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.validationStatus] ?? STATUS_STYLES.PENDING}`}>
                       {r.validationStatus}

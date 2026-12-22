@@ -2,7 +2,7 @@
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiPlus, FiX } from 'react-icons/fi';
+import { FiPlus, FiX, FiRotateCcw, FiXCircle } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
 interface RsvRow {
@@ -131,10 +131,10 @@ export default function ReservationsPage() {
               <tr>
                 <th className="px-4 py-2.5">Reservation</th>
                 <th className="px-4 py-2.5">Project / Site</th>
-                <th className="px-4 py-2.5 text-right">Lines</th>
-                <th className="px-4 py-2.5 text-right">Reserved Qty</th>
+                <th className="px-4 py-2.5 text-center">Lines</th>
+                <th className="px-4 py-2.5 text-center">Reserved Qty</th>
                 <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-2.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -144,14 +144,14 @@ export default function ReservationsPage() {
                   <tr key={r.id}>
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.projectSite ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
-                    <td className="px-4 py-2.5 text-right">{Number(r.remainingQty)}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center">{Number(r.remainingQty)}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="px-4 py-2.5 text-center">
                       {r.status === 'ACTIVE' && canDo('stock-issues', 'edit') && (
-                        <span className="inline-flex gap-2">
-                          <button onClick={() => release(r.id, 'release')} className="text-xs font-semibold text-green-600 hover:underline">Release</button>
-                          <button onClick={() => release(r.id, 'cancel')} className="text-xs font-semibold text-red-500 hover:underline">Cancel</button>
+                        <span className="inline-flex gap-3">
+                          <button onClick={() => release(r.id, 'release')} className="text-green-600 hover:text-green-800" title="Release reservation" aria-label="Release reservation"><FiRotateCcw className="w-4 h-4" /></button>
+                          <button onClick={() => release(r.id, 'cancel')} className="text-red-500 hover:text-red-700" title="Cancel reservation" aria-label="Cancel reservation"><FiXCircle className="w-4 h-4" /></button>
                         </span>
                       )}
                     </td>

@@ -156,7 +156,7 @@ export default function AdminWebsitePage() {
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="px-4 py-2.5">Company</th><th className="px-4 py-2.5">Admin</th><th className="px-4 py-2.5">Email</th><th className="px-4 py-2.5">Plan</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Actions</th></tr>
+                  <tr><th className="px-4 py-2.5">Company</th><th className="px-4 py-2.5">Admin</th><th className="px-4 py-2.5">Email</th><th className="px-4 py-2.5">Plan</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-center">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {registrations.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No registration requests yet</td></tr>
@@ -167,11 +167,11 @@ export default function AdminWebsitePage() {
                         <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.email}</td>
                         <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.planKey ?? 'FREE'}</td>
                         <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">{r.status}</span></td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-center">
                           {r.status === 'PENDING' && (
-                            <span className="inline-flex gap-2">
-                              <button onClick={() => post({ action: 'approve-registration', registrationId: r.id })} className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 hover:underline"><FiCheckCircle /> Provision</button>
-                              <button onClick={() => post({ action: 'reject-registration', registrationId: r.id })} className="inline-flex items-center gap-1 text-xs font-semibold text-red-500 hover:underline"><FiXCircle /> Reject</button>
+                            <span className="inline-flex gap-3">
+                              <button onClick={() => post({ action: 'approve-registration', registrationId: r.id })} className="text-green-600 hover:text-green-800" title="Provision company" aria-label="Provision company"><FiCheckCircle className="w-4 h-4" /></button>
+                              <button onClick={() => post({ action: 'reject-registration', registrationId: r.id })} className="text-red-500 hover:text-red-700" title="Reject registration" aria-label="Reject registration"><FiXCircle className="w-4 h-4" /></button>
                             </span>
                           )}
                           {r.companyId && <span className="text-[11px] font-mono text-gray-400">{r.companyId}</span>}
@@ -223,7 +223,7 @@ export default function AdminWebsitePage() {
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="px-4 py-2.5">Subject</th><th className="px-4 py-2.5">Company</th><th className="px-4 py-2.5">Raised by</th><th className="px-4 py-2.5">Priority</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Actions</th></tr>
+                  <tr><th className="px-4 py-2.5">Subject</th><th className="px-4 py-2.5">Company</th><th className="px-4 py-2.5">Raised by</th><th className="px-4 py-2.5">Priority</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-center">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {tickets.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No support tickets yet</td></tr>
@@ -234,8 +234,8 @@ export default function AdminWebsitePage() {
                         <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{t.createdByName ?? '—'}</td>
                         <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{t.priority}</td>
                         <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">{t.status}</span></td>
-                        <td className="px-4 py-2.5 text-right">
-                          {t.status !== 'CLOSED' && <button onClick={() => post({ action: 'close-ticket', id: t.id })} className="text-xs font-semibold text-green-600 hover:underline">Close</button>}
+                        <td className="px-4 py-2.5 text-center">
+                          {t.status !== 'CLOSED' && <button onClick={() => post({ action: 'close-ticket', id: t.id })} className="text-green-600 hover:text-green-800" title="Close ticket" aria-label="Close ticket"><FiCheckCircle className="w-4 h-4" /></button>}
                         </td>
                       </tr>
                     ))}

@@ -106,7 +106,7 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">{isScrap ? 'Scrap Management' : 'Stock Adjustment'}</h1>
+          <h1 className="erp-page-title">{isScrap ? 'Scrap Management' : 'Stock Adjustment'}</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">
             {isScrap
               ? 'Move damaged / lost / scrap material out of usable stock with a full ledger trail'
@@ -129,8 +129,8 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
               <tr>
                 <th className="px-4 py-2.5">Document</th>
                 <th className="px-4 py-2.5">Reason</th>
-                <th className="px-4 py-2.5 text-right">Lines</th>
-                <th className="px-4 py-2.5 text-right">Net Qty</th>
+                <th className="px-4 py-2.5 text-center">Lines</th>
+                <th className="px-4 py-2.5 text-center">Net Qty</th>
                 <th className="px-4 py-2.5">By</th>
                 <th className="px-4 py-2.5">Date</th>
               </tr>
@@ -142,8 +142,8 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
                   <tr key={r.id}>
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.reason}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
-                    <td className={`px-4 py-2.5 text-right font-semibold ${Number(r.totalDelta) >= 0 ? 'text-green-600' : 'text-red-500'}`}>{Number(r.totalDelta)}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
+                    <td className={`px-4 py-2.5 text-center font-semibold ${Number(r.totalDelta) >= 0 ? 'text-green-600' : 'text-red-500'}`}>{Number(r.totalDelta)}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.createdByName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
                   </tr>

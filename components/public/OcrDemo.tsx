@@ -108,15 +108,15 @@ export default function OcrDemo() {
                 <thead>
                   <tr className="border-y border-slate-300 bg-slate-50 text-left text-slate-500">
                     <th className="py-1.5 pr-2">Description</th><th className="py-1.5 pr-2">Unit</th>
-                    <th className="py-1.5 pr-2 text-right">Qty</th><th className="py-1.5 pr-2 text-right">Rate</th><th className="py-1.5 text-right">Amount</th>
+                    <th className="py-1.5 pr-2 text-center">Qty</th><th className="py-1.5 pr-2 text-center">Rate</th><th className="py-1.5 text-center">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sample.lines.map((l) => (
                     <tr key={l.desc} className="border-b border-slate-100 text-slate-600">
                       <td className="py-1.5 pr-2">{l.desc}</td><td className="py-1.5 pr-2">{l.unit}</td>
-                      <td className="py-1.5 pr-2 text-right">{l.qty}</td><td className="py-1.5 pr-2 text-right">{l.rate}</td>
-                      <td className="py-1.5 text-right">{l.amount}</td>
+                      <td className="py-1.5 pr-2 text-center">{l.qty}</td><td className="py-1.5 pr-2 text-center">{l.rate}</td>
+                      <td className="py-1.5 text-center">{l.amount}</td>
                     </tr>
                   ))}
                 </tbody>

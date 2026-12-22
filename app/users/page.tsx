@@ -282,7 +282,7 @@ const UsersPage: React.FC = () => {
                     <th onClick={() => handleSort('role')} className="px-5 py-3.5 text-left cursor-pointer select-none">Role {sortKey === 'role' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                     <th onClick={() => handleSort('status')} className="hidden px-5 py-3.5 text-left cursor-pointer select-none md:table-cell">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                     <th onClick={() => handleSort('createdAt')} className="hidden px-5 py-3.5 text-left cursor-pointer select-none md:table-cell">Last Login {sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-5 py-3.5 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody>

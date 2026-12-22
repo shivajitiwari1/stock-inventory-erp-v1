@@ -41,10 +41,10 @@ export default function LoginPage() {
       <div className="absolute bottom-20 right-20 w-96 h-96 bg-purple-500 rounded-full opacity-10 blur-3xl pointer-events-none" />
 
       <div className="relative w-full max-w-md">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden flex min-h-[540px] flex-col">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden">
 
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 px-8 py-7">
+          <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 px-8 py-6">
             <div className="flex items-center space-x-3">
               <div className="p-1.5 bg-white/20 rounded-xl">
                 <img src="/brand-icon.svg" alt="" className="w-9 h-9 rounded-lg block" />
@@ -56,7 +56,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="px-8 py-7 space-y-5 flex-1">
+          <div className="px-8 py-6 space-y-5">
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300 mb-1.5">

@@ -45,6 +45,11 @@ async function runGET(
     } else if (prefix === 'gate-entry') {
       const [doc] = await d1Query('SELECT id FROM gate_entry_attachments WHERE storedPath = ? AND companyId = ?', [key, user.companyId]);
       if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    } else if (prefix) {
+      // Generic transaction documents (supplier-invoice/po/dmr/etc.) stored under company-scoped keys.
+      const [doc] = await d1Query('SELECT id FROM transaction_documents WHERE storedPath = ? AND companyId = ?', [key, user.companyId]).catch(() => [null]);
+      const [legacyGate] = doc ? [null] : await d1Query('SELECT id FROM gate_entry_attachments WHERE storedPath = ? AND companyId = ?', [key, user.companyId]).catch(() => [null]);
+      if (!doc && !legacyGate) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     } else {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }

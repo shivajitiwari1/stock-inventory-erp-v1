@@ -152,8 +152,8 @@ export default function RfqPage() {
               <tr>
                 <th className="px-4 py-2.5">RFQ No</th>
                 <th className="px-4 py-2.5">Title</th>
-                <th className="px-4 py-2.5 text-right">Items</th>
-                <th className="px-4 py-2.5 text-right">Quotes</th>
+                <th className="px-4 py-2.5 text-center">Items</th>
+                <th className="px-4 py-2.5 text-center">Quotes</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Due</th>
               </tr>
@@ -165,8 +165,8 @@ export default function RfqPage() {
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.title ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.quotationCount}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.quotationCount}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.dueDate ?? '—'}</td>
                   </tr>
@@ -265,14 +265,14 @@ export default function RfqPage() {
 
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5">Unit</th><th className="py-1.5 text-right">Qty</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5">Unit</th><th className="py-1.5 text-center">Qty</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName}</td>
                       <td className="py-1.5 text-gray-500">{i.unit}</td>
-                      <td className="py-1.5 text-right">{Number(i.quantity)}</td>
+                      <td className="py-1.5 text-center">{Number(i.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>

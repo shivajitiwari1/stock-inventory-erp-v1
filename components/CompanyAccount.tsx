@@ -142,13 +142,13 @@ export default function CompanyAccount({tab}:{tab:string}){
     </div>
     {invoices.length>0&&<div className="overflow-x-auto">
      <table className="min-w-full">
-      <thead><tr><th className="px-5 py-3.5 text-left">Invoice</th><th className="px-5 py-3.5 text-right">Amount</th><th className="hidden px-5 py-3.5 text-right sm:table-cell">Tax</th><th className="px-5 py-3.5 text-left">Status</th><th className="hidden px-5 py-3.5 text-right md:table-cell">Paid</th></tr></thead>
+      <thead><tr><th className="px-5 py-3.5 text-left">Invoice</th><th className="px-5 py-3.5 text-center">Amount</th><th className="hidden px-5 py-3.5 text-center sm:table-cell">Tax</th><th className="px-5 py-3.5 text-left">Status</th><th className="hidden px-5 py-3.5 text-center md:table-cell">Paid</th></tr></thead>
       <tbody>{invoices.map((invoice,index)=><tr key={invoice.invoiceNo||index}>
        <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-slate-100">{invoice.invoiceNo||'—'}</td>
-       <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{invoice.amount?inr(Number(invoice.amount)):'—'}</td>
-       <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 sm:table-cell">{invoice.tax?inr(Number(invoice.tax)):'—'}</td>
+       <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{invoice.amount?inr(Number(invoice.amount)):'—'}</td>
+       <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 sm:table-cell">{invoice.tax?inr(Number(invoice.tax)):'—'}</td>
        <td className="px-5 py-4"><span className={`erp-pill ${/paid|success/i.test(String(invoice.status))?'erp-pill-good':/pending|due/i.test(String(invoice.status))?'erp-pill-warn':'erp-pill-neutral'}`}>{invoice.status||'Unknown'}</span></td>
-       <td className="hidden px-5 py-4 text-right text-sm text-gray-500 dark:text-slate-400 md:table-cell">{invoice.paidAt?new Date(invoice.paidAt).toLocaleDateString('en-IN'):'—'}</td>
+       <td className="hidden px-5 py-4 text-center text-sm text-gray-500 dark:text-slate-400 md:table-cell">{invoice.paidAt?new Date(invoice.paidAt).toLocaleDateString('en-IN'):'—'}</td>
       </tr>)}</tbody>
      </table>
     </div>}

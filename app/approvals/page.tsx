@@ -125,7 +125,7 @@ export default function ApprovalsPage() {
                 <th className="px-4 py-2.5">Requested by</th>
                 <th className="px-4 py-2.5">Step</th>
                 <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-2.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -151,13 +151,13 @@ export default function ApprovalsPage() {
                     <td className="px-4 py-2.5">
                       {r.status === 'PENDING' && canDo('approvals', 'approve') && (
                         <div className="flex justify-end gap-2">
-                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'APPROVED')}
-                            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-50">
-                            <FiCheck /> Approve
+                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'APPROVED')} title="Approve" aria-label="Approve"
+                            className="p-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-50">
+                            <FiCheck />
                           </button>
-                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'REJECTED')}
-                            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">
-                            <FiX /> Reject
+                          <button disabled={busyId === r.id} onClick={() => decide(r.id, 'REJECTED')} title="Reject" aria-label="Reject"
+                            className="p-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">
+                            <FiX />
                           </button>
                         </div>
                       )}

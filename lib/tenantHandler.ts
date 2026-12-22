@@ -43,16 +43,27 @@ async function authorize(r:NextRequest,c:Context){
       coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
      +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
      +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0)
-     +coalesce((select sum(sizeBytes) from gate_entry_attachments where companyId=?),0) used`,
-     [c.company.id,c.company.id,c.company.id,c.company.id],c.db)
+     +coalesce((select sum(sizeBytes) from gate_entry_attachments where companyId=?),0)
+     +coalesce((select sum(sizeBytes) from transaction_documents where companyId=?),0) used`,
+     [c.company.id,c.company.id,c.company.id,c.company.id,c.company.id],c.db)
     used=Number(usage.used)
    }catch{
-    const [usage]=await query(`select
+    try{
+     const [usage]=await query(`select
+      coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
+     +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
+     +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0)
+     +coalesce((select sum(sizeBytes) from gate_entry_attachments where companyId=?),0) used`,
+      [c.company.id,c.company.id,c.company.id,c.company.id],c.db)
+     used=Number(usage.used)
+    }catch{
+     const [usage]=await query(`select
       coalesce((select sum(sizeBytes) from receipt_attachments where companyId=?),0)
      +coalesce((select sum(sizeBytes) from ocr_documents where companyId=?),0)
      +coalesce((select sum(d.fileSize) from mrn_documents d join mrn_receipts m on m.id=d.mrnId where m.companyId=?),0) used`,
-     [c.company.id,c.company.id,c.company.id],c.db)
-    used=Number(usage.used)
+      [c.company.id,c.company.id,c.company.id],c.db)
+     used=Number(usage.used)
+    }
    }
    check(used+Number(r.headers.get('content-length'))<=Math.min(2048,Number(c.terms.storageLimitMb))*1048576,'Storage allowance reached',413)
    if(p.startsWith('/api/ocr')){
@@ -61,9 +72,13 @@ async function authorize(r:NextRequest,c:Context){
    }
   }
  }
- check(can(c.user,rule.page,action))
+ // /api/documents enforces entity-specific RBAC internally (supports multiple modules).
+ if(!p.startsWith('/api/documents')) check(can(c.user,rule.page,action))
  if(p==='/api/analytics/dmr')check(c.modules.includes('dmr'))
- if(p.includes('/attachments'))check(p.startsWith('/api/gate-entries')?c.modules.includes('gate-entry'):c.modules.includes('mrn'))
+ if(p.includes('/attachments')){
+  // attachments are gated by the owning module's route rule (not hardcoded)
+  check(rule?.moduleKey ? c.modules.includes(rule.moduleKey) : false)
+ }
  if(p.startsWith('/api/files/'))check(can(c.user,rule.page,'view'))
 }
 

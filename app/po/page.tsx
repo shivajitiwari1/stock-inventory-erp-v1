@@ -182,11 +182,11 @@ export default function PoPage() {
               <tr>
                 <th onClick={() => toggleSort('docNo')} aria-sort={sortKey === 'docNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">PO No<span className="sort-ind" aria-hidden="true">{sortKey === 'docNo' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('supplierName')} aria-sort={sortKey === 'supplierName' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Supplier<span className="sort-ind" aria-hidden="true">{sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
-                <th onClick={() => toggleSort('orderedTotal')} aria-sort={sortKey === 'orderedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Ordered<span className="sort-ind" aria-hidden="true">{sortKey === 'orderedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
-                <th onClick={() => toggleSort('receivedTotal')} aria-sort={sortKey === 'receivedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Received<span className="sort-ind" aria-hidden="true">{sortKey === 'receivedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('orderedTotal')} aria-sort={sortKey === 'orderedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-center">Ordered<span className="sort-ind" aria-hidden="true">{sortKey === 'orderedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('receivedTotal')} aria-sort={sortKey === 'receivedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-center">Received<span className="sort-ind" aria-hidden="true">{sortKey === 'receivedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('status')} aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Status<span className="sort-ind" aria-hidden="true">{sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('createdAt')} aria-sort={sortKey === 'createdAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Created<span className="sort-ind" aria-hidden="true">{sortKey === 'createdAt' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
-                <th onClick={() => toggleSort('invoice')} aria-sort={sortKey === 'invoice' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-right">Invoice<span className="sort-ind" aria-hidden="true">{sortKey === 'invoice' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th onClick={() => toggleSort('invoice')} aria-sort={sortKey === 'invoice' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-center">Invoice<span className="sort-ind" aria-hidden="true">{sortKey === 'invoice' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -196,11 +196,11 @@ export default function PoPage() {
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(r.orderedTotal)}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(r.receivedTotal)}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{Number(r.orderedTotal)}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{Number(r.receivedTotal)}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleString()}</td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="px-4 py-2.5 text-center">
                       <a
                         href={`/po/${r.id}/invoice`}
                         target="_blank"
@@ -314,17 +314,17 @@ export default function PoPage() {
 
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Ordered</th><th className="py-1.5 text-right">Received</th><th className="py-1.5 text-right">Accepted</th><th className="py-1.5 text-right">Outstanding</th><th className="py-1.5 text-right">Rate</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Ordered</th><th className="py-1.5 text-center">Received</th><th className="py-1.5 text-center">Accepted</th><th className="py-1.5 text-center">Outstanding</th><th className="py-1.5 text-center">Rate</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-right">{Number(i.orderedQty)}</td>
-                      <td className="py-1.5 text-right">{Number(i.receivedQty)}</td>
-                      <td className="py-1.5 text-right">{Number(i.acceptedQty)}</td>
-                      <td className="py-1.5 text-right font-medium">{Number(i.orderedQty) - Number(i.receivedQty)}</td>
-                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{Number(i.orderedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-center font-medium">{Number(i.orderedQty) - Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>

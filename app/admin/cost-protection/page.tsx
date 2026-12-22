@@ -147,16 +147,16 @@ export default function CostProtectionPage() {
           <h2 className="font-semibold text-gray-800 dark:text-slate-200 mb-2">Per-company usage</h2>
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase text-gray-400">
-              <tr><th className="py-1">Company</th><th className="py-1 text-right">Files</th><th className="py-1 text-right">Storage</th><th className="py-1 text-right">API req</th></tr>
+              <tr><th className="py-1">Company</th><th className="py-1 text-center">Files</th><th className="py-1 text-center">Storage</th><th className="py-1 text-center">API req</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700 text-gray-600 dark:text-slate-300">
               {metrics.companies.length === 0 ? <tr><td colSpan={4} className="py-3 text-gray-400">No attachment storage recorded yet</td></tr>
                 : metrics.companies.map((c) => (
                   <tr key={c.companyId}>
                     <td className="py-1.5">{c.companyName ?? c.companyId}</td>
-                    <td className="py-1.5 text-right">{c.files}</td>
-                    <td className="py-1.5 text-right">{formatBytes(c.bytes)}</td>
-                    <td className="py-1.5 text-right">{c.apiRequests}</td>
+                    <td className="py-1.5 text-center">{c.files}</td>
+                    <td className="py-1.5 text-center">{formatBytes(c.bytes)}</td>
+                    <td className="py-1.5 text-center">{c.apiRequests}</td>
                   </tr>
                 ))}
             </tbody>

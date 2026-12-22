@@ -116,6 +116,8 @@ CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON platform.rate_limits ("reset
   const additive = [
     { id: 'tenant/0026_gate_entry_attachments.sql', sql: fs.readFileSync('database/tenant/0026_gate_entry_attachments.sql', 'utf-8') },
     { id: 'tenant/0027_gate_entry_attachment_fk.sql', sql: fs.readFileSync('database/tenant/0027_gate_entry_attachment_fk.sql', 'utf-8') },
+    { id: 'tenant/0028_receipt_attachment_invoice.sql', sql: fs.readFileSync('database/tenant/0028_receipt_attachment_invoice.sql', 'utf-8') },
+    { id: 'tenant/0029_transaction_documents.sql', sql: fs.readFileSync('database/tenant/0029_transaction_documents.sql', 'utf-8') },
   ];
   for (const schema of tenantSchemas) {
     const nspname = schema.nspname;

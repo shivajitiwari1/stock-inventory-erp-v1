@@ -133,9 +133,9 @@ export default function MrnPrintPage() {
               <th className="border border-gray-300 px-2 py-1.5 w-8">#</th>
               <th className="border border-gray-300 px-2 py-1.5">Material Description</th>
               <th className="border border-gray-300 px-2 py-1.5 w-12">Unit</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-16">Qty</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-20">Rate</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-24">Amount</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-16">Qty</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-20">Rate</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-24">Amount</th>
               <th className="border border-gray-300 px-2 py-1.5 w-28">Remarks</th>
             </tr>
           </thead>
@@ -145,15 +145,15 @@ export default function MrnPrintPage() {
                 <td className="border border-gray-300 px-2 py-1.5">{idx + 1}</td>
                 <td className="border border-gray-300 px-2 py-1.5">{r.productName}</td>
                 <td className="border border-gray-300 px-2 py-1.5">{r.unit}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{r.qty}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(r.rate)}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(r.amount)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{r.qty}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(r.rate)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(r.amount)}</td>
                 <td className="border border-gray-300 px-2 py-1.5">{r.remarks ?? ''}</td>
               </tr>
             ))}
             <tr className="font-bold">
-              <td colSpan={5} className="border border-gray-300 px-2 py-1.5 text-right">Total</td>
-              <td className="border border-gray-300 px-2 py-1.5 text-right">{money(total)}</td>
+              <td colSpan={5} className="border border-gray-300 px-2 py-1.5 text-center">Total</td>
+              <td className="border border-gray-300 px-2 py-1.5 text-center">{money(total)}</td>
               <td className="border border-gray-300 px-2 py-1.5" />
             </tr>
           </tbody>

@@ -29,8 +29,9 @@ export function safeRequest(r:NextRequest){
  if(!['GET','HEAD'].includes(r.method)){
   const origin=r.headers.get('origin')
   check(origin===proto+'://'+host||(origin?allowedOrigins().has(origin):false),'Invalid origin')
-  const length=Number(r.headers.get('content-length')??-1)
-  check(length>=0&&length<=(r.headers.get('content-type')?.startsWith('multipart/form-data')?12*1024*1024:512*1024),'Invalid request size',413)
+  const rawLength=r.headers.get('content-length')
+  const length=rawLength===null?0:Number(rawLength)
+  check(Number.isFinite(length)&&length>=0&&length<=(r.headers.get('content-type')?.startsWith('multipart/form-data')?12*1024*1024:512*1024),'Invalid request size',413)
  }
 }
 export async function issue(aud:Portal,actor:string,version:number,companyId:string|null,epoch:number,body:object,pending:string|null=null){

@@ -8,6 +8,7 @@ import Sidebar from './Sidebar';
 import { SidebarProvider, useSidebar } from './SidebarContext';
 import { FiMenu } from 'react-icons/fi';
 import NotificationBanner from './NotificationBanner';
+import NotificationsBell from './NotificationsBell';
 import PageLoader from './PageLoader';
 
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -46,9 +47,15 @@ function AppLayout({ children }: { children: React.ReactNode }) {
         <button onClick={toggle} className="p-2 rounded-xl text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-white/[0.07]" aria-label="Open navigation"><FiMenu className="w-5 h-5" /></button>
         <img src="/brand-icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg shadow-[0_6px_14px_-6px_rgba(59,130,246,0.8)]" />
         <span className="text-[15px] font-bold text-gray-900 dark:text-white truncate">{brand}</span>
+        {user.portal !== 'platform' && <NotificationsBell className="ml-auto" />}
       </div>
       <main ref={mainRef} className={`flex-1 ${mainMargin} pt-20 lg:pt-5 px-3 sm:px-5 lg:px-6 pb-6 overflow-y-auto bg-[#f3f4f6] dark:bg-[#0b1220] transition-all duration-300 min-w-0 print:ml-0 print:pt-0 print:px-0 print:overflow-visible print:bg-white`}>
         <PageLoader navigation />
+        {user.portal !== 'platform' && (
+          <div className="hidden lg:flex items-center justify-end mb-1 print:hidden">
+            <NotificationsBell />
+          </div>
+        )}
         {user.portal !== 'platform' ? <NotificationBanner /> : null}
         {children}
       </main>

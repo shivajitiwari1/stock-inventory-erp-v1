@@ -185,16 +185,16 @@ export default function ProductsPage() {
                 <th onClick={() => handleSort('supplierName')} className="hidden cursor-pointer select-none px-5 py-3.5 lg:table-cell">
                   Supplier {sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
-                <th onClick={() => handleSort('price')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">
+                <th onClick={() => handleSort('price')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center md:table-cell">
                   Price {sortKey === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
-                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right lg:table-cell">
+                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center lg:table-cell">
                   Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
                 <th onClick={() => handleSort('stock')} className="cursor-pointer select-none px-5 py-3.5 text-center">
                   Stock {sortKey === 'stock' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -232,8 +232,8 @@ export default function ProductsPage() {
                       </div>
                     </td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 lg:table-cell">{product.supplierName || '—'}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100 md:table-cell">₹{(product.price || 0).toFixed(2)}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 lg:table-cell">{product.minQuantity || 0}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100 md:table-cell">₹{(product.price || 0).toFixed(2)}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 lg:table-cell">{product.minQuantity || 0}</td>
                     <td className="px-5 py-4 text-center">
                       <span className={`erp-pill ${s === 'out' ? 'erp-pill-bad' : s === 'low' ? 'erp-pill-warn' : 'erp-pill-good'}`}>
                         {s === 'out' ? 'Out of Stock' : s === 'low' ? 'Low Stock' : 'In Stock'}

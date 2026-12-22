@@ -164,7 +164,7 @@ export default function QualityInspectionPage() {
               <tr>
                 <th className="px-4 py-2.5">Inspection No</th>
                 <th className="px-4 py-2.5">GRN / MRN</th>
-                <th className="px-4 py-2.5 text-right">Lines</th>
+                <th className="px-4 py-2.5 text-center">Lines</th>
                 <th className="px-4 py-2.5">Inspector</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Date</th>
@@ -177,7 +177,7 @@ export default function QualityInspectionPage() {
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.mrnNo ?? r.grnDocNo ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.inspectorName ?? '—'}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
@@ -269,19 +269,19 @@ export default function QualityInspectionPage() {
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
                   <tr>
-                    <th className="py-1.5">Product</th><th className="py-1.5 text-right">GRN acc</th>
-                    <th className="py-1.5 text-right">QA accepted</th><th className="py-1.5 text-right">Rejected</th>
-                    <th className="py-1.5 text-right">Damaged</th>
+                    <th className="py-1.5">Product</th><th className="py-1.5 text-center">GRN acc</th>
+                    <th className="py-1.5 text-center">QA accepted</th><th className="py-1.5 text-center">Rejected</th>
+                    <th className="py-1.5 text-center">Damaged</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName ?? '—'} <span className="text-gray-400">({i.unit ?? '—'})</span></td>
-                      <td className="py-1.5 text-right">{i.grnAcceptedQty == null ? '—' : Number(i.grnAcceptedQty)}</td>
-                      <td className="py-1.5 text-right text-green-600">{Number(i.acceptedQty)}</td>
-                      <td className="py-1.5 text-right text-red-500">{Number(i.rejectedQty)}</td>
-                      <td className="py-1.5 text-right text-yellow-600">{Number(i.damagedQty)}</td>
+                      <td className="py-1.5 text-center">{i.grnAcceptedQty == null ? '—' : Number(i.grnAcceptedQty)}</td>
+                      <td className="py-1.5 text-center text-green-600">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-center text-red-500">{Number(i.rejectedQty)}</td>
+                      <td className="py-1.5 text-center text-yellow-600">{Number(i.damagedQty)}</td>
                     </tr>
                   ))}
                 </tbody>

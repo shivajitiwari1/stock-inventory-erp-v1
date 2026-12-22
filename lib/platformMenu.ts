@@ -1,11 +1,12 @@
 export const groups:[string,...[string,string][]][]=[
- ['Dashboard',['dashboard','Dashboard']],
- ['Companies',['companies','All Companies'],['registrations','Registration Requests'],['suspended','Suspended Companies'],['archived','Archived Companies']],
- ['Module Management',['modules','Available Modules'],['access','Company Module Access']],
- ['Subscriptions & Pricing',['plans','Subscription Plans'],['subscriptions','Company Subscriptions'],['billing','Payments & Billing']],
- ['Customer Support',['support','Support Tickets'],['demos','Demo Requests'],['enquiries','Customer Enquiries']],
- ['Website Management',['website','Landing Page'],['branding','Branding & Content'],['content','FAQs & Legal Pages']],
- ['Platform Settings',['settings','General Settings'],['audit','Security & Audit Logs'],['backups','Backup & Retention'],['health','System Health']]
+  ['Dashboard',['dashboard','Dashboard']],
+  ['Companies',['companies','All Companies'],['registrations','Registration Requests'],['suspended','Suspended Companies'],['archived','Archived Companies']],
+  ['Module Management',['modules','Available Modules'],['access','Company Module Access']],
+  ['Subscriptions & Pricing',['plans','Subscription Plans'],['subscriptions','Company Subscriptions'],['billing','Payments & Billing']],
+  ['Customer Support',['support','Support Tickets'],['demos','Demo Requests'],['enquiries','Customer Enquiries']],
+  ['Website Management',['website','Landing Page'],['branding','Branding & Content'],['content','FAQs & Legal Pages']],
+  ['Platform Settings',['settings','General Settings'],['audit','Security & Audit Logs'],['backups','Backup & Retention'],['health','System Health']],
+  ['Notifications',['notifications','Notification Management']]
 ]
 export const leaves=groups.flatMap(([, ...items])=>items) as readonly (readonly [string,string])[]
 export const tabs:Record<string,string>={overview:'Overview',dashboard:'Company Dashboard',modules:'Modules',subscription:'Subscription',security:'Security',backup:'Backup & Retention'}

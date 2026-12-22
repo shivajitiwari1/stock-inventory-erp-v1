@@ -8,7 +8,7 @@ import {
   FiMenu, FiX, FiHome, FiPackage, FiBox, FiTrendingUp, FiUsers, FiActivity, FiBarChart, FiAlertCircle,
   FiLogOut, FiLogIn, FiSun, FiMoon, FiRepeat, FiFileText, FiBriefcase, FiBell, FiKey,
   FiSearch, FiCheckCircle, FiLayers, FiChevronDown, FiShield, FiGlobe, FiCreditCard, FiLifeBuoy,
-  FiDatabase, FiSettings, FiTruck, FiClipboard, FiBook, FiTag, FiMapPin, FiUploadCloud,
+  FiDatabase, FiSettings, FiTruck, FiClipboard, FiBook, FiTag, FiMapPin, FiUploadCloud, FiEye,
 } from 'react-icons/fi';
 import { useAuth } from './AuthContext';
 import { useTheme } from './ThemeContext';
@@ -18,11 +18,12 @@ import { TENANT_MENU, type IconKey, type MenuItemDef } from '@/lib/menu';
 import PasswordInput from './PasswordInput';
 
 type IconType = React.ComponentType<{ className?: string }>;
+
 const ICONS: Record<IconKey, IconType> = {
   home: FiHome, building: FiBriefcase, creditCard: FiCreditCard, lifeBuoy: FiLifeBuoy, globe: FiGlobe, shield: FiShield,
   user: FiUsers, check: FiCheckCircle, briefcase: FiBriefcase, package: FiPackage, warehouse: FiBox, repeat: FiRepeat,
   fileText: FiFileText, barChart: FiBarChart, database: FiDatabase, settings: FiSettings, layers: FiLayers, users: FiUsers,
-  search: FiSearch, upload: FiUploadCloud, alert: FiAlertCircle, truck: FiTruck, clipboard: FiClipboard, book: FiBook, tag: FiTag, mapPin: FiMapPin,
+  search: FiSearch, upload: FiUploadCloud, alert: FiAlertCircle, truck: FiTruck, clipboard: FiClipboard, book: FiBook, tag: FiTag, mapPin: FiMapPin, bell: FiBell,
 };
 
 export const Sidebar: React.FC = () => {
@@ -213,7 +214,7 @@ export const Sidebar: React.FC = () => {
               <button onClick={logout} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
                 <FiLogOut className="w-[17px] h-[17px] shrink-0" />{showLabel && <span className="text-[12.5px] font-medium">Logout</span>}
               </button>
-            </div>
+</div>
           ) : (
             <Link href="/login" className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-white/[0.06] rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
               <FiLogIn className="w-5 h-5 shrink-0" />{showLabel && <span className="text-sm">Login</span>}

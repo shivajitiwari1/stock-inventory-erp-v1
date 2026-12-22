@@ -52,14 +52,14 @@ export default function DashboardMock() {
         <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0F172A]">
           <table data-no-sort className="w-full text-[9px]">
             <thead className="bg-[#0F172A]/80 text-left uppercase text-slate-500">
-              <tr><th className="px-2 py-1">Product</th><th className="px-2 py-1">Unit</th><th className="px-2 py-1 text-right">Qty</th><th className="px-2 py-1">Status</th></tr>
+              <tr><th className="px-2 py-1">Product</th><th className="px-2 py-1">Unit</th><th className="px-2 py-1 text-center">Qty</th><th className="px-2 py-1">Status</th></tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-slate-400">
               {rows.map((r) => (
                 <tr key={r[0]}>
                   <td className="px-2 py-1 font-medium text-slate-200">{r[0]}</td>
                   <td className="px-2 py-1">{r[1]}</td>
-                  <td className="px-2 py-1 text-right">{r[2]}</td>
+                  <td className="px-2 py-1 text-center">{r[2]}</td>
                   <td className="px-2 py-1">
                     <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-semibold ${r[3] === 'Low stock' ? 'bg-orange-500/10 text-orange-400' : 'bg-emerald-500/10 text-emerald-400'}`}>{r[3]}</span>
                   </td>

@@ -301,7 +301,7 @@ function SupplierTransactionsModal({ supplier, onClose }: { supplier: Supplier; 
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Warehouse</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Gate Pass</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Amount</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
@@ -311,14 +311,14 @@ function SupplierTransactionsModal({ supplier, onClose }: { supplier: Supplier; 
                     <td className="px-4 py-3 text-gray-700 dark:text-slate-300">{r.warehouseName || '—'}</td>
                     <td className="px-4 py-3 text-gray-500">{r.dateTime ? new Date(r.dateTime).toLocaleDateString('en-IN') : '—'}</td>
                     <td className="px-4 py-3 text-gray-500">{r.gatePassNumber || '—'}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-gray-900 dark:text-slate-100">₹{(r.totalAmount || 0).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-gray-900 dark:text-slate-100">₹{(r.totalAmount || 0).toLocaleString('en-IN')}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="bg-gray-50 dark:bg-slate-700">
                   <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-gray-700 dark:text-slate-300">Total ({receipts.length} receipts)</td>
-                  <td className="px-4 py-3 text-right text-sm font-bold text-blue-700 dark:text-blue-400">₹{total.toLocaleString('en-IN')}</td>
+                  <td className="px-4 py-3 text-center text-sm font-bold text-blue-700 dark:text-blue-400">₹{total.toLocaleString('en-IN')}</td>
                 </tr>
               </tfoot>
             </table>

@@ -32,7 +32,7 @@ export function PageHeader({ title, description, action, breadcrumbs, eyebrow }:
             {eyebrow}
           </p>
         )}
-        <h1 className="text-[1.55rem] font-bold leading-tight tracking-tight text-gray-900 sm:text-3xl dark:text-slate-100">
+        <h1 className="erp-page-title">
           {title}
         </h1>
         {description && (

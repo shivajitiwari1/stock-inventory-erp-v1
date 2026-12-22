@@ -60,7 +60,7 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">{title}</h1>
+          <h1 className="erp-page-title">{title}</h1>
           {subtitle && <p className="text-sm text-gray-500 dark:text-slate-400">{subtitle}</p>}
         </div>
         <div className="flex gap-2">
@@ -93,7 +93,7 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
               <tr>
-                {columns.map((c) => <th key={c.key} className={`px-4 py-2.5 ${c.align === 'right' ? 'text-right' : ''}`}>{c.label}</th>)}
+                {columns.map((c) => <th key={c.key} className={`px-4 py-2.5 ${c.align === 'right' ? 'text-center' : ''}`}>{c.label}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -102,7 +102,7 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
                 : data.rows.map((row, idx) => (
                   <tr key={idx}>
                     {columns.map((c) => (
-                      <td key={c.key} className={`px-4 py-2.5 text-gray-700 dark:text-slate-300 ${c.align === 'right' ? 'text-right' : ''}`}>{formatValue(row[c.key])}</td>
+                      <td key={c.key} className={`px-4 py-2.5 text-gray-700 dark:text-slate-300 ${c.align === 'right' ? 'text-center' : ''}`}>{formatValue(row[c.key])}</td>
                     ))}
                   </tr>
                 ))}

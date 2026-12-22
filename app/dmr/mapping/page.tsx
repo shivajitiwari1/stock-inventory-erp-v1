@@ -118,9 +118,9 @@ export default function DmrMappingPage() {
               <th className="px-5 py-3.5 text-left">Legacy MRN</th>
               <th className="px-5 py-3.5 text-left">Supplier</th>
               <th className="px-5 py-3.5 text-left hidden md:table-cell">Date</th>
-              <th className="px-5 py-3.5 text-right">Lines</th>
-              <th className="px-5 py-3.5 text-right hidden lg:table-cell">Qty</th>
-              <th className="px-5 py-3.5 text-right">Bill amount</th>
+              <th className="px-5 py-3.5 text-center">Lines</th>
+              <th className="px-5 py-3.5 text-center hidden lg:table-cell">Qty</th>
+              <th className="px-5 py-3.5 text-center">Bill amount</th>
               <th className="px-5 py-3.5 text-left">MRN match</th>
               <th className="px-5 py-3.5 text-left hidden md:table-cell">System MRN</th>
               <th className="px-5 py-3.5 text-left">GRN</th>
@@ -133,9 +133,9 @@ export default function DmrMappingPage() {
                     <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-slate-100">{r.dmrMrnNo || '—'}</td>
                     <td className="px-5 py-4 text-sm text-gray-600 dark:text-slate-300">{r.vendor || '—'}</td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 md:table-cell">{r.dmrDate || '—'}</td>
-                    <td className="px-5 py-4 text-right text-sm tabular-nums text-gray-600 dark:text-slate-300">{r.dmrLineCount}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-600 dark:text-slate-300 lg:table-cell">{r.dmrTotalQty ?? '—'}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{money(r.dmrTotalBillAmount)}</td>
+                    <td className="px-5 py-4 text-center text-sm tabular-nums text-gray-600 dark:text-slate-300">{r.dmrLineCount}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-600 dark:text-slate-300 lg:table-cell">{r.dmrTotalQty ?? '—'}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{money(r.dmrTotalBillAmount)}</td>
                     <td className="px-5 py-4"><span className={`erp-pill ${r.mrnStatus === 'EXISTS' ? 'erp-pill-good' : 'erp-pill-warn'}`}>{r.mrnStatus === 'EXISTS' ? 'Mapped' : 'Unmatched'}</span></td>
                     <td className="hidden px-5 py-4 text-sm text-gray-600 dark:text-slate-300 md:table-cell">{r.systemMrnNo || '—'}</td>
                     <td className="px-5 py-4">

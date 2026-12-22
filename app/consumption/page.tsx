@@ -60,10 +60,10 @@ export default function ConsumptionPage() {
                 <th className="px-4 py-2.5">Contractor</th>
                 <th className="px-4 py-2.5">Material</th>
                 <th className="px-4 py-2.5">Unit</th>
-                <th className="px-4 py-2.5 text-right">Issued</th>
-                <th className="px-4 py-2.5 text-right">Returned</th>
-                <th className="px-4 py-2.5 text-right">Consumed</th>
-                <th className="px-4 py-2.5 text-right">Issues</th>
+                <th className="px-4 py-2.5 text-center">Issued</th>
+                <th className="px-4 py-2.5 text-center">Returned</th>
+                <th className="px-4 py-2.5 text-center">Consumed</th>
+                <th className="px-4 py-2.5 text-center">Issues</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -74,10 +74,10 @@ export default function ConsumptionPage() {
                     <td className="px-4 py-2.5 text-gray-800 dark:text-slate-200">{r.contractorName}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.productName}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.unit ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right">{Number(r.issuedQty)}</td>
-                    <td className="px-4 py-2.5 text-right">{Number(r.returnedQty)}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-100">{Number(r.consumedQty)}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-500 dark:text-slate-400">{r.issueCount}</td>
+                    <td className="px-4 py-2.5 text-center">{Number(r.issuedQty)}</td>
+                    <td className="px-4 py-2.5 text-center">{Number(r.returnedQty)}</td>
+                    <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-100">{Number(r.consumedQty)}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-500 dark:text-slate-400">{r.issueCount}</td>
                   </tr>
                 ))}
             </tbody>

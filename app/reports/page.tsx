@@ -289,9 +289,9 @@ export default function ReportsPage() {
             <thead>
               <tr>
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide">Warehouse</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide">Value</th>
+                <th className="px-5 py-3 text-center text-xs font-semibold uppercase tracking-wide">Value</th>
                 <th className="hidden px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide md:table-cell">Share</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide">Items</th>
+                <th className="px-5 py-3 text-center text-xs font-semibold uppercase tracking-wide">Items</th>
               </tr>
             </thead>
             <tbody>
@@ -316,7 +316,7 @@ export default function ReportsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{inr(row.value)}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{inr(row.value)}</td>
                     <td className="hidden px-5 py-4 md:table-cell">
                       <div className="flex items-center gap-3">
                         <div className="erp-bar-track h-2 flex-1" style={{ maxWidth: 220 }}>
@@ -325,7 +325,7 @@ export default function ReportsPage() {
                         <span className="w-12 text-right text-xs font-medium tabular-nums text-gray-500 dark:text-slate-400">{share.toFixed(1)}%</span>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-5 py-4 text-center">
                       <span className="inline-flex min-w-[36px] justify-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:bg-white/[0.06] dark:text-slate-200">{row.itemCount}</span>
                     </td>
                   </tr>
@@ -363,10 +363,10 @@ export default function ReportsPage() {
                 <thead>
                   <tr>
                     <th className="px-5 py-3 text-left text-xs font-semibold uppercase">Product</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase">Available</th>
-                    <th className="hidden px-5 py-3 text-right text-xs font-semibold uppercase sm:table-cell">Reserved</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase">Total</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase">Value</th>
+                    <th className="px-5 py-3 text-center text-xs font-semibold uppercase">Available</th>
+                    <th className="hidden px-5 py-3 text-center text-xs font-semibold uppercase sm:table-cell">Reserved</th>
+                    <th className="px-5 py-3 text-center text-xs font-semibold uppercase">Total</th>
+                    <th className="px-5 py-3 text-center text-xs font-semibold uppercase">Value</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -376,10 +376,10 @@ export default function ReportsPage() {
                         <div className="font-medium text-gray-900 dark:text-slate-100">{item.productName}</div>
                         {item.sku && <div className="text-xs text-gray-400 dark:text-slate-500">{item.sku} · {item.unitType}</div>}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-semibold text-green-600 dark:text-green-300">{item.availableQuantity}</td>
-                      <td className="hidden px-5 py-3.5 text-right text-yellow-600 dark:text-amber-300 sm:table-cell">{item.reservedQuantity}</td>
-                      <td className="px-5 py-3.5 text-right text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
-                      <td className="px-5 py-3.5 text-right text-gray-700 dark:text-slate-300">
+                      <td className="px-5 py-3.5 text-center font-semibold text-green-600 dark:text-green-300">{item.availableQuantity}</td>
+                      <td className="hidden px-5 py-3.5 text-center text-yellow-600 dark:text-amber-300 sm:table-cell">{item.reservedQuantity}</td>
+                      <td className="px-5 py-3.5 text-center text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
+                      <td className="px-5 py-3.5 text-center text-gray-700 dark:text-slate-300">
                         {item.price > 0 ? `₹${(item.price * item.availableQuantity).toLocaleString('en-IN')}` : '—'}
                       </td>
                     </tr>

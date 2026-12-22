@@ -127,12 +127,12 @@ export default function PoInvoicePage() {
               <th className="border border-gray-300 px-2 py-1.5">Description</th>
               <th className="border border-gray-300 px-2 py-1.5">HSN</th>
               <th className="border border-gray-300 px-2 py-1.5 w-12">Unit</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-16">Qty</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-20">Rate</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-24">Taxable</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-14">GST%</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-20">GST</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-24">Total</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-16">Qty</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-20">Rate</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-24">Taxable</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-14">GST%</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-20">GST</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-24">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -142,12 +142,12 @@ export default function PoInvoicePage() {
                 <td className="border border-gray-300 px-2 py-1.5">{l.productName}</td>
                 <td className="border border-gray-300 px-2 py-1.5">{l.hsn ?? ''}</td>
                 <td className="border border-gray-300 px-2 py-1.5">{l.unit}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{l.qty}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(l.rate)}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(l.taxable)}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{Number(l.taxPercent) || 0}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(l.tax)}</td>
-                <td className="border border-gray-300 px-2 py-1.5 text-right">{money(l.total)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{l.qty}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(l.rate)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(l.taxable)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{Number(l.taxPercent) || 0}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(l.tax)}</td>
+                <td className="border border-gray-300 px-2 py-1.5 text-center">{money(l.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -168,9 +168,9 @@ export default function PoInvoicePage() {
           </div>
           <table className="w-56 text-xs">
             <tbody>
-              <tr><td className="py-0.5 text-gray-600">Subtotal</td><td className="py-0.5 text-right">{money(subTotal)}</td></tr>
-              <tr><td className="py-0.5 text-gray-600">GST</td><td className="py-0.5 text-right">{money(taxTotal)}</td></tr>
-              <tr className="border-t border-gray-400 font-bold text-sm"><td className="pt-1">Grand Total</td><td className="pt-1 text-right">₹ {money(grandTotal)}</td></tr>
+              <tr><td className="py-0.5 text-gray-600">Subtotal</td><td className="py-0.5 text-center">{money(subTotal)}</td></tr>
+              <tr><td className="py-0.5 text-gray-600">GST</td><td className="py-0.5 text-center">{money(taxTotal)}</td></tr>
+              <tr className="border-t border-gray-400 font-bold text-sm"><td className="pt-1">Grand Total</td><td className="pt-1 text-center">₹ {money(grandTotal)}</td></tr>
             </tbody>
           </table>
         </div>

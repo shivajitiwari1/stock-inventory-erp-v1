@@ -178,8 +178,8 @@ export default function QuotationsPage() {
                 <th className="px-4 py-2.5">Quote No</th>
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">RFQ</th>
-                <th className="px-4 py-2.5 text-right">Items</th>
-                <th className="px-4 py-2.5 text-right">Total</th>
+                <th className="px-4 py-2.5 text-center">Items</th>
+                <th className="px-4 py-2.5 text-center">Total</th>
                 <th className="px-4 py-2.5">Status</th>
               </tr>
             </thead>
@@ -191,8 +191,8 @@ export default function QuotationsPage() {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.rfqDocNo ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
                   </tr>
                 ))}
@@ -291,20 +291,20 @@ export default function QuotationsPage() {
               </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Qty</th><th className="py-1.5 text-right">Rate</th><th className="py-1.5 text-right">Amount</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Qty</th><th className="py-1.5 text-center">Rate</th><th className="py-1.5 text-center">Amount</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-right">{Number(i.quantity)}</td>
-                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
-                      <td className="py-1.5 text-right">{Number(i.amount).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{Number(i.quantity)}</td>
+                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{Number(i.amount).toFixed(2)}</td>
                     </tr>
                   ))}
                   <tr className="font-bold">
-                    <td colSpan={3} className="py-1.5 text-right">Total</td>
-                    <td className="py-1.5 text-right">{Number(detail.totalAmount).toFixed(2)}</td>
+                    <td colSpan={3} className="py-1.5 text-center">Total</td>
+                    <td className="py-1.5 text-center">{Number(detail.totalAmount).toFixed(2)}</td>
                   </tr>
                 </tbody>
               </table>

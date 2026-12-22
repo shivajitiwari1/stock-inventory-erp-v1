@@ -236,7 +236,7 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                     <span className="sort-ind" aria-hidden="true">{sortKey === c ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span>
                   </th>
                 ))}
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody>

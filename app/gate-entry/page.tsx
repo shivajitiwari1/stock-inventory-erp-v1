@@ -2,8 +2,9 @@
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiPlus, FiX, FiSearch, FiLogOut, FiTruck, FiUpload, FiPaperclip, FiTrash2 } from 'react-icons/fi';
+import { FiPlus, FiX, FiSearch, FiLogOut, FiTruck, FiPaperclip } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
+import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 
 interface GateRow {
   id: string; docNo: string; poId: string | null; supplierName: string | null; entryDate: string | null;
@@ -40,9 +41,10 @@ export default function GateEntryPage() {
   const [pos, setPos] = useState<PoOption[]>([]);
   const [form, setForm] = useState({ poId: '', vehicleNo: '', driverName: '', transporterName: '', challanNo: '', billNo: '', entryDate: '', materialSummary: '', remarks: '' });
   const [saving, setSaving] = useState(false);
-  const [attachments, setAttachments] = useState<Array<{ id: string; category: string; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null }>>([]);
+  const [attachments, setAttachments] = useState<DocItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadCategory, setUploadCategory] = useState('GATE_ENTRY');
+  const [docBusyId, setDocBusyId] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -73,36 +75,42 @@ export default function GateEntryPage() {
 
   const loadAttachments = async (id: string) => {
     const res = await fetch(`/api/gate-entries/${id}/attachments`);
-    if (res.ok) setAttachments(await res.json()); else setAttachments([]);
+    if (res.ok) { const d = await res.json(); setAttachments(Array.isArray(d) ? d : []); } else { setAttachments([]); }
   };
   const openDetail = async (id: string) => {
+    setDetail(null); setAttachments([]); setMessage('');
     const res = await fetch(`/api/gate-entries/${id}`);
     if (res.ok) { setDetail(await res.json()); await loadAttachments(id); }
   };
 
-  const uploadAttachment = async (files: FileList | null) => {
-    if (!detail || !files?.length) return;
+  const uploadAttachment = async (files: File[], cat: string) => {
+    if (!detail) return;
     setUploading(true); setMessage('');
     try {
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const fd = new FormData();
         fd.append('file', file);
-        fd.append('category', uploadCategory);
+        fd.append('category', cat);
         const res = await fetch(`/api/gate-entries/${detail.id}/attachments`, { method: 'POST', body: fd });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) { setMessage(`${file.name}: ${data.error ?? 'Upload failed'}`); continue; }
-        setMessage(`${file.name} uploaded`);
+        if (!res.ok) throw new Error(data.error || `Upload failed for ${file.name}`);
       }
+      setMessage(`${files.length} file(s) uploaded`);
       await loadAttachments(detail.id);
+      fetchRows();
     } finally { setUploading(false); }
   };
   const removeAttachment = async (attachmentId: string) => {
     if (!detail) return;
-    const res = await fetch(`/api/gate-entries/${detail.id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`, { method: 'DELETE' });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { setMessage(data.error ?? 'Delete failed'); return; }
-    setMessage('Attachment removed');
-    await loadAttachments(detail.id);
+    setDocBusyId(attachmentId);
+    try {
+      const res = await fetch(`/api/gate-entries/${detail.id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      setMessage('Attachment deleted');
+      await loadAttachments(detail.id);
+      fetchRows();
+    } finally { setDocBusyId(null); }
   };
 
   const act = async (id: string, action: 'exit' | 'cancel') => {
@@ -277,50 +285,186 @@ export default function GateEntryPage() {
                 </div>
               </div>
 
-              <div className="border-t border-gray-200 dark:border-slate-700 pt-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                  <h3 className="text-sm font-semibold text-gray-800 dark:text-slate-200 flex items-center gap-2"><FiPaperclip /> Supporting Documents ({attachments.length})</h3>
-                  {canDo('gate-entry', 'edit') && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <select value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="px-2 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
-                        <option value="GATE_ENTRY">Gate Entry</option>
-                        <option value="DELIVERY_CHALLAN">Delivery Challan</option>
-                        <option value="SUPPLIER_INVOICE">Supplier Invoice</option>
-                        <option value="MATERIAL_PHOTO">Material Photo</option>
-                        <option value="OTHER">Other</option>
-                      </select>
-                      <label className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${uploading ? 'bg-gray-300 text-gray-500' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
-                        <FiUpload /> {uploading ? 'Uploading…' : 'Upload file'}
-                        <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden" disabled={uploading}
-                          onChange={(e) => { uploadAttachment(e.target.files); e.target.value = ''; }} />
-                      </label>
-                      <label className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${uploading ? 'bg-gray-300 text-gray-500' : 'bg-purple-600 text-white hover:bg-purple-700'}`}>
-                        <FiUpload /> Take photo
-                        <input type="file" accept="image/*" capture="environment" className="hidden" disabled={uploading}
-                          onChange={(e) => { uploadAttachment(e.target.files); e.target.value = ''; }} />
-                      </label>
-                    </div>
-                  )}
-                </div>
-                <p className="text-[11px] text-gray-400 mb-2">JPG, PNG, WEBP, PDF · max 15MB each · duplicates rejected</p>
-                {attachments.length === 0 ? <p className="text-xs text-gray-400">No documents attached.</p> : (
-                  <div className="space-y-2">
-                    {attachments.map((a) => (
-                      <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-2">
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-gray-800 dark:text-slate-200 truncate">{a.fileName}</p>
-                          <p className="text-[11px] text-gray-400">{a.category.replace(/_/g,' ')} · {(a.sizeBytes/1024).toFixed(0)} KB {a.uploadedByName ? `· ${a.uploadedByName}` : ''}</p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noreferrer" className="text-[11px] text-blue-600 hover:underline">View</a>
-                          <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-[11px] text-blue-600 hover:underline">Download</a>
-                          {canDo('gate-entry','edit') && <button onClick={() => removeAttachment(a.id)} className="text-red-500 hover:text-red-700" title="Remove"><FiTrash2 className="w-3.5 h-3.5" /></button>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={attachments}
+                canEdit={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                canDelete={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                category={uploadCategory}
+                onCategoryChange={setUploadCategory}
+                categories={[{value:'GATE_ENTRY',label:'Gate Entry'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'MATERIAL_PHOTO',label:'Material Photo'},{value:'OTHER',label:'Other'}]}
+                onUpload={uploadAttachment}
+                onDelete={removeAttachment}
+                uploading={uploading}
+                busyId={docBusyId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
+                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
+                  <>
+                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
+                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
+                  </>
                 )}
               </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {([
+                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
+                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
+                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
+                  ['PO', detail.poId], ['Created by', detail.createdByName],
+                ] as Array<[string, string | null]>).map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
+                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
+                  </div>
+                ))}
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
+                </div>
+              </div>
+
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={attachments}
+                canEdit={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                canDelete={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                category={uploadCategory}
+                onCategoryChange={setUploadCategory}
+                categories={[{value:'GATE_ENTRY',label:'Gate Entry'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'MATERIAL_PHOTO',label:'Material Photo'},{value:'OTHER',label:'Other'}]}
+                onUpload={uploadAttachment}
+                onDelete={removeAttachment}
+                uploading={uploading}
+                busyId={docBusyId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
+                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
+                  <>
+                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
+                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
+                  </>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {([
+                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
+                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
+                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
+                  ['PO', detail.poId], ['Created by', detail.createdByName],
+                ] as Array<[string, string | null]>).map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
+                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
+                  </div>
+                ))}
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
+                </div>
+              </div>
+
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={attachments}
+                canEdit={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                canDelete={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
+                category={uploadCategory}
+                onCategoryChange={setUploadCategory}
+                categories={[{value:'GATE_ENTRY',label:'Gate Entry'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'MATERIAL_PHOTO',label:'Material Photo'},{value:'OTHER',label:'Other'}]}
+                onUpload={uploadAttachment}
+                onDelete={removeAttachment}
+                uploading={uploading}
+                busyId={docBusyId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
+                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
+                  <>
+                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
+                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
+                  </>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {([
+                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
+                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
+                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
+                  ['PO', detail.poId], ['Created by', detail.createdByName],
+                ] as Array<[string, string | null]>).map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
+                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
+                  </div>
+                ))}
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
+                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
+                </div>
+              </div>
+
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import {tenantHandler} from '@/lib/tenantHandler';
-import {documentKey, putObject, validFileContent} from '@/lib/storage';
+import {documentKey, putObject, removeObject, validFileContent} from '@/lib/storage';
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
 import crypto from 'crypto';
@@ -27,11 +27,12 @@ async function runGET(request: NextRequest, context: RouteContext) {
     const [grn] = await d1Query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!grn) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    const attachments = await d1Query(
-      `SELECT id, category, fileName, storedPath, mimeType, sizeBytes, sha256, uploadedByName, createdAt
-       FROM receipt_attachments WHERE grnId = ? AND companyId = ? ORDER BY createdAt DESC`,
-      [id, user.companyId]
-    );
+    const invoiceId = request.nextUrl.searchParams.get('invoiceId');
+    let sql = `SELECT id, category, fileName, storedPath, mimeType, sizeBytes, sha256, invoiceId, uploadedByName, createdAt
+       FROM receipt_attachments WHERE grnId = ? AND companyId = ?`;
+    const params: unknown[] = [id, user.companyId];
+    if (invoiceId) { sql += ` AND invoiceId = ?`; params.push(invoiceId); }
+    const attachments = await d1Query(sql + ` ORDER BY createdAt DESC`, params);
     return NextResponse.json(attachments);
   } catch (err) {
     return handleApiError(err);
@@ -51,6 +52,13 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     const file = formData.get('file') as File | null;
     const categoryRaw = String(formData.get('category') ?? 'ORIGINAL_MRN');
     const category = CATEGORIES.has(categoryRaw) ? categoryRaw : 'ORIGINAL_MRN';
+    const invoiceIdRaw = formData.get('invoiceId');
+    let invoiceId: string | null = null;
+    if (invoiceIdRaw) {
+      invoiceId = String(invoiceIdRaw);
+      const [invoice] = await d1Query('SELECT id FROM supplier_invoices WHERE id = ? AND companyId = ?', [invoiceId, user.companyId]);
+      if (!invoice) return NextResponse.json({ error: 'Linked invoice not found' }, { status: 400 });
+    }
 
     if (!file) return NextResponse.json({ error: 'Missing file' }, { status: 400 });
     if (file.size <= 0 || file.size > MAX_SIZE) {
@@ -69,7 +77,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
 
     // Duplicate attachment detection (same content for the same receipt).
-    const [duplicate] = await d1Query('SELECT id FROM receipt_attachments WHERE grnId = ? AND sha256 = ?', [id, sha256]);
+    const [duplicate] = await d1Query('SELECT id FROM receipt_attachments WHERE grnId = ? AND companyId = ? AND sha256 = ?', [id, user.companyId, sha256]);
     if (duplicate) {
       return NextResponse.json({ error: 'This file is already attached to this receipt' }, { status: 409 });
     }
@@ -78,16 +86,21 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     await putObject(key, buf, ext);
 
     const attachmentId = `att_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    await d1Run(
-      `INSERT INTO receipt_attachments
-         (id, companyId, grnId, category, fileName, storedPath, mimeType, sizeBytes, sha256, uploadedBy, uploadedByName)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [attachmentId, user.companyId, id, category, file.name.slice(0, 255),
-       key, ALLOWED_EXT[ext], buf.length, sha256, user.id, user.name]
-    );
+    try {
+      await d1Run(
+        `INSERT INTO receipt_attachments
+           (id, companyId, grnId, invoiceId, category, fileName, storedPath, mimeType, sizeBytes, sha256, uploadedBy, uploadedByName)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [attachmentId, user.companyId, id, invoiceId, category, file.name.slice(0, 255),
+         key, ALLOWED_EXT[ext], buf.length, sha256, user.id, user.name]
+      );
+    } catch (e) {
+      await removeObject(key).catch(() => {});
+      throw e;
+    }
 
     return NextResponse.json({
-      id: attachmentId, category, fileName: file.name, mimeType: ALLOWED_EXT[ext],
+      id: attachmentId, category, invoiceId, fileName: file.name, mimeType: ALLOWED_EXT[ext],
       sizeBytes: buf.length, sha256, url: `/api/files/${key}`,
     }, { status: 201 });
   } catch (err) {
@@ -95,5 +108,29 @@ async function runPOST(request: NextRequest, context: RouteContext) {
   }
 }
 
+async function runDELETE(request: NextRequest, context: RouteContext) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'grn', 'delete');
+    const { id } = await context.params;
+    const attachmentId = request.nextUrl.searchParams.get('attachmentId');
+    if (!attachmentId) return NextResponse.json({ error: 'attachmentId is required' }, { status: 400 });
+    const [row] = await d1Query<any>('SELECT id, storedPath FROM receipt_attachments WHERE id = ? AND grnId = ? AND companyId = ?', [attachmentId, id, user.companyId]);
+    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    await d1Run('DELETE FROM receipt_attachments WHERE id = ? AND companyId = ?', [attachmentId, user.companyId]);
+    const [r1] = await d1Query<any>('SELECT id FROM receipt_attachments WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    const [r2] = await d1Query<any>('SELECT id FROM transaction_documents WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    const [r3] = await d1Query<any>('SELECT id FROM gate_entry_attachments WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    if (!r1 && !r2 && !r3) await removeObject(String(row.storedPath)).catch(() => {});
+    await d1Run(`INSERT INTO audit_logs (id, companyId, userId, userName, action, module, details, ipAddress) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [`aud_${Date.now()}`, user.companyId, user.id, user.name, 'DELETE_ATTACHMENT', 'grn', JSON.stringify({attachmentId, grnId:id, fileName: row.fileName}), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown']
+    ).catch(()=>{});
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export const GET=tenantHandler(runGET)
 export const POST=tenantHandler(runPOST)
+export const DELETE=tenantHandler(runDELETE)

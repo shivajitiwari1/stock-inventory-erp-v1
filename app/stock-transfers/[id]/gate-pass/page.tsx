@@ -77,7 +77,7 @@ export default function GatePassPage() {
             <tr className="bg-gray-100 text-left">
               <th className="border border-gray-300 px-2 py-1.5 w-8">#</th>
               <th className="border border-gray-300 px-2 py-1.5">Material</th>
-              <th className="border border-gray-300 px-2 py-1.5 text-right w-20">Quantity</th>
+              <th className="border border-gray-300 px-2 py-1.5 text-center w-20">Quantity</th>
               <th className="border border-gray-300 px-2 py-1.5 w-28">Remarks</th>
             </tr>
           </thead>
@@ -85,7 +85,7 @@ export default function GatePassPage() {
             <tr>
               <td className="border border-gray-300 px-2 py-3">1</td>
               <td className="border border-gray-300 px-2 py-3">{transfer.productName}</td>
-              <td className="border border-gray-300 px-2 py-3 text-right font-semibold">{Number(transfer.quantity)}</td>
+              <td className="border border-gray-300 px-2 py-3 text-center font-semibold">{Number(transfer.quantity)}</td>
               <td className="border border-gray-300 px-2 py-3"></td>
             </tr>
           </tbody>

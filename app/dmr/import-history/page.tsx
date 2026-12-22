@@ -66,11 +66,11 @@ export default function DmrImportHistoryPage() {
                 <th className="px-5 py-3.5 text-left">File</th>
                 <th className="px-5 py-3.5 text-left">Mode</th>
                 <th className="px-5 py-3.5 text-left">Status</th>
-                <th className="px-5 py-3.5 text-right">Rows</th>
-                <th className="px-5 py-3.5 text-right">Valid</th>
-                <th className="px-5 py-3.5 text-right">Warning</th>
-                <th className="px-5 py-3.5 text-right">Error</th>
-                <th className="px-5 py-3.5 text-right">Exceptions</th>
+                <th className="px-5 py-3.5 text-center">Rows</th>
+                <th className="px-5 py-3.5 text-center">Valid</th>
+                <th className="px-5 py-3.5 text-center">Warning</th>
+                <th className="px-5 py-3.5 text-center">Error</th>
+                <th className="px-5 py-3.5 text-center">Exceptions</th>
                 <th className="px-5 py-3.5 text-left">Imported</th>
               </tr>
             </thead>
@@ -95,11 +95,11 @@ export default function DmrImportHistoryPage() {
                   <td className="px-5 py-4">
                     <span className={`erp-pill ${b.status === 'VALIDATED' || b.status === 'COMPLETED' ? 'erp-pill-good' : b.status === 'FAILED' ? 'erp-pill-bad' : 'erp-pill-warn'}`}>{b.status}</span>
                   </td>
-                  <td className="px-5 py-4 text-right text-sm tabular-nums text-gray-900 dark:text-slate-100">{b.totalRows}</td>
-                  <td className="px-5 py-4 text-right text-sm tabular-nums text-emerald-600 dark:text-emerald-300">{b.validRows}</td>
-                  <td className="px-5 py-4 text-right text-sm tabular-nums text-amber-600 dark:text-amber-300">{b.warningRows}</td>
-                  <td className="px-5 py-4 text-right text-sm tabular-nums text-red-600 dark:text-red-300">{b.errorRows}</td>
-                  <td className="px-5 py-4 text-right text-sm tabular-nums text-gray-600 dark:text-slate-300">{b.resolvedCount} / {b.exceptionCount}</td>
+                  <td className="px-5 py-4 text-center text-sm tabular-nums text-gray-900 dark:text-slate-100">{b.totalRows}</td>
+                  <td className="px-5 py-4 text-center text-sm tabular-nums text-emerald-600 dark:text-emerald-300">{b.validRows}</td>
+                  <td className="px-5 py-4 text-center text-sm tabular-nums text-amber-600 dark:text-amber-300">{b.warningRows}</td>
+                  <td className="px-5 py-4 text-center text-sm tabular-nums text-red-600 dark:text-red-300">{b.errorRows}</td>
+                  <td className="px-5 py-4 text-center text-sm tabular-nums text-gray-600 dark:text-slate-300">{b.resolvedCount} / {b.exceptionCount}</td>
                   <td className="px-5 py-4 text-sm text-gray-500 dark:text-slate-400">{when(b.createdAt)}</td>
                 </tr>
               ))}

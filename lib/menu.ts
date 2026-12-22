@@ -19,7 +19,7 @@ export type IconKey =
   | 'user' | 'check' | 'briefcase' | 'package' | 'warehouse' | 'repeat'
   | 'fileText' | 'barChart' | 'database' | 'settings' | 'layers' | 'users'
   | 'search' | 'upload' | 'alert' | 'truck' | 'clipboard' | 'book'
-  | 'tag' | 'mapPin' | 'lifeBuoy' | 'creditCard' | 'lifeBuoy';
+  | 'tag' | 'mapPin' | 'lifeBuoy' | 'creditCard' | 'lifeBuoy' | 'bell';
 
 export interface MenuItemDef {
   href: string;
@@ -164,6 +164,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/admin/masters?entity=financial_years', label: 'Financial Year Settings', icon: 'clipboard', permission: { page: 'settings' } },
       { href: '/backup-restore', label: 'Company Backup / Export', icon: 'database', permission: { page: 'settings' } },
       { href: '/audit-logs', label: 'Audit Logs', icon: 'shield', permission: { page: 'audit-logs' } },
+      { href: '/notifications', label: 'Notifications', icon: 'bell', permission: { page: 'notifications' } },
     ],
   },
   {

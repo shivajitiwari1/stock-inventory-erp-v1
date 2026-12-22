@@ -93,7 +93,7 @@ export default function SequencesPage() {
                 <th className="px-4 py-2.5">Width</th>
                 <th className="px-4 py-2.5">Next No</th>
                 <th className="px-4 py-2.5">Preview</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-2.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">

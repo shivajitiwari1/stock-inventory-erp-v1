@@ -278,10 +278,10 @@ export default function StockManagementPage() {
                       </div>
                     </td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 lg:table-cell">{item.supplierName || '—'}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.availableQuantity}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.reservedQuantity}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.minQuantity}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.availableQuantity}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.reservedQuantity}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.minQuantity}</td>
                     <td className="px-5 py-4 text-center">
                       <span className={`erp-pill ${status === 'out' ? 'erp-pill-bad' : status === 'low' ? 'erp-pill-warn' : 'erp-pill-good'}`}>
                         {status === 'out' ? 'Out of Stock' : status === 'low' ? 'Low Stock' : 'Healthy'}

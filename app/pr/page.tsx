@@ -151,7 +151,7 @@ export default function PrPage() {
                 <th className="px-4 py-2.5">PR No</th>
                 <th className="px-4 py-2.5">Site / Dept</th>
                 <th className="px-4 py-2.5">Requestor</th>
-                <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5 text-center">Items</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Created</th>
               </tr>
@@ -164,7 +164,7 @@ export default function PrPage() {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{[r.projectSite, r.department].filter(Boolean).join(' / ') || '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.requestedByName ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.itemCount}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleString()}</td>
                   </tr>
@@ -253,16 +253,16 @@ export default function PrPage() {
               </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5">Unit</th><th className="py-1.5 text-right">Requested</th><th className="py-1.5 text-right">Approved</th><th className="py-1.5 text-right">Est. rate</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5">Unit</th><th className="py-1.5 text-center">Requested</th><th className="py-1.5 text-center">Approved</th><th className="py-1.5 text-center">Est. rate</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName}</td>
                       <td className="py-1.5 text-gray-500">{i.unit}</td>
-                      <td className="py-1.5 text-right">{Number(i.requestedQty)}</td>
-                      <td className="py-1.5 text-right">{Number(i.approvedQty)}</td>
-                      <td className="py-1.5 text-right">{i.estimatedRate ? Number(i.estimatedRate).toFixed(2) : '—'}</td>
+                      <td className="py-1.5 text-center">{Number(i.requestedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.approvedQty)}</td>
+                      <td className="py-1.5 text-center">{i.estimatedRate ? Number(i.estimatedRate).toFixed(2) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

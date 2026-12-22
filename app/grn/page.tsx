@@ -5,6 +5,7 @@ import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/P
 import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX, FiSearch, FiCheckCircle, FiPackage, FiPaperclip } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
+import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 
 interface GrnRow {
   id: string; docNo: string; supplierName: string | null; poId: string | null; status: string;
@@ -52,7 +53,8 @@ export default function GrnPage() {
   const [header, setHeader] = useState({ warehouseId: '', billNo: '', challanNo: '', vehicleNo: '', gateEntryNo: '', receiptDate: '' });
   const [draftLines, setDraftLines] = useState<DraftLine[]>([]);
   const [saving, setSaving] = useState(false);
-  const [attachments, setAttachments] = useState<Array<{ id: string; category: string; fileName: string; storedPath: string; mimeType: string }>>([]);
+  const [attachments, setAttachments] = useState<DocItem[]>([]);
+  const [docBusyId, setDocBusyId] = useState<string | null>(null);
   const [uploadCategory, setUploadCategory] = useState('ORIGINAL_MRN');
   const [uploading, setUploading] = useState(false);
 
@@ -93,41 +95,56 @@ export default function GrnPage() {
     if (!poId) return;
     const res = await fetch(`/api/po/${poId}`);
     if (!res.ok) return;
-    const po: PoDetail = await res.json();
-    if (!header.warehouseId && po.warehouseId) setHeader((h) => ({ ...h, warehouseId: po.warehouseId ?? '' }));
-    setDraftLines(po.items.map((i) => ({
-      poItemId: i.id, productId: i.productId, productName: i.productName, unit: i.unit,
-      orderedQty: Number(i.orderedQty), prevReceived: Number(i.receivedQty), rate: Number(i.rate),
-      receivedQty: '', acceptedQty: '', rejectedQty: '', damagedQty: '',
-    })));
+    const data = await res.json();
+    const items = (data.items ?? []).map((i: { productId: string; productName: string; unit: string; quantity: string; rate: string }) => ({
+      productId: i.productId, productName: i.productName, unit: i.unit,
+      qtyOrdered: i.quantity, qtyReceived: i.quantity, qtyAccepted: i.quantity, qtyRejected: '0', qtyDamaged: '0', rate: i.rate,
+    }));
+    setDraftLines(items);
   };
 
+  const loadAttachments = async (id: string) => {
+    const res = await fetch(`/api/grn/${id}/attachments`);
+    if (res.ok) { const d = await res.json(); setAttachments(Array.isArray(d) ? d : []); } else { setAttachments([]); }
+  };
   const openDetail = async (id: string) => {
+    setDetail(null); setAttachments([]); setMessage('');
     const res = await fetch(`/api/grn/${id}`);
-    if (res.ok) setDetail(await res.json());
-    const att = await fetch(`/api/grn/${id}/attachments`);
-    setAttachments(att.ok ? await att.json() : []);
+    if (!res.ok) return;
+    const data: GrnDetail = await res.json();
+    setDetail(data);
+    await loadAttachments(id);
   };
 
-  const uploadFile = async (file: File) => {
+  const uploadAttachment = async (files: File[], cat: string) => {
     if (!detail) return;
-    setUploading(true);
-    setMessage('');
+    setUploading(true); setMessage('');
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('category', uploadCategory);
-      const res = await fetch(`/api/grn/${detail.id}/attachments`, { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Upload failed'); return; }
-      setMessage(`Uploaded ${file.name}`);
-      const att = await fetch(`/api/grn/${detail.id}/attachments`);
-      if (att.ok) setAttachments(await att.json());
-    } finally {
-      setUploading(false);
-    }
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('category', cat);
+        const res = await fetch(`/api/grn/${detail.id}/attachments`, { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Upload failed for ${file.name}`);
+      }
+      setMessage(`${files.length} file(s) uploaded`);
+      await loadAttachments(detail.id);
+      fetchRows();
+    } finally { setUploading(false); }
   };
-
+  const removeAttachment = async (attachmentId: string) => {
+    if (!detail) return;
+    setDocBusyId(attachmentId);
+    try {
+      const res = await fetch(`/api/grn/${detail.id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      setMessage('Attachment deleted');
+      await loadAttachments(detail.id);
+      fetchRows();
+    } finally { setDocBusyId(null); }
+  };
   const post = async (id: string) => {
     setMessage('');
     const res = await fetch(`/api/grn/${id}`, {
@@ -211,7 +228,7 @@ export default function GrnPage() {
                 <th className="px-4 py-2.5">GRN No</th>
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">Bill</th>
-                <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5 text-center">Items</th>
                 <th className="px-4 py-2.5">Docs</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Date</th>
@@ -225,7 +242,7 @@ export default function GrnPage() {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.billNo ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600"><FiPaperclip className="w-3.5 h-3.5" />{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.receiptDate ?? new Date(r.createdAt).toLocaleDateString()}</td>
@@ -321,57 +338,93 @@ export default function GrnPage() {
               </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Received</th><th className="py-1.5 text-right">Accepted</th><th className="py-1.5 text-right">Rejected</th><th className="py-1.5 text-right">Damaged</th><th className="py-1.5 text-right">Rate</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Received</th><th className="py-1.5 text-center">Accepted</th><th className="py-1.5 text-center">Rejected</th><th className="py-1.5 text-center">Damaged</th><th className="py-1.5 text-center">Rate</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-right">{Number(i.receivedQty)}</td>
-                      <td className="py-1.5 text-right text-green-600">{Number(i.acceptedQty)}</td>
-                      <td className="py-1.5 text-right text-red-500">{Number(i.rejectedQty)}</td>
-                      <td className="py-1.5 text-right text-yellow-600">{Number(i.damagedQty)}</td>
-                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-center text-green-600">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-center text-red-500">{Number(i.rejectedQty)}</td>
+                      <td className="py-1.5 text-center text-yellow-600">{Number(i.damagedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
 
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={attachments}
+                canEdit={canDo('grn', 'edit') && detail.status === 'DRAFT'}
+                canDelete={canDo('grn', 'delete') && detail.status === 'DRAFT'}
+                category={uploadCategory}
+                onCategoryChange={setUploadCategory}
+                categories={[{value:'ORIGINAL_MRN',label:'Original MRN'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'GATE_ENTRY',label:'Gate Entry'},{value:'MATERIAL_PHOTO',label:'Material Photograph'},{value:'QUALITY_REPORT',label:'Quality Inspection Report'}]}
+                onUpload={uploadAttachment}
+                onDelete={removeAttachment}
+                uploading={uploading}
+                busyId={docBusyId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">Attachments ({attachments.length})</h3>
-                <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <select value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className={input}>
-                    <option value="ORIGINAL_MRN">Original MRN</option>
-                    <option value="SUPPLIER_INVOICE">Supplier Invoice</option>
-                    <option value="DELIVERY_CHALLAN">Delivery Challan</option>
-                    <option value="GATE_ENTRY">Gate Entry</option>
-                    <option value="MATERIAL_PHOTO">Material Photo</option>
-                    <option value="QUALITY_REPORT">Quality Report</option>
-                  </select>
-                  <label className={`px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer ${uploading ? 'bg-gray-300 text-gray-500 dark:bg-slate-600 dark:text-slate-400' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
-                    {uploading ? 'Uploading…' : 'Upload file'}
-                    <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden" disabled={uploading}
-                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFile(f); e.target.value = ''; }} />
-                  </label>
-                  <span className="text-[11px] text-gray-400">JPG, PNG, WEBP, PDF · max 15MB</span>
-                </div>
-                {attachments.length === 0 ? <p className="text-sm text-gray-400">No attachments</p> : (
-                  <ul className="space-y-1">
-                    {attachments.map((a) => (
-                      <li key={a.id} className="flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-1.5">
-                        <span className="truncate">
-                          <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 mr-2">{a.category.replace(/_/g, ' ')}</span>
-                          {a.fileName}
-                        </span>
-                        <span className="flex items-center gap-2 shrink-0">
-                          <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium">View</a>
-                          <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800 text-xs font-medium">Download</a>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiPackage /> {detail.docNo}</h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''}{detail.vehicleNo ? ` · ${detail.vehicleNo}` : ''}</p>
+              </div>
+              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.DRAFT}`}>{detail.status.replace(/_/g, ' ')}</span>
+                <a href={`/grn/${detail.id}/mrn`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800/60">
+                  MRN Print
+                </a>
+                {detail.status === 'DRAFT' && canDo('grn', 'approve') && (
+                  <button onClick={() => post(detail.id)} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg">
+                    <FiCheckCircle /> Post to Stock
+                  </button>
                 )}
               </div>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Received</th><th className="py-1.5 text-center">Accepted</th><th className="py-1.5 text-center">Rejected</th><th className="py-1.5 text-center">Damaged</th><th className="py-1.5 text-center">Rate</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+                  {detail.items.map((i) => (
+                    <tr key={i.id}>
+                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
+                      <td className="py-1.5 text-center">{Number(i.receivedQty)}</td>
+                      <td className="py-1.5 text-center text-green-600">{Number(i.acceptedQty)}</td>
+                      <td className="py-1.5 text-center text-red-500">{Number(i.rejectedQty)}</td>
+                      <td className="py-1.5 text-center text-yellow-600">{Number(i.damagedQty)}</td>
+                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={attachments}
+                canEdit={canDo('grn', 'edit') && detail.status === 'DRAFT'}
+                canDelete={canDo('grn', 'delete') && detail.status === 'DRAFT'}
+                category={uploadCategory}
+                onCategoryChange={setUploadCategory}
+                categories={[{value:'ORIGINAL_MRN',label:'Original MRN'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'GATE_ENTRY',label:'Gate Entry'},{value:'MATERIAL_PHOTO',label:'Material Photograph'},{value:'QUALITY_REPORT',label:'Quality Inspection Report'}]}
+                onUpload={uploadAttachment}
+                onDelete={removeAttachment}
+                uploading={uploading}
+                busyId={docBusyId}
+              />
             </div>
           </div>
         </div>

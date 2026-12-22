@@ -2,8 +2,9 @@
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiPlus, FiX, FiPaperclip } from 'react-icons/fi';
+import { FiPlus, FiX, FiPaperclip, FiSearch, FiEye, FiDownload, FiTrash2 } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
+import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 
 interface InvRow {
   id: string; docNo: string; supplierName: string | null; invoiceNo: string | null; status: string;
@@ -13,7 +14,7 @@ interface InvRow {
 interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
 interface MatchLine { productName: string; invoiceQty: number; invoiceRate: number; grnAcceptedQty: number | null; poRate: number | null; flags: string[] }
 interface InvDetail extends InvRow { items: InvItem[]; match: MatchLine[]; matchOk: boolean; subtotal: string; taxAmount: string; grnId: string | null; poId: string | null }
-interface Attachment { id: string; category: string; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string }
+interface Attachment { id: string; category: string; invoiceId?: string | null; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string }
 interface Option { id: string; name: string }
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierName: string | null; status: string }
 
@@ -41,12 +42,54 @@ export default function SupplierInvoicesPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const initialLoading = useInitialPageLoading(loading);
   const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<InvDetail | null>(null);
   const [detailAttachments, setDetailAttachments] = useState<Attachment[]>([]);
+  const [invoiceDocs, setInvoiceDocs] = useState<DocItem[]>([]);
+  const [docCategory, setDocCategory] = useState('SUPPLIER_INVOICE');
+  const [docUploading, setDocUploading] = useState(false);
+  const [docBusyId, setDocBusyId] = useState<string | null>(null);
+  const [grnDocBusyId, setGrnDocBusyId] = useState<string | null>(null);
+  const [grnDocError, setGrnDocError] = useState('');
+
+  const loadInvoiceDocs = async (id: string) => {
+    const res = await fetch(`/api/documents?entityType=supplier_invoice&entityId=${encodeURIComponent(id)}`);
+    if (res.ok) { const d = await res.json(); setInvoiceDocs(Array.isArray(d) ? d : []); } else { setInvoiceDocs([]); }
+  };
+  const uploadInvoiceDocs = async (files: File[], category: string) => {
+    if (!detail) return;
+    setDocUploading(true);
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('entityType', 'supplier_invoice');
+        fd.append('entityId', detail.id);
+        fd.append('category', category);
+        fd.append('file', file);
+        const res = await fetch('/api/documents', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Upload failed for ${file.name}`);
+      }
+      await loadInvoiceDocs(detail.id);
+      fetchRows();
+    } finally { setDocUploading(false); }
+  };
+  const deleteInvoiceDoc = async (docId: string) => {
+    if (!detail) return;
+    setDocBusyId(docId);
+    try {
+      const res = await fetch(`/api/documents?id=${encodeURIComponent(docId)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      await loadInvoiceDocs(detail.id);
+      fetchRows();
+    } finally { setDocBusyId(null); }
+  };
   const [showCreate, setShowCreate] = useState(false);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
@@ -63,13 +106,15 @@ export default function SupplierInvoicesPage() {
     try {
       const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
       if (status) sp.set('status', status);
+      if (search.trim()) sp.set('search', search.trim());
       const res = await fetch(`/api/supplier-invoices?${sp}`);
       if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
+      setStatusCounts(data.statusCounts ?? {});
     } catch { setPageLoadError(true); } finally { setLoading(false); }
-  }, [page, status]);
+  }, [page, status, search]);
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
@@ -96,10 +141,28 @@ export default function SupplierInvoicesPage() {
     setDetail(data);
     setPaymentRef('');
     setDetailAttachments([]);
+    loadInvoiceDocs(data.id);
     if (data.grnId) {
-      const att = await fetch(`/api/grn/${data.grnId}/attachments`);
+      // Scope attachments to this invoice - a GRN can be shared by several invoices.
+      const att = await fetch(`/api/grn/${data.grnId}/attachments?invoiceId=${encodeURIComponent(data.id)}`);
       if (att.ok) setDetailAttachments(await att.json());
     }
+  };
+
+  const deleteGrnDoc = async (attachmentId: string) => {
+    if (!detail?.grnId) return;
+    if (!window.confirm('Delete this uploaded document? This cannot be undone.')) return;
+    setGrnDocBusyId(attachmentId);
+    setGrnDocError('');
+    try {
+      const res = await fetch(`/api/grn/${detail.grnId}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      setDetailAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
+      fetchRows();
+    } catch (e) {
+      setGrnDocError(e instanceof Error ? e.message : 'Delete failed');
+    } finally { setGrnDocBusyId(null); }
   };
 
   const act = async (action: string) => {
@@ -139,6 +202,7 @@ export default function SupplierInvoicesPage() {
         const fd = new FormData();
         fd.append('file', invoiceFile);
         fd.append('category', 'SUPPLIER_INVOICE');
+        fd.append('invoiceId', data.id);
         const up = await fetch(`/api/grn/${form.grnId}/attachments`, { method: 'POST', body: fd });
         if (!up.ok) {
           const ue = await up.json().catch(() => ({}));
@@ -160,6 +224,14 @@ export default function SupplierInvoicesPage() {
     return s + base + base * (Number(l.taxPercent) || 0) / 100;
   }, 0);
   const pages = Math.max(1, Math.ceil(total / 20));
+  const totalInvoices = Object.values(statusCounts).reduce((sum, n) => sum + Number(n || 0), 0);
+  const stats = [
+    { key: '', label: 'Total invoices', value: totalInvoices, color: 'text-gray-900 dark:text-slate-100' },
+    { key: 'DRAFT', label: 'Draft', value: statusCounts.DRAFT ?? 0, color: 'text-gray-600 dark:text-slate-300' },
+    { key: 'SUBMITTED', label: 'Submitted', value: statusCounts.SUBMITTED ?? 0, color: 'text-yellow-600 dark:text-yellow-400' },
+    { key: 'APPROVED', label: 'Approved', value: statusCounts.APPROVED ?? 0, color: 'text-green-600 dark:text-green-400' },
+    { key: 'PAID', label: 'Paid', value: statusCounts.PAID ?? 0, color: 'text-emerald-600 dark:text-emerald-400' },
+  ];
 
   if (initialLoading) return <PageLoader />;
   if (pageLoadError) return <PageLoadError />;
@@ -180,11 +252,43 @@ export default function SupplierInvoicesPage() {
 
       {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        {stats.map((s) => (
+          <button
+            key={s.key || 'all'}
+            type="button"
+            onClick={() => { setStatus(s.key); setPage(1); }}
+            className={`text-left rounded-xl border p-4 transition-colors ${
+              status === s.key
+                ? 'border-blue-500 bg-blue-50/70 dark:border-blue-400 dark:bg-blue-900/20'
+                : 'border-gray-200 bg-white hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/60'
+            }`}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">{s.label}</p>
+            <p className={`mt-2 text-2xl font-bold ${s.color}`}>{s.value}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 flex flex-wrap gap-3 items-center">
+        <div className="relative flex-1 min-w-52 max-w-xl">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search invoice, supplier bill or supplier..."
+            className={`${input} w-full pl-9`}
+          />
+        </div>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
+        {(status || search) && (
+          <button onClick={() => { setStatus(''); setSearch(''); setPage(1); }} className="text-xs font-semibold text-blue-600 hover:underline">
+            Clear filters
+          </button>
+        )}
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
@@ -195,24 +299,28 @@ export default function SupplierInvoicesPage() {
                 <th className="px-4 py-2.5">Invoice</th>
                 <th className="px-4 py-2.5">Supplier bill no</th>
                 <th className="px-4 py-2.5">Supplier</th>
-                <th className="px-4 py-2.5 text-right">Items</th>
+                <th className="px-4 py-2.5 text-center">Items</th>
                 <th className="px-4 py-2.5">Docs</th>
-                <th className="px-4 py-2.5 text-right">Total</th>
+                <th className="px-4 py-2.5 text-center">Total</th>
                 <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
+              {loading ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.invoiceNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600">📎{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? ''}`}>{r.status}</span></td>
+                    <td className="px-4 py-2.5 text-center">
+                      <button onClick={(e) => { e.stopPropagation(); openDetail(r.id); }} className="text-blue-600 hover:text-blue-800" title="View invoice" aria-label="View invoice"><FiEye className="w-4 h-4" /></button>
+                    </td>
                   </tr>
                 ))}
             </tbody>
@@ -337,16 +445,16 @@ export default function SupplierInvoicesPage() {
 
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Qty</th><th className="py-1.5 text-right">Rate</th><th className="py-1.5 text-right">Tax %</th><th className="py-1.5 text-right">Amount</th></tr>
+                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Qty</th><th className="py-1.5 text-center">Rate</th><th className="py-1.5 text-center">Tax %</th><th className="py-1.5 text-center">Amount</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {detail.items.map((i) => (
                     <tr key={i.id}>
                       <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-right">{Number(i.quantity)}</td>
-                      <td className="py-1.5 text-right">{Number(i.rate).toFixed(2)}</td>
-                      <td className="py-1.5 text-right">{i.taxPercent == null ? '—' : Number(i.taxPercent)}</td>
-                      <td className="py-1.5 text-right">{Number(i.amount).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{Number(i.quantity)}</td>
+                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
+                      <td className="py-1.5 text-center">{i.taxPercent == null ? '—' : Number(i.taxPercent)}</td>
+                      <td className="py-1.5 text-center">{Number(i.amount).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -356,16 +464,16 @@ export default function SupplierInvoicesPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">PO-GRN-Invoice matching</h3>
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                    <tr><th className="py-1.5">Product</th><th className="py-1.5 text-right">Inv qty</th><th className="py-1.5 text-right">GRN accepted</th><th className="py-1.5 text-right">Inv rate</th><th className="py-1.5 text-right">PO rate</th><th className="py-1.5">Flags</th></tr>
+                    <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Inv qty</th><th className="py-1.5 text-center">GRN accepted</th><th className="py-1.5 text-center">Inv rate</th><th className="py-1.5 text-center">PO rate</th><th className="py-1.5">Flags</th></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                     {detail.match.map((m, idx) => (
                       <tr key={idx}>
                         <td className="py-1.5 text-gray-700 dark:text-slate-300">{m.productName}</td>
-                        <td className="py-1.5 text-right">{m.invoiceQty}</td>
-                        <td className="py-1.5 text-right">{m.grnAcceptedQty ?? '—'}</td>
-                        <td className="py-1.5 text-right">{m.invoiceRate.toFixed(2)}</td>
-                        <td className="py-1.5 text-right">{m.poRate ?? '—'}</td>
+                        <td className="py-1.5 text-center">{m.invoiceQty}</td>
+                        <td className="py-1.5 text-center">{m.grnAcceptedQty ?? '—'}</td>
+                        <td className="py-1.5 text-center">{m.invoiceRate.toFixed(2)}</td>
+                        <td className="py-1.5 text-center">{m.poRate ?? '—'}</td>
                         <td className="py-1.5">
                           <span className="flex flex-wrap gap-1">
                             {m.flags.length === 0 ? <span className="text-green-600 text-xs font-semibold">OK</span>
@@ -378,34 +486,53 @@ export default function SupplierInvoicesPage() {
                 </table>
               </div>
 
-              <div className="border-t border-gray-200 dark:border-slate-700 pt-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
-                  <FiPaperclip /> Supporting Documents ({detailAttachments.length})
-                </h3>
-                {!detail.grnId ? (
-                  <p className="text-sm text-gray-400">No linked GRN, so there are no documents to display.</p>
-                ) : detailAttachments.length === 0 ? (
-                  <p className="text-sm text-gray-400">No documents attached to this GRN.</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {detailAttachments.map((a) => (
-                      <li key={a.id} className="flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-1.5">
-                        <span className="truncate min-w-0">
-                          <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 mr-2">{a.category.replace(/_/g, ' ')}</span>
-                          {a.fileName}
-                          <span className="block text-[10px] text-gray-400">
-                            {(a.sizeBytes / 1024).toFixed(0)} KB{a.uploadedByName ? ` · ${a.uploadedByName}` : ''}
+              <DocumentUploader
+                title="Supporting Documents"
+                documents={invoiceDocs}
+                canEdit={canDo('po', 'edit') && detail.status === 'DRAFT'}
+                canDelete={canDo('po', 'delete') && detail.status === 'DRAFT'}
+                category={docCategory}
+                onCategoryChange={setDocCategory}
+                categories={[{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'PO_COPY',label:'PO Copy'},{value:'PAYMENT_PROOF',label:'Payment Proof'},{value:'OTHER',label:'Other'}]}
+// @ts-ignore
+                onUpload={uploadInvoiceDocs}
+// @ts-ignore
+                onDelete={deleteInvoiceDoc}
+                uploading={docUploading}
+                busyId={docBusyId}
+              />
+              {detail.grnId && (
+                <div className="border-t border-gray-200 dark:border-slate-700 pt-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+                    <FiPaperclip /> Invoice Documents ({detailAttachments.length})
+                  </h3>
+                  {detailAttachments.length === 0 ? (
+                    <p className="text-sm text-gray-400">No invoice documents attached to the linked GRN.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {detailAttachments.map((a) => (
+                        <li key={a.id} className="flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-1.5">
+                          <span className="truncate min-w-0">
+                            {a.fileName}
+                            <span className="block text-[10px] text-gray-400">{(a.sizeBytes / 1024).toFixed(0)} KB{a.uploadedByName ? ` · ${a.uploadedByName}` : ''}</span>
                           </span>
-                        </span>
-                        <span className="flex items-center gap-2 shrink-0">
-                          <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium">View</a>
-                          <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800 text-xs font-medium">Download</a>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                          <span className="flex items-center gap-3 shrink-0">
+                            <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800" title="View" aria-label="View"><FiEye className="w-4 h-4" /></a>
+                            <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800" title="Download" aria-label="Download"><FiDownload className="w-4 h-4" /></a>
+                            {canDo('grn', 'delete') && (
+                              <button onClick={() => deleteGrnDoc(a.id)} disabled={grnDocBusyId === a.id}
+                                className="text-red-600 hover:text-red-800 disabled:opacity-50" title="Delete" aria-label="Delete">
+                                <FiTrash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {grnDocError && <p className="text-xs text-red-600 mt-1">{grnDocError}</p>}
+                </div>
+              )}
             </div>
           </div>
         </div>

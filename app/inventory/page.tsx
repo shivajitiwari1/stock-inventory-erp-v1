@@ -282,10 +282,10 @@ export default function InventoryPage() {
               <tr>
                 <th onClick={() => handleSort('productName')} className="cursor-pointer select-none px-5 py-3.5 text-left">Product {sortKey === 'productName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('warehouseName')} className="hidden cursor-pointer select-none px-5 py-3.5 text-left sm:table-cell">Warehouse {sortKey === 'warehouseName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('availableQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-right">Available {sortKey === 'availableQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('reservedQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">Reserved {sortKey === 'reservedQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('totalQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-right">Total {sortKey === 'totalQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-right md:table-cell">Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('availableQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-center">Available {sortKey === 'availableQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('reservedQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center md:table-cell">Reserved {sortKey === 'reservedQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('totalQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-center">Total {sortKey === 'totalQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center md:table-cell">Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('lastUpdated')} className="hidden cursor-pointer select-none px-5 py-3.5 text-left md:table-cell">Last Updated {sortKey === 'lastUpdated' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('status')} className="cursor-pointer select-none px-5 py-3.5 text-center">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
               </tr>
@@ -325,10 +325,10 @@ export default function InventoryPage() {
                         {item.warehouseArchived && <span className="erp-pill erp-pill-warn">ARCHIVED</span>}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.availableQuantity}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.reservedQuantity || 0}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
-                    <td className="hidden px-5 py-4 text-right text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.minQuantity}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.availableQuantity}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.reservedQuantity || 0}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
+                    <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.minQuantity}</td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 md:table-cell">
                       {item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString('en-IN') : '—'}
                     </td>

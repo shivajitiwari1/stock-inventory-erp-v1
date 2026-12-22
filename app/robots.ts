@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           '/users', '/notifications', '/audit-logs', '/reports', '/alerts', '/dmr',
           '/mreq', '/pr', '/po', '/grn', '/gate-entry', '/approvals', '/rfq', '/quotations',
           '/quotation-comparison', '/purchase-return', '/supplier-invoices', '/reservations',
-          '/material-return', '/consumption', '/mrn', '/upload-receipt', '/quality-inspection',
+          '/material-return', '/consumption', '/mrn', '', '/quality-inspection',
           '/stock-adjustment', '/physical-verification', '/scrap-management', '/stock-ledger',
           '/pending-approvals', '/approval-history', '/approval-config', '/company-settings',
           '/backup-restore', '/health', '/uoms', '/projects', '/departments', '/companies',

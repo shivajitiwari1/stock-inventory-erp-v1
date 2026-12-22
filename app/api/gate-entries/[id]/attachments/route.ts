@@ -73,10 +73,16 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const attachmentId = request.nextUrl.searchParams.get('attachmentId');
     if (!attachmentId) return NextResponse.json({ error: 'attachmentId is required' }, { status: 400 });
-    const [row] = await d1Query('SELECT id, storedPath FROM gate_entry_attachments WHERE id = ? AND gateEntryId = ? AND companyId = ?', [attachmentId, id, user.companyId]);
+    const [row] = await d1Query<any>('SELECT id, storedPath, fileName FROM gate_entry_attachments WHERE id = ? AND gateEntryId = ? AND companyId = ?', [attachmentId, id, user.companyId]);
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     await d1Run('DELETE FROM gate_entry_attachments WHERE id = ? AND companyId = ?', [attachmentId, user.companyId]);
-    await removeObject(row.storedPath as string).catch(() => {});
+    const [r1] = await d1Query<any>('SELECT id FROM gate_entry_attachments WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    const [r2] = await d1Query<any>('SELECT id FROM transaction_documents WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    const [r3] = await d1Query<any>('SELECT id FROM receipt_attachments WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
+    if (!r1 && !r2 && !r3) await removeObject(String(row.storedPath)).catch(() => {});
+    await d1Run(`INSERT INTO audit_logs (id, companyId, userId, userName, action, module, details, ipAddress) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [`aud_${Date.now()}`, user.companyId, user.id, user.name, 'DELETE_ATTACHMENT', 'gate_entry', JSON.stringify({attachmentId, gateEntryId:id, fileName: row.fileName}), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown']
+    ).catch(()=>{});
     return NextResponse.json({ ok: true });
   } catch (err) { return handleApiError(err); }
 }

@@ -1043,6 +1043,7 @@ CREATE TABLE "receipt_attachments" (
   "id" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
   "grnId" extensions.citext NOT NULL,
+  "invoiceId" extensions.citext,
   "category" extensions.citext DEFAULT 'ORIGINAL_MRN' NOT NULL,
   "fileName" extensions.citext NOT NULL,
   "storedPath" extensions.citext NOT NULL,
@@ -1076,6 +1077,25 @@ CREATE TABLE "gate_entry_attachments" (
 );
 CREATE INDEX "idx_gate_entry_attachments_idx_gate_attach_company" ON "gate_entry_attachments" ("companyId");
 CREATE INDEX "idx_gate_entry_attachments_idx_gate_attach_entry" ON "gate_entry_attachments" ("gateEntryId");
+
+CREATE TABLE "transaction_documents" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "entityType" extensions.citext NOT NULL,
+  "entityId" extensions.citext NOT NULL,
+  "category" extensions.citext DEFAULT 'SUPPORTING_DOCUMENT' NOT NULL,
+  "fileName" extensions.citext NOT NULL,
+  "storedPath" extensions.citext NOT NULL,
+  "mimeType" extensions.citext NOT NULL,
+  "sizeBytes" bigint NOT NULL,
+  "sha256" extensions.citext NOT NULL,
+  "uploadedBy" extensions.citext,
+  "uploadedByName" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_transaction_documents" PRIMARY KEY ("id")
+);
+CREATE INDEX "idx_tdoc_entity" ON "transaction_documents" ("companyId", "entityType", "entityId");
+CREATE INDEX "idx_tdoc_hash" ON "transaction_documents" ("companyId", "entityType", "entityId", "sha256");
 
 CREATE TABLE "rfq_items" (
   "id" extensions.citext NOT NULL,

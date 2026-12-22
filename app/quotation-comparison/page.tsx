@@ -102,9 +102,9 @@ export default function QuotationComparisonPage() {
                   <thead className="bg-gray-50 dark:bg-slate-700/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-2.5">Product</th>
-                      <th className="px-4 py-2.5 text-right">RFQ Qty</th>
+                      <th className="px-4 py-2.5 text-center">RFQ Qty</th>
                       {data.quotations.map((q) => (
-                        <th key={q.id} className="px-4 py-2.5 text-right">{q.supplierName ?? q.docNo}</th>
+                        <th key={q.id} className="px-4 py-2.5 text-center">{q.supplierName ?? q.docNo}</th>
                       ))}
                     </tr>
                   </thead>
@@ -114,13 +114,13 @@ export default function QuotationComparisonPage() {
                       return (
                         <tr key={item.id}>
                           <td className="px-4 py-2.5 text-gray-700 dark:text-slate-300">{item.productName} <span className="text-gray-400">({item.unit})</span></td>
-                          <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">{Number(item.quantity)}</td>
+                          <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{Number(item.quantity)}</td>
                           {data.quotations.map((q) => {
                             const qi = data.quotationItems.find((x) => x.quotationId === q.id && x.rfqItemId === item.id);
                             const rate = qi ? Number(qi.rate) : null;
                             const isBest = rate !== null && best !== null && rate === best;
                             return (
-                              <td key={q.id} className={`px-4 py-2.5 text-right ${isBest ? 'font-bold text-green-600' : 'text-gray-700 dark:text-slate-300'}`}>
+                              <td key={q.id} className={`px-4 py-2.5 text-center ${isBest ? 'font-bold text-green-600' : 'text-gray-700 dark:text-slate-300'}`}>
                                 {rate === null ? <span className="text-gray-400">No quote</span> : (
                                   <span>
                                     ₹{rate.toLocaleString('en-IN')}
@@ -147,7 +147,7 @@ export default function QuotationComparisonPage() {
                   <tr>
                     <th className="px-4 py-2.5">Quote No</th><th className="px-4 py-2.5">Supplier</th>
                     <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Valid until</th>
-                    <th className="px-4 py-2.5 text-right">Pre-tax total</th><th className="px-4 py-2.5 text-right">Total (incl. GST)</th><th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5 text-center">Pre-tax total</th><th className="px-4 py-2.5 text-center">Total (incl. GST)</th><th className="px-4 py-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -159,8 +159,8 @@ export default function QuotationComparisonPage() {
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.supplierName ?? '—'}</td>
                       <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.quotationDate ?? '—'}</td>
                       <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.validUntil ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-right text-gray-600 dark:text-slate-300">₹{preTaxTotal(q).toLocaleString('en-IN')}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
+                      <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">₹{preTaxTotal(q).toLocaleString('en-IN')}</td>
+                      <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.status}</td>
                     </tr>
                   ))}

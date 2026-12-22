@@ -119,7 +119,7 @@ export default function PurchaseReturnPage() {
                 <th className="px-4 py-2.5">Return No</th>
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">Reason</th>
-                <th className="px-4 py-2.5 text-right">Lines</th>
+                <th className="px-4 py-2.5 text-center">Lines</th>
                 <th className="px-4 py-2.5">By</th>
                 <th className="px-4 py-2.5">Date</th>
               </tr>
@@ -132,7 +132,7 @@ export default function PurchaseReturnPage() {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.reason}</td>
-                    <td className="px-4 py-2.5 text-right">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.createdByName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
                   </tr>

@@ -116,7 +116,7 @@ export default function HomeDashboard() {
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Receipt No</th>
                     <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Supplier</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Status</th>
+                    <th className="px-4 py-2.5 text-center font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -124,7 +124,7 @@ export default function HomeDashboard() {
                     <tr key={no} className="text-slate-300">
                       <td className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-100">{no}</td>
                       <td className="hidden truncate px-3 py-2.5 text-slate-400 sm:table-cell">{supplier}</td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-center">
                         <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-medium xl:text-xs ${kind === 'ok' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>{status}</span>
                       </td>
                     </tr>
