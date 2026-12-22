@@ -833,6 +833,13 @@ CREATE TABLE "projects" (
   "city" extensions.citext,
   "state" extensions.citext,
   "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
+  "projectType" extensions.citext,
+  "managerName" extensions.citext,
+  "startDate" date,
+  "endDate" date,
+  "isDefault" smallint DEFAULT 0 NOT NULL,
+  "suspendedAt" timestamp(0) without time zone,
+  "archivedAt" timestamp(0) without time zone,
   "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   CONSTRAINT "pk_projects" PRIMARY KEY ("id"),
@@ -1537,11 +1544,86 @@ CREATE TABLE "warehouses" (
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "projectId" extensions.citext,
+  "shared" smallint DEFAULT 0 NOT NULL,
   "archivedAt" extensions.citext,
   CONSTRAINT "pk_warehouses" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_warehouses_idx_warehouses_company" ON "warehouses" ("companyId");
 CREATE INDEX "idx_warehouses_idx_warehouses_status" ON "warehouses" ("status");
+CREATE INDEX "idx_warehouses_project" ON "warehouses" ("projectId");
+
+CREATE TABLE "project_requests" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "referenceNo" extensions.citext NOT NULL,
+  "projectName" extensions.citext NOT NULL,
+  "projectCode" extensions.citext,
+  "projectType" extensions.citext,
+  "location" extensions.citext,
+  "address" extensions.citext,
+  "expectedStart" date,
+  "expectedEnd" date,
+  "managerName" extensions.citext,
+  "requiredWarehouses" integer DEFAULT 1 NOT NULL,
+  "reason" extensions.citext NOT NULL,
+  "remarks" extensions.citext,
+  "status" extensions.citext DEFAULT 'REQUESTED' NOT NULL,
+  "billingCycle" extensions.citext,
+  "currency" extensions.citext DEFAULT 'INR' NOT NULL,
+  "baseAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "discountAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxPercent" numeric(10,4) DEFAULT 0 NOT NULL,
+  "taxAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "totalPayable" numeric(18,4) DEFAULT 0 NOT NULL,
+  "quotationNotes" extensions.citext,
+  "validUntil" date,
+  "customerAcceptedAt" timestamp(0) without time zone,
+  "paymentStatus" extensions.citext DEFAULT 'PENDING' NOT NULL,
+  "paymentReference" extensions.citext,
+  "paymentVerifiedBy" extensions.citext,
+  "paymentVerifiedAt" timestamp(0) without time zone,
+  "approvedBy" extensions.citext,
+  "approvedAt" timestamp(0) without time zone,
+  "rejectedBy" extensions.citext,
+  "rejectedAt" timestamp(0) without time zone,
+  "rejectionReason" extensions.citext,
+  "createdProjectId" extensions.citext,
+  "subscriptionStart" date,
+  "subscriptionEnd" date,
+  "requestedBy" extensions.citext,
+  "requestedByName" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_project_requests" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_project_requests_ref" UNIQUE ("companyId", "referenceNo")
+);
+CREATE INDEX "idx_project_requests_company" ON "project_requests" ("companyId", "status");
+CREATE INDEX "idx_project_requests_payment" ON "project_requests" ("paymentStatus");
+
+CREATE TABLE "project_billing" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "requestId" extensions.citext NOT NULL,
+  "projectId" extensions.citext,
+  "projectName" extensions.citext NOT NULL,
+  "billingPeriod" extensions.citext,
+  "currency" extensions.citext DEFAULT 'INR' NOT NULL,
+  "baseCharge" numeric(18,4) DEFAULT 0 NOT NULL,
+  "discountAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxPercent" numeric(10,4) DEFAULT 0 NOT NULL,
+  "taxAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "totalPayable" numeric(18,4) DEFAULT 0 NOT NULL,
+  "paymentStatus" extensions.citext DEFAULT 'PENDING' NOT NULL,
+  "paymentReference" extensions.citext,
+  "paymentVerifiedBy" extensions.citext,
+  "paymentVerifiedAt" timestamp(0) without time zone,
+  "subscriptionStart" date,
+  "subscriptionEnd" date,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_project_billing" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_project_billing_request" UNIQUE ("requestId")
+);
 
 ALTER TABLE "approval_policies" ADD CONSTRAINT "fk_approval_policies_fk_policy_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "approval_steps" ADD CONSTRAINT "fk_approval_steps_fk_step_request" FOREIGN KEY ("requestId") REFERENCES "approval_requests" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;

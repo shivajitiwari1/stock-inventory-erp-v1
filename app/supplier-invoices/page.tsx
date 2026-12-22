@@ -93,7 +93,7 @@ const FLAG_STYLES: Record<string, string> = {
 };
 
 export default function SupplierInvoicesPage() {
-  const { canDo, canView } = useAuth();
+  const { canDo, canView, user } = useAuth();
   const { isOpen, isMobile } = useSidebar();
   // Keep wide modals inside the content area instead of under the sidebar.
   const overlayStyle = !isMobile ? { left: isOpen ? 288 : 84 } : undefined;
@@ -164,6 +164,7 @@ export default function SupplierInvoicesPage() {
   const [varianceReason, setVarianceReason] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
   const [acting, setActing] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
@@ -246,6 +247,7 @@ export default function SupplierInvoicesPage() {
       });
       const data = await res.json();
       setMessage(res.ok ? `${action}: ${data.status}` : (data.error ?? 'Action failed'));
+      if (action === 'reject') setRejectError(res.ok ? '' : (data.error ?? 'Reject failed'));
       if (res.ok && action === 'reject') { setRejectOpen(false); setRejectReason(''); }
       openDetail(detail.id);
       fetchRows();
@@ -646,18 +648,23 @@ export default function SupplierInvoicesPage() {
                       {acting === 'submit' ? 'Submitting…' : 'Submit'}
                     </button>
                   )}
-                  {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (
+                  {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (detail.createdBy === user?.id ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300" title="Maker-checker: the invoice creator cannot approve or reject their own invoice.">
+                      <FiAlertTriangle className="h-4 w-4 shrink-0" />
+                      Awaiting another approver - self-approval is not allowed
+                    </span>
+                  ) : (
                     <>
                       <button onClick={() => act('approve')} disabled={acting !== null || !m?.ok} title={m?.ok ? 'Approve invoice' : 'Matching must pass before approval'}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">
                         {acting === 'approve' ? 'Approving…' : 'Approve'}
                       </button>
-                      <button onClick={() => setRejectOpen(true)} disabled={acting !== null}
+                      <button onClick={() => { setRejectOpen(true); setRejectError(''); }} disabled={acting !== null}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">
                         Reject
                       </button>
                     </>
-                  )}
+                  ))}
                   {detail.status === 'APPROVED' && canDo('po', 'approve') && (
                     <span className="flex items-center gap-2">
                       <input aria-label="Payment reference" placeholder="Payment reference" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} className={`${input} py-1 w-44`} />
@@ -891,6 +898,7 @@ export default function SupplierInvoicesPage() {
             <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={3} aria-label="Rejection reason"
               placeholder="e.g. Rate differs from the approved PO rate; recheck the supplier bill."
               className="mt-3 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100" />
+            {rejectError && <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{rejectError}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setRejectOpen(false)} disabled={acting === 'reject'} className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200">Cancel</button>
               <button onClick={() => act('reject', { comment: rejectReason })} disabled={rejectReason.trim().length < 3 || acting === 'reject'}

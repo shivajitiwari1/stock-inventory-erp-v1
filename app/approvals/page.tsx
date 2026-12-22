@@ -13,6 +13,7 @@ interface ApprovalRow {
   status: string;
   currentStep: number;
   requestedByName: string | null;
+  requestedBy: string | null;
   createdAt: string;
   decidedAt: string | null;
   stepNo: number | null;
@@ -32,7 +33,7 @@ const STATUS_STYLES: Record<string, string> = {
 const PAGE_SIZE = 20;
 
 export default function ApprovalsPage() {
-  const { canDo } = useAuth();
+  const { canDo, user } = useAuth();
   const [rows, setRows] = useState<ApprovalRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -152,7 +153,9 @@ export default function ApprovalsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      {r.status === 'PENDING' && canDo('approvals', 'approve') && (
+                      {r.status === 'PENDING' && canDo('approvals', 'approve') && (r.requestedBy === user?.id ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300" title="Maker-checker: you cannot decide your own request.">Awaiting another approver</span>
+                      ) : (
                         <div className="flex justify-end gap-2">
                           <button disabled={busyId === r.id} onClick={() => requestDecision(r.id, 'APPROVED')} title="Approve" aria-label="Approve"
                             className="p-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-50">
@@ -163,7 +166,7 @@ export default function ApprovalsPage() {
                             <FiX />
                           </button>
                         </div>
-                      )}
+                      ))}
                     </td>
                   </tr>
                 ))}

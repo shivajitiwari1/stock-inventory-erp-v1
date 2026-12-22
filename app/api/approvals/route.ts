@@ -41,7 +41,7 @@ async function runGET(request: NextRequest) {
     );
 
     const rows = await d1Query(
-      `SELECT a.id, a.docType, a.docId, a.status, a.currentStep, a.requestedByName,
+      `SELECT a.id, a.docType, a.docId, a.status, a.currentStep, a.requestedBy, a.requestedByName,
               a.createdAt, a.decidedAt,
               s.stepNo, s.requiredRole, s.decision AS stepDecision, s.approverName, s.comment,
               CASE a.docType
