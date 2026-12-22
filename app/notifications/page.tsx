@@ -170,7 +170,7 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-slate-100">Notifications</h1>
+          <h1 className="erp-page-title">Notifications</h1>
           <p className="mt-1 text-gray-600 dark:text-slate-400">Send highlighted notifications to specific users or everyone</p>
         </div>
         <button onClick={() => setShowModal(true)}

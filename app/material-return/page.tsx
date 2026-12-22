@@ -108,7 +108,7 @@ export default function MaterialReturnPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Material Return Note (MRTN)</h1>
+          <h1 className="erp-page-title">Material Return Note (MRTN)</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Return unused / damaged material from site back into the warehouse</p>
         </div>
         {canDo('stock-issues', 'add') && (

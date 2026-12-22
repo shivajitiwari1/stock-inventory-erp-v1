@@ -62,7 +62,7 @@ export default function MrnRegisterPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Material Received Note (MRN)</h1>
+          <h1 className="erp-page-title">Material Received Note (MRN)</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">
             Every MRN is issued on the same receipt transaction as its GRN - stock is posted only once
           </p>

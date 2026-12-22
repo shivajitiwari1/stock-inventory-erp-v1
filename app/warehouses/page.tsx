@@ -145,7 +145,7 @@ export default function WarehousesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Warehouses</h1>
+          <h1 className="text-2xl sm:erp-page-title">Warehouses</h1>
           <p className="mt-2 text-gray-600">Manage warehouse locations, capacity, and stock storage.</p>
         </div>
         <div className="flex items-center gap-3 shrink-0">

@@ -168,7 +168,7 @@ export default function SupplierInvoicesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Supplier Invoices</h1>
+          <h1 className="erp-page-title">Supplier Invoices</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Track supplier bills with PO-GRN-Invoice matching (financial only - no stock effect)</p>
         </div>
         {canDo('po', 'add') && (

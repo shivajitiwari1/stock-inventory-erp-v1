@@ -28,7 +28,7 @@ export default function Backup(){
   }catch(e){setMessage((e as Error).message)}
  }
  if(!data&&!message)return <PageLoader/>
- return <section className="dark:text-white p-6 space-y-5"><h1 className="text-2xl font-semibold">Company Backup & Export</h1><p>Portable exports exclude credentials and internal support notes. Restore requires verified owner authorization.</p>
+ return <section className="dark:text-white p-6 space-y-5"><h1 className="erp-page-title">Company Backup & Export</h1><p>Portable exports exclude credentials and internal support notes. Restore requires verified owner authorization.</p>
  {message&&<p role="status">{message}</p>}
  {data&&<><form onSubmit={submit} className="grid max-w-lg gap-4"><PasswordInput className="border rounded-lg p-3" placeholder="Current password" name="password" required/><button className="p-3 bg-blue-600 text-white rounded-lg" value="request">Request verified backup</button>
  {data.available&&<><PasswordInput className="border rounded-lg p-3" name="passphrase" placeholder="New export passphrase (12+ characters)"/><button value="authorize" className="p-3 bg-indigo-600 text-white rounded-lg">Download encrypted export</button></>}</form>

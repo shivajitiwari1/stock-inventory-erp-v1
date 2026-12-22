@@ -93,7 +93,7 @@ export default function ApprovalsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Approvals</h1>
+        <h1 className="erp-page-title">Approvals</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">Pending and past approval requests</p>
       </div>
 

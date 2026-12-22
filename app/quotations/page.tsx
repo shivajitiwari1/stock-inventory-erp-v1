@@ -151,7 +151,7 @@ export default function QuotationsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Supplier Quotations</h1>
+          <h1 className="erp-page-title">Supplier Quotations</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Record supplier offers and select the winning quote</p>
         </div>
         {canDo('rfq', 'add') && (

@@ -153,7 +153,7 @@ export default function AlertsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Alerts</h1>
+        <h1 className="erp-page-title">Alerts</h1>
         <p className="mt-2 text-gray-600">Track low stock and out of stock conditions across your warehouses.</p>
       </div>
 

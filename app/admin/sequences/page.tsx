@@ -74,7 +74,7 @@ export default function SequencesPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiHash /> Document Numbering</h1>
+        <h1 className="erp-page-title flex items-center gap-2"><FiHash /> Document Numbering</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">
           Sequence configuration per document type. Numbers are never reused or edited - only prefix and padding.
         </p>

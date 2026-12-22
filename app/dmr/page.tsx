@@ -98,7 +98,7 @@ export default function DmrRegisterPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2">
+          <h1 className="erp-page-title flex items-center gap-2">
             <FiFileText className="w-6 h-6" /> DMR Register
           </h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">

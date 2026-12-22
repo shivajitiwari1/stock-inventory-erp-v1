@@ -68,7 +68,7 @@ export default function QuotationComparisonPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Quotation Comparison</h1>
+        <h1 className="erp-page-title">Quotation Comparison</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">Compare supplier offers line by line for an RFQ</p>
       </div>
 

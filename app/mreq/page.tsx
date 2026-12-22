@@ -122,7 +122,7 @@ export default function MreqPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Material Requisitions</h1>
+          <h1 className="erp-page-title">Material Requisitions</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">MREQ - request, approve, then issue material</p>
         </div>
         {canDo('mreq', 'add') && (

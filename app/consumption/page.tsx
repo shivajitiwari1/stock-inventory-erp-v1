@@ -30,7 +30,7 @@ export default function ConsumptionPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Material Consumption</h1>
+        <h1 className="erp-page-title">Material Consumption</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">
           Consumed = issued − returned, per contractor and material. Derived from Material Issue Slips (read-only).
         </p>
@@ -45,7 +45,7 @@ export default function ConsumptionPage() {
           ].map(([label, value]) => (
             <div key={String(label)} className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
               <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
-              <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{Number(value).toLocaleString('en-IN')}</p>
+              <p className="erp-page-title">{Number(value).toLocaleString('en-IN')}</p>
             </div>
           ))}
         </div>

@@ -152,7 +152,7 @@ export default function PoPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Purchase Orders</h1>
+          <h1 className="erp-page-title">Purchase Orders</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Create, approve, issue and track receipts</p>
         </div>
         {canDo('po', 'add') && (

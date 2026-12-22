@@ -93,7 +93,7 @@ export default function CostProtectionPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <FiShield className="w-6 h-6 text-blue-600" />
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Infrastructure & Cost Protection</h1>
+          <h1 className="erp-page-title">Infrastructure & Cost Protection</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Local metrics and configurable limits - no provider billing is connected</p>
         </div>
         <span className={`ml-auto px-3 py-1 rounded-full text-xs font-bold ${LEVEL_STYLES[level]}`}>
@@ -106,22 +106,22 @@ export default function CostProtectionPage() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
           <p className="text-xs uppercase tracking-wide text-gray-400 flex items-center gap-1"><FiDatabase /> Configured budget</p>
-          <p className="text-xl font-bold text-gray-800 dark:text-slate-100">₹{Number(metrics.estimate.configuredBudget).toLocaleString('en-IN')}/mo</p>
+          <p className="erp-page-title">₹{Number(metrics.estimate.configuredBudget).toLocaleString('en-IN')}/mo</p>
           <p className="text-[11px] text-gray-400">Set below · not provider billing</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
           <p className="text-xs uppercase tracking-wide text-gray-400 flex items-center gap-1"><FiZap /> Estimated cost</p>
-          <p className="text-xl font-bold text-gray-800 dark:text-slate-100">₹{metrics.estimate.subscriptionMonthly.toLocaleString('en-IN')}/mo</p>
+          <p className="erp-page-title">₹{metrics.estimate.subscriptionMonthly.toLocaleString('en-IN')}/mo</p>
           <p className="text-[11px] text-gray-400">From internal subscriptions (estimate)</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
           <p className="text-xs uppercase tracking-wide text-gray-400 flex items-center gap-1"><FiCpu /> RAM used</p>
-          <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{metrics.resources.memoryUsedPercent}%</p>
+          <p className="erp-page-title">{metrics.resources.memoryUsedPercent}%</p>
           <p className="text-[11px] text-gray-400">{metrics.resources.systemFreeRAMMB} MB free of {metrics.resources.systemTotalRAMMB} MB</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
           <p className="text-xs uppercase tracking-wide text-gray-400 flex items-center gap-1"><FiHardDrive /> Private storage</p>
-          <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{formatBytes(metrics.disk.storageBytes)}</p>
+          <p className="erp-page-title">{formatBytes(metrics.disk.storageBytes)}</p>
           <p className="text-[11px] text-gray-400">Backups: {formatBytes(metrics.disk.backupBytes)}</p>
         </div>
       </div>

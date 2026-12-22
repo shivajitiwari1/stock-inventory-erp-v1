@@ -18,7 +18,7 @@ export default function Support(){
  const field="border border-slate-400/40 bg-white dark:bg-slate-800 p-3 rounded-xl"
  const submit=(e:React.FormEvent<HTMLFormElement>)=>{e.preventDefault();void request(e.currentTarget)}
  if(!data&&!error)return <PageLoader/>
- return <section className="p-6 dark:text-white"><h1 className="text-2xl font-semibold">Company support</h1>
+ return <section className="p-6 dark:text-white"><h1 className="erp-page-title">Company support</h1>
  <form className="grid gap-3 my-6" onSubmit={submit}><input className={field} name="subject" placeholder="Subject" required/><select className={field} name="category"><option>Technical</option><option>Subscription</option><option>Billing</option></select><select name="priority" className={field}><option>NORMAL</option><option>HIGH</option><option>LOW</option></select><textarea name="description" className={field} placeholder="How can we help?" required/><button className="p-3 rounded-xl bg-blue-600 text-white">Create ticket</button></form>
  {error&&<p role="alert">{error}</p>}{data&&!data.rows.length&&<p>No tickets yet.</p>}
  {data?.rows.map(r=><article className={field} key={r.id}><h2 className="font-bold">{r.subject} · {r.status}</h2><p>{r.description}</p>{data.messages.filter(m=>m.ticket===r.id).map((m,i)=><p className="my-3" key={i}>{m.created} · {m.body}</p>)}

@@ -126,7 +126,7 @@ export default function RfqPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Request for Quotation (RFQ)</h1>
+          <h1 className="erp-page-title">Request for Quotation (RFQ)</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Send material requests to suppliers for quotes</p>
         </div>
         {canDo('rfq', 'add') && (

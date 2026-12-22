@@ -122,7 +122,7 @@ export default function PhysicalVerificationPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Physical Stock Verification</h1>
+          <h1 className="erp-page-title">Physical Stock Verification</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Count physical stock against the system balance; approved variances post as adjustments</p>
         </div>
         {canDo('stock-management', 'add') && (

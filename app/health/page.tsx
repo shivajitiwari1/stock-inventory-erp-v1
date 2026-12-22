@@ -40,7 +40,7 @@ export default function HealthPage() {
       <div className="flex items-center gap-3">
         <FiActivity className="w-6 h-6 text-blue-600" />
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">System Health</h1>
+          <h1 className="erp-page-title">System Health</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Local runtime, database and storage diagnostics</p>
         </div>
         <span className={`ml-auto px-3 py-1 rounded-full text-xs font-bold ${data.status === 'OK' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'}`}>

@@ -82,7 +82,7 @@ export default function UploadReceiptPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Upload Physical Receipt</h1>
+        <h1 className="erp-page-title">Upload Physical Receipt</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">
           Attach the original handwritten / printed MRN, supplier invoice, challan or material photos to a receipt
         </p>

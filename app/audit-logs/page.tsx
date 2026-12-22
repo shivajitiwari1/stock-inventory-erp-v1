@@ -58,7 +58,7 @@ export default function AuditLogsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Audit Logs</h1>
+        <h1 className="erp-page-title">Audit Logs</h1>
         <p className="mt-2 text-gray-600">Review activity records for products, inventory, and system actions.</p>
       </div>
 

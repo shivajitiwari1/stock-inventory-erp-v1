@@ -43,7 +43,7 @@ export default function SuperAdminCompaniesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Company Management</h1>
+          <h1 className="erp-page-title">Company Management</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Platform Super Admin only. Manage company lifecycle, plans, modules, and subscriptions. No company transaction data is exposed.</p>
         </div>
         <button onClick={load} className="px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Refresh</button>

@@ -8,7 +8,7 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
   return (
     <div className="rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-slate-100">{value}</p>
+      <p className="mt-2 erp-page-title dark:text-slate-100">{value}</p>
       {note ? <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{note}</p> : null}
     </div>
   );
@@ -46,7 +46,7 @@ export default function SuperAdminOverviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Platform Dashboard</h1>
+        <h1 className="erp-page-title dark:text-slate-100">Platform Dashboard</h1>
         <p className="text-sm text-gray-500 dark:text-slate-400">Platform-level overview. Company business transactions are not exposed here.</p>
       </div>
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}

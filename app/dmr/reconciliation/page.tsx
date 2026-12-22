@@ -118,7 +118,7 @@ export default function DmrReconciliationPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2">
+          <h1 className="erp-page-title flex items-center gap-2">
             <FiAlertTriangle className="w-6 h-6" /> DMR Import &amp; Reconciliation
           </h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">
@@ -134,7 +134,7 @@ export default function DmrReconciliationPage() {
         {summary.slice(0, 4).map((s) => (
           <div key={s.code} className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
             <p className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">{s.code}</p>
-            <p className="text-2xl font-bold text-gray-800 dark:text-slate-100 mt-1">{s.count}</p>
+            <p className="erp-page-title mt-1">{s.count}</p>
             <p className="text-xs text-gray-400 dark:text-slate-500">{s.resolvedCount} resolved</p>
           </div>
         ))}
