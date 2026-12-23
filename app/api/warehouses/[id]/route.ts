@@ -43,14 +43,33 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const currentUsage = body.currentUsage ?? current.currentUsage;
     const status       = body.status       ?? current.status;
 
+    // Project ownership / shared flag (validated against the caller's company).
+    const sharedRaw = body.shared !== undefined ? body.shared : current.shared;
+    const shared = sharedRaw === true || Number(sharedRaw) === 1 ? 1 : 0;
+    let projectId: string | null = shared ? null : String(body.projectId !== undefined ? (body.projectId ?? '') : (current.projectId ?? '')) || null;
+    if (projectId) {
+      const proj = await d1Query('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
+      if (!proj.length) return NextResponse.json({ error: 'Unknown project for this company' }, { status: 400 });
+    }
+    const ownershipChanged = Number(current.shared ?? 0) !== shared || String(current.projectId ?? '') !== String(projectId ?? '');
+    if (ownershipChanged) {
+      const alloc = await d1Query<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM stock_allocations WHERE companyId = ? AND warehouseId = ?',
+        [user.companyId, id]
+      );
+      if (Number(alloc[0]?.n ?? 0) > 0) {
+        return NextResponse.json({ error: 'This warehouse has project stock allocations. Release them before changing its project or shared setting.' }, { status: 409 });
+      }
+    }
+
     // When reactivating a warehouse, clear the archivedAt timestamp
     const archivedAt = body.status === 'ACTIVE' ? null : (body.archivedAt ?? current.archivedAt ?? null);
 
     await d1Run(
       `UPDATE warehouses
-       SET name = ?, location = ?, address = ?, manager = ?, capacity = ?, currentUsage = ?, status = ?, archivedAt = ?, updatedAt = ?
+       SET name = ?, location = ?, address = ?, manager = ?, capacity = ?, currentUsage = ?, status = ?, archivedAt = ?, projectId = ?, shared = ?, updatedAt = ?
        WHERE id = ? AND companyId = ?`,
-      [name, location, address, manager, capacity, currentUsage, status, archivedAt, now, id, user.companyId]
+      [name, location, address, manager, capacity, currentUsage, status, archivedAt, projectId, shared, now, id, user.companyId]
     );
 
     const updated = await d1Query('SELECT * FROM warehouses WHERE id = ? AND companyId = ?', [id, user.companyId]);

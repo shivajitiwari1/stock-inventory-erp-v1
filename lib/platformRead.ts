@@ -1,6 +1,6 @@
 import {audit,query,check,poolCount} from './controlDb'
 import {entitlements,activeSQL} from './session'
-import {dependencies,core} from './modules'
+import {dependencies,core,submoduleGroups} from './modules'
 import {refresh} from './metrics'
 
 
@@ -95,7 +95,13 @@ export async function platformRead(page:string,id:string,tab:string,params:URLSe
   const all=await Promise.all(companies.map(c=>entitlements(c.id,JSON.parse(c.terms))))
   const disabled=await query("select name from policies where value='1' and name like 'disabled.%'")
   const catalog=await query('select planKey,modulesJson from site_plans where isActive=1')
-  return {rows:Object.entries(dependencies).map(([key,requires])=>({key,requires:requires.join(', '),core:core.includes(key),available:!disabled.some(d=>d.name==='disabled.'+key),companies:all.filter(c=>c.modules.includes(key)).length,plans:catalog.filter(p=>JSON.parse(p.modulesJson).includes(key)).map(p=>p.planKey).join(', ')}))}
+  const labelByKey=new Map(submoduleGroups.flatMap(g=>g.modules).map(m=>[m.key,m.label]))
+  const moduleRows=Object.entries(dependencies).map(([key,requires])=>({key,name:labelByKey.get(key)??key,requires:requires.join(', '),core:core.includes(key),available:!disabled.some(d=>d.name==='disabled.'+key),companies:all.filter(c=>c.modules.includes(key)).length,plans:catalog.filter(p=>JSON.parse(p.modulesJson).includes(key)).map(p=>p.planKey).join(', ')}))
+  const rows=moduleRows.flatMap(row=>{
+   const subs=submoduleGroups.flatMap(g=>g.modules).find(m=>m.key===row.key)?.submodules??[]
+   return [row,...subs.map(s=>({key:s.key,name:'↳ '+s.label,requires:row.key,core:row.core,available:!disabled.some(d=>d.name==='disabled.'+s.key),companies:all.filter(c=>c.modules.includes(s.key)).length,plans:row.plans}))]
+  })
+  return {rows}
  }
  if(page==='registrations')return {rows:await query('select id,companyName,companyCode,adminName,email,industry,mobile,planKey,status,consentAt,reviewedAt,createdAt from registrations order by createdAt desc limit 20 offset ?',[offset])}
  if(page==='plans')return {rows:await query(plans)}

@@ -3,7 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission } from '@/lib/rbac';
-import { applyInventory } from '@/lib/transferPosting';
+import {
+  applyInventory,
+  postTransferDispatch,
+  postTransferReceipt,
+  postedTransferState,
+  reverseTransferPosting,
+} from '@/lib/transferPosting';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -12,6 +18,25 @@ function errorResponse(error: unknown) {
   if (status) return NextResponse.json({ error: (error as Error).message }, { status });
   return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
 }
+
+const FLOW: Record<string, string[]> = {
+  DRAFT: ['SUBMITTED', 'CANCELLED'],
+  SUBMITTED: ['APPROVED', 'REJECTED', 'CANCELLED'],
+  APPROVED: ['DISPATCHED', 'CANCELLED'],
+  DISPATCHED: ['IN_TRANSIT', 'RECEIVED', 'PARTIALLY_RECEIVED'],
+  IN_TRANSIT: ['RECEIVED', 'PARTIALLY_RECEIVED'],
+  PARTIALLY_RECEIVED: ['RECEIVED', 'PARTIALLY_RECEIVED'],
+  RECEIVED: ['COMPLETED'],
+  PENDING: ['COMPLETED', 'CANCELLED'],
+  REVERSED: [],
+  COMPLETED: [],
+  CANCELLED: [],
+  REJECTED: [],
+};
+
+const LOCKED_STATUSES = new Set(['APPROVED', 'DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED', 'RECEIVED', 'COMPLETED', 'REVERSED']);
+const RECEIVING_STATUSES = new Set(['DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED']);
+const REVERSIBLE_STATUSES = new Set(['DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED', 'RECEIVED', 'COMPLETED']);
 
 async function runGET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
@@ -38,69 +63,162 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       const existing = rows[0];
       if (!existing) throw Object.assign(new Error('Transfer not found'), { status: 404 });
 
-      const newStatus = body.status ?? existing.status;
-      // Enforce the transfer workflow - a status can never be jumped to.
+      const now = new Date().toISOString();
+
+      // ---- Explicit reversal -------------------------------------------------
+      if (body.action === 'reverse') {
+        requirePermission(user, 'stock-transfers', 'post');
+        if (!REVERSIBLE_STATUSES.has(existing.status)) {
+          throw Object.assign(new Error(`Transfer in status ${existing.status} cannot be reversed`), { status: 409 });
+        }
+        await reverseTransferPosting(conn, {
+          companyId: user.companyId,
+          actorId: user.id,
+          actorName: user.name,
+          productId: existing.productId || '',
+          fromWhId: existing.fromWarehouseId,
+          toWhId: existing.toWarehouseId,
+          qty: Number(existing.quantity),
+          ref: id,
+          reverseSeq: `${now}-r`,
+        });
+        await conn.query(
+          `UPDATE stock_transfers
+           SET status = 'REVERSED', reversedAt = NOW(), reversedBy = ?, reversalReason = ?,
+               receivedQty = 0, receivedAt = NULL
+           WHERE id = ? AND companyId = ?`,
+          [user.id, typeof body.reason === 'string' ? body.reason.slice(0, 500) : null, id, user.companyId]
+        );
+        const [after] = await conn.query<RowDataPacket[]>('SELECT * FROM stock_transfers WHERE id = ? AND companyId = ?', [id, user.companyId]);
+        return after[0];
+      }
+
+      const newStatus = String(body.status ?? existing.status);
       if (newStatus !== existing.status) {
-        const FLOW: Record<string, string[]> = {
-          DRAFT: ['SUBMITTED', 'CANCELLED'],
-          SUBMITTED: ['APPROVED', 'REJECTED', 'CANCELLED'],
-          APPROVED: ['DISPATCHED', 'CANCELLED'],
-          DISPATCHED: ['IN_TRANSIT', 'RECEIVED'],
-          IN_TRANSIT: ['RECEIVED'],
-          RECEIVED: ['COMPLETED'],
-          PENDING: ['COMPLETED', 'CANCELLED'],
-          COMPLETED: [], CANCELLED: [], REJECTED: [],
-        };
         const allowed = FLOW[existing.status] ?? [];
         if (!allowed.includes(newStatus)) {
           throw Object.assign(new Error(`Cannot move transfer from ${existing.status} to ${newStatus}`), { status: 409 });
         }
         if (['APPROVED', 'REJECTED'].includes(newStatus)) requirePermission(user, 'stock-transfers', 'approve');
-        if (['DISPATCHED', 'IN_TRANSIT', 'RECEIVED', 'COMPLETED'].includes(newStatus)) requirePermission(user, 'stock-transfers', 'post');
+        if (['DISPATCHED', 'IN_TRANSIT', 'RECEIVED', 'PARTIALLY_RECEIVED', 'COMPLETED'].includes(newStatus)) {
+          requirePermission(user, 'stock-transfers', 'post');
+        }
       }
-      const fromWhId = body.fromWarehouseId ?? existing.fromWarehouseId;
-      const toWhId = body.toWarehouseId ?? existing.toWarehouseId;
+
+      const fromWhId = String(body.fromWarehouseId ?? existing.fromWarehouseId);
+      const toWhId = String(body.toWarehouseId ?? existing.toWarehouseId);
       const productName = body.productName ?? existing.productName;
       const qty = Number(body.quantity ?? existing.quantity);
-      const now = new Date().toISOString();
       if (!Number.isFinite(qty) || qty <= 0) throw Object.assign(new Error('Invalid quantity'), { status: 400 });
+
+      // Physical attributes are locked once the transfer is approved: the
+      // stock ledger entries already posted depend on them.
+      const changedPhysical = fromWhId !== existing.fromWarehouseId || toWhId !== existing.toWarehouseId
+        || qty !== Number(existing.quantity)
+        || (body.productId && existing.productId && body.productId !== existing.productId);
+      if (changedPhysical && LOCKED_STATUSES.has(existing.status)) {
+        throw Object.assign(new Error('Warehouses, product and quantity cannot be changed after approval'), { status: 409 });
+      }
+      if (fromWhId === toWhId) throw Object.assign(new Error('Source and destination warehouse must differ'), { status: 400 });
 
       const [warehouses] = await conn.query<RowDataPacket[]>('SELECT id, projectId FROM warehouses WHERE id IN (?, ?) AND companyId = ?', [fromWhId, toWhId, user.companyId]);
       if (warehouses.length !== 2) throw Object.assign(new Error('Unknown source or destination warehouse'), { status: 400 });
       const projectOf = (whId: string) => warehouses.find((w) => w.id === whId)?.projectId ?? null;
 
-      let productId = body.productId ?? existing.productId ?? '';
+      let productId = body.productId || existing.productId || '';
       if (!productId && productName) {
         const [prod] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE name = ? AND companyId = ? LIMIT 1', [productName, user.companyId]);
         productId = prod[0]?.id ?? '';
       }
 
-      const wasCompleted = existing.status === 'COMPLETED';
-      const isCompleted = newStatus === 'COMPLETED';
+      const state = await postedTransferState(conn, user.companyId, id);
+      let nextReceivedQty = Number(existing.receivedQty ?? 0);
+      let statusToWrite = newStatus;
 
-      if (wasCompleted) {
-        await applyInventory(conn, {
+      // ---- Dispatch: stock leaves the source warehouse ----------------------
+      if (newStatus === 'DISPATCHED' || (newStatus === 'IN_TRANSIT' && existing.status === 'DISPATCHED' && state.outPosted === 0)) {
+        if (!productId) throw Object.assign(new Error('Transfer product not found - cannot post stock'), { status: 400 });
+        if (state.outPosted === 0) {
+          await postTransferDispatch(conn, {
+            companyId: user.companyId, actorId: user.id, actorName: user.name,
+            productId, fromWhId, toWhId, qty, ref: id,
+          });
+        }
+      }
+
+      // ---- Receipt: full or partial ----------------------------------------
+      if (newStatus === 'RECEIVED' || newStatus === 'PARTIALLY_RECEIVED') {
+        if (!RECEIVING_STATUSES.has(existing.status)) {
+          throw Object.assign(new Error('Transfer has not been dispatched'), { status: 409 });
+        }
+        if (!productId) throw Object.assign(new Error('Transfer product not found - cannot post stock'), { status: 400 });
+        const remaining = qty - nextReceivedQty;
+        if (remaining <= 0) throw Object.assign(new Error('Transfer is already fully received'), { status: 409 });
+        const requested = body.receiveQty === undefined || body.receiveQty === null || body.receiveQty === ''
+          ? remaining
+          : Number(body.receiveQty);
+        if (!Number.isFinite(requested) || requested <= 0) {
+          throw Object.assign(new Error('receiveQty must be a positive number'), { status: 400 });
+        }
+        if (requested > remaining) {
+          throw Object.assign(new Error(`Cannot receive more than the remaining ${remaining}`), { status: 400 });
+        }
+        if (existing.status === 'DISPATCHED' && state.outPosted === 0) {
+          // Ensure the dispatch leg is posted (legacy dispatched rows).
+          await postTransferDispatch(conn, {
+            companyId: user.companyId, actorId: user.id, actorName: user.name,
+            productId, fromWhId, toWhId, qty, ref: id,
+          });
+        }
+        const [cntRows] = await conn.query<RowDataPacket[]>(
+          `SELECT COUNT(*) AS n FROM stock_ledger WHERE companyId = ? AND sourceId = ? AND sourceType = 'STN-IN'`,
+          [user.companyId, id]
+        );
+        const receiptSeq = Number(cntRows[0]?.n ?? 0) + 1;
+        await postTransferReceipt(conn, {
           companyId: user.companyId, actorId: user.id, actorName: user.name,
-          productId: existing.productId || productId,
-          fromWhId: existing.fromWarehouseId, toWhId: existing.toWarehouseId,
-          qty: Number(existing.quantity), direction: -1, ref: id, nonce: `${now}-u`,
+          productId, fromWhId, toWhId, qty: requested, ref: id, receiptSeq,
         });
+        nextReceivedQty += requested;
+        statusToWrite = nextReceivedQty >= qty ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
+      }
+
+      // ---- Completion --------------------------------------------------------
+      const postingToComplete = newStatus === 'COMPLETED' && existing.status !== 'COMPLETED';
+      if (postingToComplete) {
+        if (existing.status === 'RECEIVED') {
+          // New flow: stock already moved at dispatch and receipt.
+          if (state.outPosted === 0) {
+            await applyInventory(conn, {
+              companyId: user.companyId, actorId: user.id, actorName: user.name,
+              productId: existing.productId || productId,
+              fromWhId: existing.fromWarehouseId, toWhId: existing.toWarehouseId,
+              qty: Number(existing.quantity), direction: 1, ref: id, nonce: `${now}-a`,
+            });
+          }
+        } else {
+          // Direct completion from PENDING/APPROVED (legacy path): move both legs.
+          if (state.outPosted === 0) {
+            await applyInventory(conn, {
+              companyId: user.companyId, actorId: user.id, actorName: user.name,
+              productId: existing.productId || productId,
+              fromWhId, toWhId, qty, direction: 1, ref: id, nonce: `${now}-a`,
+            });
+          }
+          nextReceivedQty = qty;
+        }
       }
 
       await conn.query(
-        `UPDATE stock_transfers SET fromWarehouseId = ?, toWarehouseId = ?, fromProjectId = ?, toProjectId = ?, productName = ?, productId = ?, quantity = ?, status = ? WHERE id = ? AND companyId = ?`,
-        [fromWhId, toWhId, projectOf(fromWhId), projectOf(toWhId), productName, productId, qty, newStatus, id, user.companyId]
+        `UPDATE stock_transfers SET fromWarehouseId = ?, toWarehouseId = ?, fromProjectId = ?, toProjectId = ?, productName = ?, productId = ?, quantity = ?, status = ?, receivedQty = ? WHERE id = ? AND companyId = ?`,
+        [fromWhId, toWhId, projectOf(fromWhId), projectOf(toWhId), productName, productId, qty, statusToWrite, nextReceivedQty, id, user.companyId]
       );
-      if (newStatus === 'APPROVED') await conn.query('UPDATE stock_transfers SET approvedBy = ? WHERE id = ?', [user.id, id]);
-      if (newStatus === 'DISPATCHED' || newStatus === 'IN_TRANSIT') await conn.query('UPDATE stock_transfers SET dispatchedAt = NOW() WHERE id = ?', [id]);
-      if (newStatus === 'RECEIVED' || newStatus === 'COMPLETED') await conn.query('UPDATE stock_transfers SET receivedQty = quantity, receivedAt = NOW() WHERE id = ?', [id]);
-
-      if (isCompleted && productId) {
-        await applyInventory(conn, {
-          companyId: user.companyId, actorId: user.id, actorName: user.name,
-          productId, fromWhId, toWhId, qty, direction: 1, ref: id, nonce: `${now}-a`,
-        });
-      }
+      if (statusToWrite === 'APPROVED') await conn.query('UPDATE stock_transfers SET approvedBy = ? WHERE id = ?', [user.id, id]);
+      if (statusToWrite === 'DISPATCHED') await conn.query('UPDATE stock_transfers SET dispatchedAt = NOW(), dispatchedBy = ? WHERE id = ?', [user.id, id]);
+      if (statusToWrite === 'IN_TRANSIT') await conn.query('UPDATE stock_transfers SET dispatchedAt = COALESCE(dispatchedAt, NOW()), dispatchedBy = COALESCE(dispatchedBy, ?) WHERE id = ?', [user.id, id]);
+      if (statusToWrite === 'PARTIALLY_RECEIVED') await conn.query('UPDATE stock_transfers SET receivedAt = NOW(), receivedBy = ? WHERE id = ?', [user.id, id]);
+      if (statusToWrite === 'RECEIVED') await conn.query('UPDATE stock_transfers SET receivedAt = NOW(), receivedBy = ? WHERE id = ?', [user.id, id]);
+      if (statusToWrite === 'COMPLETED') await conn.query('UPDATE stock_transfers SET receivedAt = COALESCE(receivedAt, NOW()), receivedBy = COALESCE(receivedBy, ?) WHERE id = ?', [user.id, id]);
 
       const [after] = await conn.query<RowDataPacket[]>('SELECT * FROM stock_transfers WHERE id = ? AND companyId = ?', [id, user.companyId]);
       return after[0];
@@ -122,12 +240,15 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
       const existing = rows[0];
       if (!existing) throw Object.assign(new Error('Transfer not found'), { status: 404 });
 
-      if (existing.status === 'COMPLETED' && existing.productId) {
-        await applyInventory(conn, {
+      // Restore any stock that was posted through the ledger (dispatch, partial
+      // receipts or completed movements) before removing the document.
+      const state = await postedTransferState(conn, user.companyId, id);
+      if (state.outPosted > 0 || state.inPosted > 0) {
+        await reverseTransferPosting(conn, {
           companyId: user.companyId, actorId: user.id, actorName: user.name,
-          productId: existing.productId,
+          productId: existing.productId || '',
           fromWhId: existing.fromWarehouseId, toWhId: existing.toWarehouseId,
-          qty: Number(existing.quantity), direction: -1, ref: id, nonce: `${Date.now()}-d`,
+          qty: Number(existing.quantity), ref: id, reverseSeq: `${Date.now()}-d`,
         });
       }
 

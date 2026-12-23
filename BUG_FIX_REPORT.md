@@ -88,3 +88,53 @@ This report documents all bugs found and fixed during the implementation of supp
 - All bugs resolved; TypeScript: **zero errors**
 - Next.js build: **successful** (17.8s)
 - 179 pages compiled without errors
+
+---
+
+## Manual DMR Bugs Found & Fixed (Dec 23, 2026)
+
+| # | Issue | Root cause | Fix |
+|---|-------|-----------|-----|
+| DMR-1 | DMR lookup/list APIs returned `[]` or 500 (`42601 syntax error at or near "'companyId'"`) | Double-quoted camelCase identifiers in new SQL are mangled by the Postgres compat layer; existing code uses bare identifiers | Removed double quotes around identifiers in all new DMR SQL (`lib/dmrEntriesDb.ts`, entries/lookup/export routes) |
+| DMR-2 | `POST /api/dmr/entries` failed with `42601 INSERT has more target columns than expressions` | VALUES had 37 placeholders for 40 columns | Added the missing placeholder (38 + conditional submittedBy/NOW) |
+| DMR-3 | Lines with a product master but no UOM were rejected (`items[n].uom required`) before product resolution could fill the UOM | Validation ran before product lookup | Handlers now preload products via `fetchDmrProductLookup` and pass the map into validation |
+| DMR-4 | Warehouse lookup by project returned nothing | Warehouse `status` stored lowercase (`active`) but filter required `'ACTIVE'` | Case-insensitive status check in the lookup route |
+| DMR-5 | Modal Save button unclickable in browser tests (sidebar intercepted pointer) | 1152px panel overlapped the fixed sidebar (z-40) on smaller viewports | Modal overlay offset past the sidebar (`lg:pl-80`) and raised to `z-[70]`; popups now center in the content area |
+| DMR-6 | Lint: `react-hooks/set-state-in-effect` + unused imports | Effect called a state-setting callback directly | Imported-history fetch inlined into the effect with cancellation; removed unused imports/vars |
+
+## Verification
+- TypeScript: zero errors. ESLint on touched files: clean. Production build: successful.
+
+
+---
+
+## Auth / Notifications / Projects Bugs Fixed (Dec 23, 2026)
+
+| # | Issue | Root cause | Fix |
+|---|-------|-----------|-----|
+| AUTH-1 | Super Admin MFA verify always failed ("Sign in failed" generic, then "Service unavailable" on correct codes) | `platform.audit_logs` table did not exist (only tenant schemas had one); the MFA error handler's own audit insert crashed with 42P01, returning a non-JSON 500. After creating the table, platform audit inserts then failed on NOT NULL `companyId` (23502) because platform events have no company | Created `platform.audit_logs` (`database/platform/0003_platform_audit_logs.sql`, applied via Management API), made `companyId` nullable, hardened `POST /api/platform/mfa` catch so audit failures can never mask the real error |
+| NOTIF-1 | `GET /api/notifications` 500: `(rows || []).map is not a function` | `const [rows] = await d1Query<Row[]>(...)` destructured the first row object instead of the rows array (same pattern in counts and POST recipient lookups) | Removed destructuring and corrected double-wrapped generics (`d1Query<Row>` returns `Row[]`) |
+| NOTIF-2 | Notifications still 500 after NOTIF-1: `relation "notification_recipients" does not exist` | Tenant schema drift: `notification_recipients` table and several `notifications` columns (showBanner, requiresAcknowledgement, actionUrl, actionLabel, startAt, expiresAt, isActive) were missing | Additive migration `database/tenant/0037_notifications_schema.sql` applied to both tenant schemas + recorded in `platform.schema_migrations`; same columns/table added to `database/postgres/tenant.sql` template; registered in `scripts/apply-supabase-schema.mjs` |
+| PROJ-1 | Header project dropdown showed no real project (only synthetic options) and DMR project dropdown was empty | `/api/projects/context` used double-quoted identifiers (`"isDefault"` etc.) that the PG compat layer mangles, so its SELECT failed (catch → `[]`) and its default-project INSERT silently failed | Bare identifiers + `ON CONFLICT (companyId, code) DO NOTHING`; same provisioning fallback added to the DMR lookup so the form dropdown is never empty |
+
+## Verification (local prod build, port 3100)
+- MFA seeded challenge: wrong code → 401 `{"error":"Invalid or expired code"}`; correct code → 200 with platform session issued
+- `GET /api/notifications?targetType=user` → 200 with data
+- `GET /api/projects/context` → 200, includes provisioned `Main Project (DEFAULT)`
+- `GET /api/dmr/lookup?type=projects|warehouses|products|suppliers` → 200, non-empty
+- TypeScript: zero errors. ESLint on touched files: 0 errors (3 pre-existing unused-var warnings in notifications route)
+
+
+---
+
+## Super Admin Dashboard Crash Fixed (Dec 23, 2026)
+
+| # | Issue | Root cause | Fix |
+|---|-------|-----------|-----|
+| PANEL-1 | `/super-admin/dashboard` crashed: "Element type is invalid … got: undefined. Check the render method of `Panel`" | `lib/platformMenu.ts` defines **8** nav groups but `components/PlatformPanel.tsx` had only **7** entries in its `icons` array; group index 7 (Notifications) rendered `<Icon>` = `undefined` on every platform page | Added missing `Bell` icon (8th entry) and a defensive `icons[index] || LayoutDashboard` fallback |
+| THEME-1 | Dev overlay console error: "Encountered a script tag while rendering React component" from `app/layout.tsx` | Raw `<script>` (and later `next/script`) rendered through React in a manual `<html>` layout triggers React 19's script-tag warning | Theme initializer moved to `components/ThemeInitScript.tsx`, appended imperatively in a layout effect — no React-rendered `<script>` element |
+
+## Verification
+- Clean production build; authenticated check (seeded MFA challenge → verify 200 → `GET /super-admin/dashboard`): **200, Panel rendered, no element-invalid error**
+- TypeScript zero errors; ESLint clean on touched files (1 pre-existing `<img>` warning in PlatformPanel)
+- Note: a "(stale) Turbopack" badge means the dev server is serving cached chunks — restart `npm run dev` (optionally delete `.next`) if the overlay persists after these fixes

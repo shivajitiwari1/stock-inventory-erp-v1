@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {createHash,randomBytes,createHmac} from 'node:crypto'
 import {config,query,tenantDB,pool,check,assertTenantMarker,type Context} from './controlDb'
-import {effective} from './modules'
+import {effective,effectiveSubmodules} from './modules'
 import type {RowDataPacket,PoolConnection} from '@/lib/sql-types'
 
 export type Portal='tenant'|'platform'|'challenge'
@@ -81,7 +81,8 @@ function resolveEntitlements(terms:RowDataPacket,overrideData:RowDataPacket[],po
  const overrides=Object.fromEntries(overrideData.map(m=>[m.moduleKey,!!m.enabled]))
  const blocked=policyNames.map(name=>name.slice(9))
  const included=JSON.parse(terms.modulesJson) as string[]
- return {included,blocked,overrides,modules:effective(included,overrides,blocked)}
+ const modules=effective(included,overrides,blocked)
+ return {included,blocked,overrides,modules:[...modules,...effectiveSubmodules(overrides,blocked,modules)]}
 }
 export const activeSQL="c.status='ACTIVE' and r.provisioning='READY' and s.status in ('ACTIVE','TRIAL','DEMO','COMPLIMENTARY') and s.startedAt<=utc_timestamp() and (s.expiresAt is null or s.expiresAt>utc_timestamp())"
 export const companySQL="select c.id,c.name,c.code,c.status,s.plan,s.status subscription,s.startedAt,s.expiresAt,s.terms,s.cycle,r.namespace,r.epoch from companies c join registry r on r.companyId=c.id join subscriptions s on s.companyId=c.id where "+activeSQL

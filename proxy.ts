@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server'
 import {safeRequest,tenantActor,platformActor,cookie} from '@/lib/session'
 import {Rejection,failure} from '@/lib/controlDb'
 import {PAGE_ROUTE_RULES,matchRule} from '@/lib/routePermissions'
+import {submoduleKeyForPage} from '@/lib/modules'
 import {can} from '@/lib/rbac'
 import {rateLimit} from '@/lib/rateLimit'
 
@@ -31,7 +32,8 @@ export async function proxy(r:NextRequest){
     const rule=matchRule(p,PAGE_ROUTE_RULES)
     const profile=p==='/company-settings'&&r.nextUrl.searchParams.get('tab')==='profile'
     // Forced password change must stay reachable for every authenticated user.
-    if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))))return new NextResponse('Access denied',{status:403})
+    const subKey=submoduleKeyForPage(p,r.nextUrl.search)
+    if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))||(subKey&&!c.modules.includes(subKey))))return new NextResponse('Access denied',{status:403})
    }
   }
   const res=NextResponse.next()

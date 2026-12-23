@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import NavigationLink from './NavigationLink';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -14,6 +14,7 @@ import { useAuth } from './AuthContext';
 import { useTheme } from './ThemeContext';
 import { useSidebar } from './SidebarContext';
 import { PAGE_ROUTE_RULES, matchRule } from '@/lib/routePermissions';
+import { submoduleKeyForPage } from '@/lib/modules';
 import { TENANT_MENU, type IconKey, type MenuItemDef } from '@/lib/menu';
 import PasswordInput from './PasswordInput';
 
@@ -50,6 +51,8 @@ export const Sidebar: React.FC = () => {
     if (!user) return false;
     const key = matchRule(item.href.split('?')[0], PAGE_ROUTE_RULES)?.moduleKey;
     if (key && !user.modules?.includes(key)) return false;
+    const subKey = submoduleKeyForPage(item.href.split('?')[0], item.href.includes('?') ? item.href.slice(item.href.indexOf('?')) : '');
+    if (subKey && !user.modules?.includes(subKey)) return false;
     if (item.permission?.page) return canView(item.permission.page);
     return true;
   };
@@ -63,11 +66,14 @@ export const Sidebar: React.FC = () => {
     .filter((g) => g.items.length > 0), [groups, user, searchTerm]);
 
   // Auto-expand the group containing the active route (accordion).
-  useEffect(() => {
+  // Render-time adjustment (React docs pattern) instead of setState-in-effect.
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     const active = groups.find((g) => g.items.some((it) => isActive(pathname, it)));
     if (active) setOpenGroup(active.key);
     else setOpenGroup((prev) => prev ?? groups[0]?.key ?? null);
-  }, [pathname]);
+  }
 
   const showLabel = (!isMobile && isOpen) || isMobile;
   const isGroupOpen = (key: string) => (searchTerm ? true : openGroup === key);

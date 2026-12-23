@@ -99,6 +99,22 @@ export default function MyProjectsPage() {
     }
   };
 
+  const acceptCharges = async (id: string) => {
+    if (!window.confirm('Accept the quoted charges? Payment becomes due after acceptance.')) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/projects/requests', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'accept-charges' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      setMessage(res.ok ? 'Charges accepted - payment is now due.' : (d.error ?? 'Could not accept charges'));
+      load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const activeProjects = projects.filter((p) => p.status === 'ACTIVE').length;
   const inactiveProjects = projects.length - activeProjects;
 
@@ -180,9 +196,10 @@ export default function MyProjectsPage() {
               <th className="px-5 py-3.5 text-center">Quoted Total</th>
               <th className="px-5 py-3.5 text-left">Payment</th>
               <th className="px-5 py-3.5 text-left">Requested</th>
+              <th className="px-5 py-3.5 text-left">Actions</th>
             </tr></thead>
             <tbody>
-              {requests.length === 0 ? <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-gray-400">No additional project requests.</td></tr>
+              {requests.length === 0 ? <tr><td colSpan={8} className="px-5 py-8 text-center text-sm text-gray-400">No additional project requests.</td></tr>
                 : requests.map((r) => (
                   <tr key={r.id}>
                     <td className="px-5 py-4 text-sm font-mono text-gray-700 dark:text-slate-300">{r.referenceNo}</td>
@@ -195,6 +212,11 @@ export default function MyProjectsPage() {
                     <td className="px-5 py-4 text-center text-sm tabular-nums text-gray-900 dark:text-slate-100">{Number(r.totalPayable) > 0 ? money(r.totalPayable, r.currency) : 'Awaiting quote'}</td>
                     <td className="px-5 py-4"><span className={`erp-pill ${r.paymentStatus === 'VERIFIED' ? 'erp-pill-good' : 'erp-pill-warn'}`}>{r.paymentStatus}</span></td>
                     <td className="px-5 py-4 text-sm text-gray-500 dark:text-slate-400">{when(r.createdAt)}<span className="block text-[11px] text-gray-400">{r.requestedByName || ''}</span></td>
+                    <td className="px-5 py-4">
+                      {r.status === 'QUOTATION_SENT' ? (
+                        <button onClick={() => acceptCharges(r.id)} disabled={saving} className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Accept charges</button>
+                      ) : <span className="text-xs text-gray-400">—</span>}
+                    </td>
                   </tr>
                 ))}
             </tbody>

@@ -11,7 +11,7 @@ const MAX_SIZE = 15 * 1024 * 1024;
 const ENTITY_RULES: Record<string, { page: string; table: string; moduleKey?: string }> = {
   supplier_invoice: { page: 'po', table: 'supplier_invoices' },
   po: { page: 'po', table: 'purchase_orders' },
-  dmr: { page: 'dmr', table: 'dmr_import_batches' },
+  dmr: { page: 'dmr', table: 'dmr_entries' },
   grn: { page: 'grn', table: 'grn_receipts' },
   gate_entry: { page: 'gate-entry', table: 'gate_entries' },
   mrn: { page: 'grn', table: 'grn_receipts' },

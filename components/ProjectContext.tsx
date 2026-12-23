@@ -8,7 +8,7 @@ export interface ProjectOption { id: string; name: string; code?: string | null;
 interface ProjectContextValue {
   projects: ProjectOption[];
   loading: boolean;
-  /** '' = all authorized projects, 'central' = general/central stock, otherwise a project id. */
+  /** '' = all authorized projects, otherwise a project id. */
   selectedProjectId: string;
   setSelectedProjectId: (id: string) => void;
   selectedProject: ProjectOption | null;
@@ -27,11 +27,11 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [selectedProjectId, setSelected] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const loading = authLoading || (!!user && loadedUserId !== user.id);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) { setLoading(false); return; }
+    if (authLoading || !user) return;
     let cancelled = false;
     fetch('/api/projects/context', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : { projects: [] }))
@@ -41,11 +41,13 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
         setProjects(list);
         let saved = '';
         try { saved = localStorage.getItem(STORAGE_KEY) ?? ''; } catch { saved = ''; }
-        const valid = saved === '' || saved === 'central' || list.some((p) => p.id === saved);
-        setSelected(valid ? (saved || (list.length === 1 ? list[0].id : '')) : '');
+        // Legacy 'central' (removed virtual option) normalizes to "all projects".
+        const normalized = saved === 'central' ? '' : saved;
+        const valid = normalized === '' || list.some((p) => p.id === normalized);
+        setSelected(valid ? (normalized || (list.length === 1 ? list[0].id : '')) : '');
       })
       .catch(() => { /* the selector simply stays empty */ })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .finally(() => { if (!cancelled) setLoadedUserId(user.id); });
     return () => { cancelled = true; };
   }, [user, authLoading]);
 

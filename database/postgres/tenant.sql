@@ -326,6 +326,98 @@ CREATE OR REPLACE FUNCTION "trg_dmr_mapping_rules_updatedAt_upd"() RETURNS trigg
 DROP TRIGGER IF EXISTS "trg_dmr_mapping_rules_updatedAt_upd" ON "dmr_mapping_rules";
 CREATE TRIGGER "trg_dmr_mapping_rules_updatedAt_upd" BEFORE UPDATE ON "dmr_mapping_rules" FOR EACH ROW EXECUTE FUNCTION "trg_dmr_mapping_rules_updatedAt_upd"();
 
+CREATE TABLE "dmr_entries" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "docNo" extensions.citext NOT NULL,
+  "projectId" extensions.citext NOT NULL,
+  "projectName" extensions.citext NOT NULL,
+  "warehouseId" extensions.citext NOT NULL,
+  "warehouseName" extensions.citext NOT NULL,
+  "storeEntryNo" extensions.citext,
+  "entryDate" date,
+  "mrnNo" extensions.citext,
+  "mrnDate" date,
+  "grnId" extensions.citext,
+  "grnNo" extensions.citext,
+  "poId" extensions.citext,
+  "poNo" extensions.citext,
+  "materialReceiptDate" date NOT NULL,
+  "gateEntryNo" extensions.citext,
+  "supplierId" extensions.citext,
+  "supplierName" extensions.citext,
+  "billNo" extensions.citext,
+  "billDate" date,
+  "challanNo" extensions.citext,
+  "challanDate" date,
+  "vehicleNo" extensions.citext,
+  "receivedBy" extensions.citext,
+  "inspectedBy" extensions.citext,
+  "department" extensions.citext,
+  "remarks" extensions.citext,
+  "subtotal" numeric(18,4) DEFAULT 0 NOT NULL,
+  "discountAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxableAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "freightAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "totalAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "entrySource" extensions.citext DEFAULT 'MANUAL' NOT NULL,
+  "status" extensions.citext DEFAULT 'DRAFT' NOT NULL,
+  "batchId" extensions.citext,
+  "createdBy" extensions.citext,
+  "createdByName" extensions.citext,
+  "updatedBy" extensions.citext,
+  "submittedBy" extensions.citext,
+  "submittedAt" timestamp(0) without time zone,
+  "approvedBy" extensions.citext,
+  "approvedAt" timestamp(0) without time zone,
+  "rejectedBy" extensions.citext,
+  "rejectedAt" timestamp(0) without time zone,
+  "rejectionReason" extensions.citext,
+  "cancelledBy" extensions.citext,
+  "cancelledAt" timestamp(0) without time zone,
+  "version" integer DEFAULT 1 NOT NULL,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_dmr_entries" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_dmr_entries_doc" UNIQUE ("companyId", "docNo")
+);
+CREATE INDEX "idx_dmr_entries_idx_company_status" ON "dmr_entries" ("companyId", "status");
+CREATE INDEX "idx_dmr_entries_idx_company_project" ON "dmr_entries" ("companyId", "projectId");
+CREATE INDEX "idx_dmr_entries_idx_company_warehouse" ON "dmr_entries" ("companyId", "warehouseId");
+CREATE INDEX "idx_dmr_entries_idx_company_date" ON "dmr_entries" ("companyId", "materialReceiptDate");
+CREATE UNIQUE INDEX "uq_dmr_entries_live_grn" ON "dmr_entries" ("companyId", "grnId") WHERE "grnId" IS NOT NULL AND "status" <> 'CANCELLED';
+CREATE OR REPLACE FUNCTION "trg_dmr_entries_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS "trg_dmr_entries_updatedAt_upd" ON "dmr_entries";
+CREATE TRIGGER "trg_dmr_entries_updatedAt_upd" BEFORE UPDATE ON "dmr_entries" FOR EACH ROW EXECUTE FUNCTION "trg_dmr_entries_updatedAt_upd"();
+
+CREATE TABLE "dmr_entry_items" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "entryId" extensions.citext NOT NULL,
+  "lineNo" integer DEFAULT 1 NOT NULL,
+  "productId" extensions.citext,
+  "productCode" extensions.citext,
+  "materialName" extensions.citext NOT NULL,
+  "description" extensions.citext,
+  "category" extensions.citext,
+  "qty" numeric(18,4) NOT NULL,
+  "uom" extensions.citext NOT NULL,
+  "rate" numeric(18,6) DEFAULT 0 NOT NULL,
+  "discountPercent" numeric(10,4),
+  "discountAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxableAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxPercent" numeric(10,4),
+  "taxAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "totalAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "remarks" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_dmr_entry_items" PRIMARY KEY ("id"),
+  CONSTRAINT "fk_dmr_entry_items_entry" FOREIGN KEY ("entryId") REFERENCES "dmr_entries"("id") ON DELETE CASCADE
+);
+CREATE INDEX "idx_dmr_entry_items_idx_entry" ON "dmr_entry_items" ("entryId", "lineNo");
+CREATE INDEX "idx_dmr_entry_items_idx_company_material" ON "dmr_entry_items" ("companyId", "materialName");
+
 CREATE TABLE "document_sequences" (
   "id" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
@@ -661,10 +753,34 @@ CREATE TABLE "notifications" (
   "dismissedBy" extensions.citext,
   "createdAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "showBanner" boolean DEFAULT true NOT NULL,
+  "requiresAcknowledgement" boolean DEFAULT false NOT NULL,
+  "actionUrl" extensions.citext,
+  "actionLabel" extensions.citext,
+  "startAt" extensions.citext,
+  "expiresAt" extensions.citext,
+  "isActive" boolean DEFAULT true NOT NULL,
   CONSTRAINT "pk_notifications" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_notifications_idx_notifications_company" ON "notifications" ("companyId");
 CREATE INDEX "idx_notifications_idx_notifications_target" ON "notifications" ("targetUserId");
+
+CREATE TABLE "notification_recipients" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "notificationId" extensions.citext NOT NULL,
+  "userId" extensions.citext NOT NULL,
+  "deliveredAt" extensions.citext,
+  "seenAt" extensions.citext,
+  "readAt" extensions.citext,
+  "acknowledgedAt" extensions.citext,
+  "dismissedAt" extensions.citext,
+  "createdAt" extensions.citext NOT NULL,
+  CONSTRAINT "pk_notification_recipients" PRIMARY KEY ("id"),
+  CONSTRAINT "fk_notification_recipients_notification" FOREIGN KEY ("notificationId") REFERENCES "notifications"("id") ON DELETE CASCADE
+);
+CREATE INDEX "idx_notification_recipients_notification" ON "notification_recipients" ("notificationId");
+CREATE INDEX "idx_notification_recipients_user" ON "notification_recipients" ("companyId", "userId");
 
 CREATE TABLE "ocr_corrections" (
   "id" extensions.citext NOT NULL,
@@ -1753,5 +1869,42 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_reservations_project') THEN
     ALTER TABLE "stock_reservations" ADD CONSTRAINT "fk_stock_reservations_project"
       FOREIGN KEY ("projectId") REFERENCES "projects" ("id") ON DELETE SET NULL;
+  END IF;
+END $$;
+-- In-transit stock for transfers (see database/tenant/0034).
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "dispatchedBy" extensions.citext;
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "receivedBy" extensions.citext;
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "reversedAt" timestamp(0) without time zone;
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "reversedBy" extensions.citext;
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "reversalReason" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_stock_transfers_company_status" ON "stock_transfers" ("companyId", "status");
+
+-- Shared-warehouse stock allocation (see database/tenant/0035).
+ALTER TABLE "stock_ledger" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_stock_ledger_project" ON "stock_ledger" ("companyId", "projectId");
+CREATE TABLE IF NOT EXISTS "stock_allocations" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "projectId" extensions.citext NOT NULL,
+  "productId" extensions.citext NOT NULL,
+  "warehouseId" extensions.citext NOT NULL,
+  "quantity" numeric(18,4) DEFAULT 0 NOT NULL,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_stock_allocations" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_stock_allocations_proj_prod_wh" UNIQUE ("projectId", "productId", "warehouseId")
+);
+CREATE INDEX IF NOT EXISTS "idx_stock_allocations_company" ON "stock_allocations" ("companyId");
+CREATE INDEX IF NOT EXISTS "idx_stock_allocations_warehouse" ON "stock_allocations" ("warehouseId");
+CREATE INDEX IF NOT EXISTS "idx_stock_allocations_product" ON "stock_allocations" ("productId");
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_project') THEN
+    ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_project" FOREIGN KEY ("projectId") REFERENCES "projects" ("id") ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_product') THEN
+    ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_warehouse') THEN
+    ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT;
   END IF;
 END $$;

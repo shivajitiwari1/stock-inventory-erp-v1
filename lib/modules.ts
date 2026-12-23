@@ -20,6 +20,90 @@ export function effective(included:string[],overrides:Record<string,boolean>,blo
  * item or module automatically appears in Super Admin with the same name,
  * grouping and order.
  */
+export interface SubmoduleDef { key: string; label: string; href: string }
+export interface ModuleWithSubmodules { key: string; label: string; submodules: SubmoduleDef[] }
+export interface SubmoduleGroupDef { key: string; label: string; modules: ModuleWithSubmodules[] }
+
+/**
+ * Submodule registry derived from the company sidebar (TENANT_MENU) — the
+ * same single source of truth as moduleGroups. Every sidebar item that maps
+ * to a module becomes a toggleable submodule keyed
+ * "<moduleKey>:<href>" (e.g. "dmr:/dmr/import"), so Super Admin
+ * enable/disable mirrors the company menu exactly, group by group.
+ */
+export const submoduleGroups: SubmoduleGroupDef[] = (() => {
+  const groups: SubmoduleGroupDef[] = [];
+  for (const g of TENANT_MENU) {
+    const byModule = new Map<string, SubmoduleDef[]>();
+    for (const item of g.items) {
+      const mk = matchRule(item.href.split('?')[0], PAGE_ROUTE_RULES)?.moduleKey;
+      if (!mk) continue;
+      const subs = byModule.get(mk) ?? [];
+      if (!subs.some((s) => s.href === item.href)) {
+        subs.push({ key: `${mk}:${item.href}`, label: item.label, href: item.href });
+      }
+      byModule.set(mk, subs);
+    }
+    if (byModule.size) {
+      groups.push({
+        key: g.key,
+        label: g.label,
+        modules: [...byModule.entries()].map(([key, submodules]) => ({
+          key,
+          label: submodules.length > 1 ? g.label : submodules[0]?.label ?? key,
+          submodules,
+        })),
+      });
+    }
+  }
+  return groups;
+})();
+
+export const SUBMODULES: SubmoduleDef[] = submoduleGroups.flatMap((g) => g.modules.flatMap((m) => m.submodules));
+export const SUBMODULE_KEYS = new Set(SUBMODULES.map((s) => s.key));
+export function submoduleParent(key: string): string | null {
+  const idx = key.indexOf(':');
+  return idx > 0 ? key.slice(0, idx) : null;
+}
+
+/**
+ * Submodule keys effectively enabled for a company: parent module must be
+ * effective, submodule not explicitly disabled, and not globally blocked.
+ * Default (inherit / no override) is enabled when the parent is.
+ */
+export function effectiveSubmodules(overrides: Record<string, boolean>, blocked: string[], effectiveModules: string[]): string[] {
+  const parents = new Set(effectiveModules);
+  return SUBMODULES
+    .filter((s) => {
+      const parent = submoduleParent(s.key);
+      return parent !== null && parents.has(parent) && overrides[s.key] !== false && !blocked.includes(s.key);
+    })
+    .map((s) => s.key);
+}
+
+function queryMatches(hrefQuery: string, actual: URLSearchParams): boolean {
+  if (!hrefQuery) return true;
+  const wanted = new URLSearchParams(hrefQuery);
+  return [...wanted.entries()].every(([k, v]) => actual.get(k) === v);
+}
+
+/**
+ * Resolve the submodule key for a page path (+ optional query string).
+ * Longest href match wins so "/dmr" (register itself) does not shadow
+ * "/dmr/import" and similar nested items.
+ */
+export function submoduleKeyForPage(pathname: string, search = ''): string | null {
+  const actual = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  let best: SubmoduleDef | null = null;
+  for (const sub of SUBMODULES) {
+    const [hrefPath, hrefQuery = ''] = sub.href.split('?');
+    if (pathname !== hrefPath && !pathname.startsWith(hrefPath + '/')) continue;
+    if (!queryMatches(hrefQuery, actual)) continue;
+    if (!best || sub.href.length > best.href.length) best = sub;
+  }
+  return best?.key ?? null;
+}
+
 export const moduleGroups: Array<{ key: string; label: string; modules: string[] }> = (() => {
   const groups = TENANT_MENU.map((g) => ({
     key: g.key,

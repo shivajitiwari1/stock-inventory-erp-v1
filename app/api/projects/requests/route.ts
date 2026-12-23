@@ -92,5 +92,32 @@ async function runPOST(request: NextRequest) {
   }
 }
 
+/** Company Admin accepts the quoted charges (required before payment). */
+async function runPATCH(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'settings', 'edit');
+    const body = await request.json();
+    const id = String(body.id ?? '');
+    if (body.action !== 'accept-charges') return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+
+    const result = await withTransaction(async (conn) => {
+      const [rows] = await conn.query<RowDataPacket[]>('SELECT id, status FROM project_requests WHERE id = ? AND companyId = ? FOR UPDATE', [id, user.companyId]);
+      const req = rows[0];
+      if (!req) throw Object.assign(new Error('Request not found'), { status: 404 });
+      if (req.status !== 'QUOTATION_SENT') throw Object.assign(new Error('There is no quotation awaiting acceptance'), { status: 409 });
+      await conn.query(`UPDATE project_requests SET status = 'AWAITING_PAYMENT', customerAcceptedAt = NOW() WHERE id = ?`, [id]);
+      return { status: 'AWAITING_PAYMENT' };
+    });
+    return NextResponse.json(result);
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status) return NextResponse.json({ error: (err as Error).message }, { status });
+    return handleApiError(err);
+  }
+}
+
 export const GET = tenantHandler(runGET);
 export const POST = tenantHandler(runPOST);
+export const PATCH = tenantHandler(runPATCH);

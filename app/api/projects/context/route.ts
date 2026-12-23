@@ -19,8 +19,8 @@ async function runGET(request: NextRequest) {
     const terms = tenantContext().terms;
 
     const listProjects = () => d1Query<RowDataPacket>(
-      `SELECT id, code, name, status, "isDefault", "projectType", "managerName", "startDate", "endDate", "suspendedAt"
-       FROM projects WHERE companyId = ? ORDER BY "isDefault" DESC, name`,
+      `SELECT id, code, name, status, isDefault, projectType, managerName, startDate, endDate, suspendedAt
+       FROM projects WHERE companyId = ? ORDER BY isDefault DESC, name`,
       [user.companyId]
     );
 
@@ -29,7 +29,7 @@ async function runGET(request: NextRequest) {
       // One included project per company. Unique (companyId, code) makes this idempotent.
       const id = `prj_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await d1Run(
-        `INSERT IGNORE INTO projects (id, companyId, code, name, status, "isDefault") VALUES (?, ?, 'DEFAULT', 'Main Project', 'ACTIVE', 1)`,
+        `INSERT INTO projects (id, companyId, code, name, status, isDefault) VALUES (?, ?, 'DEFAULT', 'Main Project', 'ACTIVE', 1) ON CONFLICT (companyId, code) DO NOTHING`,
         [id, user.companyId]
       ).catch(() => { /* provisioned on the next request */ });
       projects = await listProjects().catch(() => [] as RowDataPacket[]);

@@ -1,4 +1,5 @@
 import {tenantHandler} from '@/lib/tenantHandler';
+import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -45,6 +46,12 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if (action === 'submit') {
         requirePermission(user, 'grn', 'edit');
         if (doc.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be submitted'), { status: 409 });
+        await submitForApproval(conn, {
+          companyId: user.companyId, docType: 'QI', docId: id,
+          requestedBy: user.id, requestedByName: user.name,
+          snapshot: { docNo: doc.docNo },
+          steps: await getApprovalSteps(conn, user.companyId, 'QI'),
+        });
         await conn.query(`UPDATE quality_inspections SET status = 'SUBMITTED' WHERE id = ?`, [id]);
         return { status: 'SUBMITTED' };
       }
@@ -53,9 +60,35 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         requirePermission(user, 'grn', 'approve');
         if (doc.status !== 'SUBMITTED') throw Object.assign(new Error('Inspection is not awaiting approval'), { status: 409 });
         if (doc.createdBy === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
-        const status = action === 'approve' ? 'APPROVED' : 'REJECTED';
-        await conn.query('UPDATE quality_inspections SET status = ?, approvedBy = ?, approvedAt = NOW() WHERE id = ?', [status, user.id, id]);
-        return { status };
+        let [approvals] = await conn.query<RowDataPacket[]>(
+          `SELECT id FROM approval_requests WHERE docType = 'QI' AND docId = ? AND companyId = ? AND status = 'PENDING' FOR UPDATE`,
+          [id, user.companyId]
+        );
+        // Legacy inspections submitted before the approval engine was wired.
+        if (!approvals[0]) {
+          await submitForApproval(conn, {
+            companyId: user.companyId, docType: 'QI', docId: id,
+            requestedBy: String(doc.createdBy ?? user.id), requestedByName: user.name,
+            snapshot: { docNo: doc.docNo },
+            steps: await getApprovalSteps(conn, user.companyId, 'QI'),
+          });
+          [approvals] = await conn.query<RowDataPacket[]>(
+            `SELECT id FROM approval_requests WHERE docType = 'QI' AND docId = ? AND companyId = ? AND status = 'PENDING' FOR UPDATE`,
+            [id, user.companyId]
+          );
+        }
+        if (!approvals[0]) throw Object.assign(new Error('No pending approval found'), { status: 409 });
+        const decision = await decideApproval(conn, {
+          requestId: approvals[0].id, approverId: user.id, approverName: user.name,
+          approverRole: user.role, decision: action === 'approve' ? 'APPROVED' : 'REJECTED',
+          comment: typeof body.comment === 'string' ? body.comment.slice(0, 1000) : undefined,
+        });
+        if (decision.status === 'APPROVED') {
+          await conn.query(`UPDATE quality_inspections SET status = 'APPROVED', approvedBy = ?, approvedAt = NOW() WHERE id = ?`, [user.id, id]);
+        } else if (decision.status === 'REJECTED') {
+          await conn.query(`UPDATE quality_inspections SET status = 'REJECTED' WHERE id = ?`, [id]);
+        }
+        return { status: decision.status === 'PENDING' ? 'PENDING_APPROVAL' : decision.status };
       }
 
       if (action === 'cancel') {

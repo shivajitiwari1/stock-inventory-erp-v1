@@ -8,11 +8,12 @@ import { useAuth } from '@/components/AuthContext';
 import { useSidebar } from '@/components/SidebarContext';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 import { FormDatePicker, FormFileUpload, FormInput, FormSection, FormSelect } from '@/components/ui/form';
+import { useProject } from '@/components/ProjectContext';
 
 interface InvRow {
   id: string; docNo: string; supplierName: string | null; invoiceNo: string | null; status: string;
   totalAmount: string; itemCount: number; createdAt: string;
-  attachmentCount?: number;
+  attachmentCount?: number; projectId?: string | null;
 }
 interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
 interface MatchLine {
@@ -94,6 +95,7 @@ const FLAG_STYLES: Record<string, string> = {
 
 export default function SupplierInvoicesPage() {
   const { canDo, canView, user } = useAuth();
+  const { projects } = useProject();
   const { isOpen, isMobile } = useSidebar();
   // Keep wide modals inside the content area instead of under the sidebar.
   const overlayStyle = !isMobile ? { left: isOpen ? 288 : 84 } : undefined;
@@ -101,6 +103,7 @@ export default function SupplierInvoicesPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
+  const [projectFilter, setProjectFilter] = useState('');
   const [search, setSearch] = useState('');
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -174,6 +177,7 @@ export default function SupplierInvoicesPage() {
       const sp = new URLSearchParams({ page: String(page), pageSize: '20' });
       if (status) sp.set('status', status);
       if (search.trim()) sp.set('search', search.trim());
+      if (projectFilter) sp.set('projectId', projectFilter);
       const res = await fetch(`/api/supplier-invoices?${sp}`);
       if (!res.ok) throw new Error('Unable to load page data');
       const data = await res.json();
@@ -181,7 +185,7 @@ export default function SupplierInvoicesPage() {
       setTotal(data.total ?? 0);
       setStatusCounts(data.statusCounts ?? {});
     } catch { setPageLoadError(true); } finally { setLoading(false); }
-  }, [page, status, search]);
+  }, [page, status, search, projectFilter]);
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
@@ -453,8 +457,12 @@ export default function SupplierInvoicesPage() {
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        {(status || search) && (
-          <button onClick={() => { setStatus(''); setSearch(''); setPage(1); }} className="text-xs font-semibold text-blue-600 hover:underline">
+        <select value={projectFilter} onChange={(e) => { setProjectFilter(e.target.value); setPage(1); }} className={input} aria-label="Filter by project">
+          <option value="">All projects</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        {(status || search || projectFilter) && (
+          <button onClick={() => { setStatus(''); setSearch(''); setProjectFilter(''); setPage(1); }} className="text-xs font-semibold text-blue-600 hover:underline">
             Clear filters
           </button>
         )}
@@ -468,6 +476,7 @@ export default function SupplierInvoicesPage() {
                 <th className="px-4 py-2.5">Invoice</th>
                 <th className="px-4 py-2.5">Supplier bill no</th>
                 <th className="px-4 py-2.5">Supplier</th>
+                <th className="px-4 py-2.5">Project</th>
                 <th className="px-4 py-2.5 text-center">Items</th>
                 <th className="px-4 py-2.5">Docs</th>
                 <th className="px-4 py-2.5 text-center">Total</th>
@@ -476,13 +485,14 @@ export default function SupplierInvoicesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
+              {loading ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">No supplier invoices yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.invoiceNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{projects.find((p) => p.id === r.projectId)?.name ?? 'Central / unassigned'}</td>
                     <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{Number(r.attachmentCount ?? 0) > 0 ? <span className="inline-flex items-center gap-1 text-blue-600"><FiPaperclip className="w-3.5 h-3.5" />{r.attachmentCount}</span> : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(r.totalAmount).toLocaleString('en-IN')}</td>

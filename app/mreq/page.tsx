@@ -192,20 +192,31 @@ export default function MreqPage() {
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
               <div className="grid grid-cols-2 gap-3">
-                <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
-                <input placeholder="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
-                <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
-                <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={input} />
+                <label className="erp-field"><span>Project / Site</span>
+                  <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Department</span>
+                  <input placeholder="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Required Date</span>
+                  <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
+                </label>
+                <label className="erp-field"><span>Purpose</span>
+                  <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={input} />
+                </label>
               </div>
               <div className="space-y-2">
+                <div className="grid grid-cols-[1fr_112px_32px] gap-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  <span>Product *</span><span>Requested Qty *</span><span />
+                </div>
                 {lines.map((line, idx) => (
                   <div key={idx} className="flex gap-2">
-                    <select value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={`${input} flex-1`}>
+                    <select aria-label={`Product for line ${idx + 1}`} value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={`${input} flex-1`}>
                       <option value="">Select product…</option>
                       {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <input type="number" min="0.0001" step="any" placeholder="Qty" value={line.requestedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, requestedQty: e.target.value } : l))} className={`${input} w-28`} />
-                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
+                    <input aria-label={`Requested quantity for line ${idx + 1}`} type="number" min="0.0001" step="any" placeholder="Qty" value={line.requestedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, requestedQty: e.target.value } : l))} className={`${input} w-28`} />
+                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500" aria-label={`Remove line ${idx + 1}`}><FiTrash2 /></button>
                   </div>
                 ))}
                 <button onClick={() => setLines([...lines, { productId: '', requestedQty: '' }])} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><FiPlus /> Add line</button>

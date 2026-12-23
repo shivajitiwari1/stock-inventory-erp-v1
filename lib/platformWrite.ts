@@ -2,7 +2,7 @@ import {randomUUID,randomBytes} from 'node:crypto'
 import type {PoolConnection,RowDataPacket} from '@/lib/sql-types'
 import {check,query,tenantDB,transaction,audit} from './controlDb'
 import {entitlements,hash,token,activeSQL} from './session'
-import {dependencies,core,effective} from './modules'
+import {dependencies,core,effective,effectiveSubmodules,SUBMODULE_KEYS,submoduleParent} from './modules'
 import {sections} from './platformRead'
 import {hashPassword,verifyPassword} from './auth'
 import {rateLimit} from './rateLimit'
@@ -45,8 +45,10 @@ async function reset(c:RowDataPacket,actor:string){
  }catch(e){await conn.rollback();throw e}finally{conn.release()}
 }
 async function changeAccess(b:Input,id:string,db:PoolConnection){
- const k=text(b.key,50)
- check(Object.hasOwn(dependencies,k)&&!core.includes(k)&&['enable','disable','inherit'].includes(b.mode))
+ const k=text(b.key,80)
+ const isSub=SUBMODULE_KEYS.has(k)
+ const parent=isSub?submoduleParent(k):null
+ check(((Object.hasOwn(dependencies,k)||isSub)&&!core.includes(k)&&!(isSub&&parent&&core.includes(parent)))&&['enable','disable','inherit'].includes(b.mode))
  const global=b.action==='global'
  const rows=await query("select r.companyId,r.namespace,s.terms from registry r join subscriptions s on r.companyId=s.companyId where s.status not in ('REPLACED','CANCELLED') and (?='' or r.companyId=?) for update",[id,id],db)
  check(global||rows.length===1)
@@ -58,9 +60,14 @@ async function changeAccess(b:Input,id:string,db:PoolConnection){
   }else if(b.mode==='inherit')delete overrides[k]
   else overrides[k]=b.mode==='enable'
   const next=effective(included,overrides,blocked)
-  check(b.mode!=='enable'||global||next.includes(k),'Module or dependency unavailable',409)
-  check(!modules.some(x=>x!==k&&!next.includes(x)),'Disable dependent modules first',409)
-  if(modules.includes(k)&&!next.includes(k)){
+  const nextSubs=effectiveSubmodules(overrides,blocked,next)
+  if(isSub){
+   check(b.mode!=='enable'||global||!parent||next.includes(parent),'Parent module unavailable',409)
+  }else{
+   check(b.mode!=='enable'||global||next.includes(k),'Module or dependency unavailable',409)
+   check(!modules.some(x=>x!==k&&!next.includes(x)&&!nextSubs.includes(x)),'Disable dependent modules first',409)
+  }
+  if(!isSub&&modules.includes(k)&&!next.includes(k)){
    const tenant=await tenantDB(row.companyId,row.namespace)
    const table:Record<string,string>={ocr:'ocr_jobs',mreq:'mreq_requests',pr:'purchase_requisitions',po:'purchase_orders',grn:'grn_receipts',rfq:'rfqs',transfers:'stock_transfers',mis:'stock_issues',mrtn:'material_returns',invoices:'supplier_invoices',counts:'stock_counts',quality:'quality_inspections',adjustments:'stock_adjustments','purchase-returns':'purchase_returns','gate-entry':'gate_entries'}
    if(table[k]){

@@ -38,6 +38,8 @@ export interface StockEventInput {
   sourceLineId?: string | null;
   actorId?: string | null;
   actorName?: string | null;
+  /** Project attribution for the ledger entry (shared-warehouse allocation). */
+  projectId?: string | null;
   /** Unique per logical operation, e.g. `GRN:${grnId}:${lineId}:POST`. */
   idempotencyScope?: string | null;
 }
@@ -144,11 +146,11 @@ export async function postStockEvent(
 
   const ledgerId = newId('led');
   await conn.query(
-    `INSERT INTO stock_ledger (id, companyId, productId, warehouseId, bucket, qtyDelta, unitCost, sourceType, sourceId, sourceLineId, event, actorId, actorName)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'POST', ?, ?)`,
+    `INSERT INTO stock_ledger (id, companyId, productId, warehouseId, bucket, qtyDelta, unitCost, sourceType, sourceId, sourceLineId, event, actorId, actorName, projectId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'POST', ?, ?, ?)`,
     [ledgerId, input.companyId, input.productId, input.warehouseId, bucket, input.qtyDelta,
      input.unitCost ?? null, input.sourceType, input.sourceId, input.sourceLineId ?? null,
-     input.actorId ?? null, input.actorName ?? null]
+     input.actorId ?? null, input.actorName ?? null, input.projectId ?? null]
   );
 
   return { duplicate: false, ledgerId };

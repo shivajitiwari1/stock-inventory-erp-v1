@@ -58,10 +58,14 @@ export default function StockTransfersPage() {
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [gatePassTransfer, setGatePassTransfer] = useState<Transfer | null>(null);
+  const [projectFilter, setProjectFilter] = useState('');
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [receiveTransfer, setReceiveTransfer] = useState<Transfer | null>(null);
+  const [receiveQty, setReceiveQty] = useState('');
 
   const loadTransfers = useCallback(async () => {
     try {
-      const res = await fetch('/api/stock-transfers');
+      const res = await fetch('/api/stock-transfers' + (projectFilter ? `?projectId=${encodeURIComponent(projectFilter)}` : ''));
       const list = await res.json();
       const safe = Array.isArray(list) ? list : [];
       setTransfers(safe);
@@ -69,7 +73,60 @@ export default function StockTransfersPage() {
     } catch {
       // keep the current list on network errors
     }
-  }, []);
+  }, [projectFilter]);
+
+  const transition = useCallback(async (transfer: Transfer, status: string, extra: Record<string, unknown> = {}) => {
+    setError(null);
+    setActionBusy(transfer.id);
+    try {
+      const res = await fetch(`/api/stock-transfers/${transfer.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, ...extra }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not update transfer');
+        return false;
+      }
+      await loadTransfers();
+      return true;
+    } catch {
+      setError('Could not update transfer. Please try again.');
+      return false;
+    } finally {
+      setActionBusy(null);
+    }
+  }, [loadTransfers]);
+
+  const reverseTransfer = useCallback(async (transfer: Transfer) => {
+    if (!window.confirm(`Reverse transfer ${transfer.id}? Posted stock (including received quantity) will be returned to the source warehouse.`)) return;
+    setError(null);
+    setActionBusy(transfer.id);
+    try {
+      const reason = window.prompt('Reason for reversal (optional):') ?? '';
+      const res = await fetch(`/api/stock-transfers/${transfer.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reverse', reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || 'Could not reverse transfer'); return; }
+      await loadTransfers();
+    } finally {
+      setActionBusy(null);
+    }
+  }, [loadTransfers]);
+
+  const submitReceive = useCallback(async () => {
+    if (!receiveTransfer) return;
+    const remaining = Number(receiveTransfer.quantity) - Number(receiveTransfer.receivedQty ?? 0);
+    const qty = Number(receiveQty);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > remaining) {
+      setError(`Enter a quantity between 1 and ${remaining}`);
+      return;
+    }
+    const ok = await transition(receiveTransfer, qty >= remaining ? 'RECEIVED' : 'PARTIALLY_RECEIVED', { receiveQty: qty });
+    if (ok) { setReceiveTransfer(null); setReceiveQty(''); }
+  }, [receiveTransfer, receiveQty, transition]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -177,7 +234,13 @@ export default function StockTransfersPage() {
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-semibold text-gray-800">Pending</h2>
           <p className="mt-3 text-3xl font-semibold text-yellow-600">
-            {transfers.filter((t) => t.status === 'PENDING').length}
+            {transfers.filter((t) => ['pending', 'draft', 'submitted', 'approved'].includes(String(t.status).toLowerCase())).length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-800">In Transit</h2>
+          <p className="mt-3 text-3xl font-semibold text-blue-600">
+            {transfers.filter((t) => ['dispatched', 'in_transit', 'partially_received'].includes(String(t.status).toLowerCase())).length}
           </p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -189,6 +252,16 @@ export default function StockTransfersPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-slate-400">
+            Project
+            <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100">
+              <option value="">All projects</option>
+              {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="relative">
           <FiSearch className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
           <input
@@ -234,11 +307,17 @@ export default function StockTransfersPage() {
                   <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouseName(transfer.fromWarehouseId)}</td>
                   <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouseName(transfer.toWarehouseId)}</td>
                   <td className="px-6 py-4 text-sm text-gray-900">{transfer.productName}</td>
-                  <td className="px-6 py-4 text-sm text-center text-gray-900">{transfer.quantity}</td>
+                  <td className="px-6 py-4 text-sm text-center text-gray-900">
+                    {transfer.quantity}
+                    {Number(transfer.receivedQty ?? 0) > 0 && Number(transfer.receivedQty) !== Number(transfer.quantity) && (
+                      <span className="block text-xs text-blue-600">{transfer.receivedQty} received</span>
+                    )}
+                  </td>
                   <td className="px-6 py-4 text-sm">
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${
-                      transfer.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
-                      transfer.status === 'PENDING' ? 'bg-yellow-100 text-yellow-700' :
+                      ['COMPLETED', 'RECEIVED'].includes(transfer.status) ? 'bg-green-100 text-green-700' :
+                      ['DRAFT', 'SUBMITTED', 'APPROVED', 'PENDING'].includes(transfer.status) ? 'bg-yellow-100 text-yellow-700' :
+                      ['DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED'].includes(transfer.status) ? 'bg-blue-100 text-blue-700' :
                       'bg-red-100 text-red-700'
                     }`}>
                       {transfer.status.replace(/_/g, ' ')}
@@ -247,7 +326,34 @@ export default function StockTransfersPage() {
                   <td className="px-6 py-4 text-sm text-gray-500 hidden md:table-cell">
                     {new Date(transfer.date).toLocaleDateString()}
                   </td>
-                  <td className="px-6 py-4 text-sm space-x-2 text-center">
+                  <td className="px-6 py-4 text-sm space-x-2 text-center whitespace-nowrap">
+                    {transfer.status === 'DRAFT' && canDo('stock-transfers', 'edit') && (
+                      <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'SUBMITTED')} className="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">Submit</button>
+                    )}
+                    {transfer.status === 'SUBMITTED' && canDo('stock-transfers', 'approve') && (
+                      <>
+                        <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'APPROVED')} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Approve</button>
+                        <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'REJECTED')} className="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">Reject</button>
+                      </>
+                    )}
+                    {transfer.status === 'APPROVED' && canDo('stock-transfers', 'post') && (
+                      <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'DISPATCHED')} className="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Dispatch</button>
+                    )}
+                    {['DISPATCHED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED'].includes(transfer.status) && canDo('stock-transfers', 'post') && (
+                      <>
+                        {transfer.status === 'DISPATCHED' && (
+                          <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'IN_TRANSIT')} className="rounded bg-sky-600 px-2 py-1 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50">Mark In Transit</button>
+                        )}
+                        <button disabled={actionBusy === transfer.id} onClick={() => { setReceiveTransfer(transfer); setReceiveQty(String(Number(transfer.quantity) - Number(transfer.receivedQty ?? 0))); }} className="rounded bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">Receive</button>
+                        <button disabled={actionBusy === transfer.id} onClick={() => reverseTransfer(transfer)} className="rounded border border-red-300 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Reverse</button>
+                      </>
+                    )}
+                    {transfer.status === 'RECEIVED' && canDo('stock-transfers', 'post') && (
+                      <button disabled={actionBusy === transfer.id} onClick={() => transition(transfer, 'COMPLETED')} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Complete</button>
+                    )}
+                    {['RECEIVED', 'COMPLETED'].includes(transfer.status) && canDo('stock-transfers', 'post') && (
+                      <button disabled={actionBusy === transfer.id} onClick={() => reverseTransfer(transfer)} className="rounded border border-red-300 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Reverse</button>
+                    )}
                     <a
                       href={`/stock-transfers/${transfer.id}/gate-pass`}
                       target="_blank"
@@ -257,12 +363,15 @@ export default function StockTransfersPage() {
                     >
                       <FiDownload className="w-4 h-4" />
                     </a>
-                    <button
-                      onClick={() => { setEditingTransfer(transfer); setShowModal(true); }}
-                      className="text-blue-600 hover:text-blue-800 inline-block"
-                    >
-                      <FiEdit className="w-4 h-4" />
-                    </button>
+                    {!['REVERSED', 'COMPLETED', 'CANCELLED'].includes(transfer.status) && (
+                      <button
+                        onClick={() => { setEditingTransfer(transfer); setShowModal(true); }}
+                        className="text-blue-600 hover:text-blue-800 inline-block"
+                        title="Edit transfer"
+                      >
+                        <FiEdit className="w-4 h-4" />
+                      </button>
+                    )}
                     {canDo('stock-transfers', 'delete') && (
                       <button
                         onClick={() => handleDelete(transfer.id)}
@@ -304,6 +413,42 @@ export default function StockTransfersPage() {
             if (!editingTransfer) setGatePassTransfer(saved);
           }}
         />
+      )}
+
+      {receiveTransfer && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiveTransfer(null)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-gray-800 dark:text-slate-100">Receive Stock Transfer</h2>
+              <button onClick={() => setReceiveTransfer(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+            </div>
+            <div className="space-y-2 text-sm mb-4">
+              <div className="flex justify-between gap-3"><span className="text-gray-500 dark:text-slate-400">Product</span><span className="font-medium text-gray-800 dark:text-slate-200">{receiveTransfer.productName}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-gray-500 dark:text-slate-400">Transferred Qty</span><span className="text-gray-800 dark:text-slate-200">{receiveTransfer.quantity}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-gray-500 dark:text-slate-400">Already Received</span><span className="text-gray-800 dark:text-slate-200">{Number(receiveTransfer.receivedQty ?? 0)}</span></div>
+            </div>
+            <label className="block">
+              <span className="text-sm font-medium text-gray-700 dark:text-slate-300">Quantity received now *</span>
+              <input
+                type="number" min="1" step="1"
+                max={Number(receiveTransfer.quantity) - Number(receiveTransfer.receivedQty ?? 0)}
+                value={receiveQty}
+                onChange={(e) => setReceiveQty(e.target.value)}
+                className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-700 dark:text-slate-100"
+                autoFocus
+              />
+              <span className="mt-1 block text-xs text-gray-500 dark:text-slate-400">
+                Remaining to receive: {Number(receiveTransfer.quantity) - Number(receiveTransfer.receivedQty ?? 0)}. Enter less than the remaining quantity to record a partial receipt.
+              </span>
+            </label>
+            <div className="flex gap-2 mt-5">
+              <button onClick={submitReceive} disabled={actionBusy === receiveTransfer.id} className="flex-1 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                {actionBusy === receiveTransfer.id ? 'Posting…' : 'Post Receipt'}
+              </button>
+              <button onClick={() => setReceiveTransfer(null)} className="rounded-lg border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm text-gray-600 dark:text-slate-300">Cancel</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {gatePassTransfer && (

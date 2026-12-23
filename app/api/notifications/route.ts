@@ -42,7 +42,7 @@ async function runGET(request: NextRequest) {
       params.push(typeFilter);
     }
 
-    const [rows] = await d1Query<NotificationRow[]>(`${baseQuery} ORDER BY createdAt DESC`, params);
+    const rows = await d1Query<NotificationRow>(`${baseQuery} ORDER BY createdAt DESC`, params);
     const notifications = (rows || []).map((n: NotificationRow) => ({
       ...n,
       dismissedBy: JSON.parse(n.dismissedBy ?? '[]'),
@@ -58,7 +58,7 @@ async function runGET(request: NextRequest) {
 
       if (notif.targetUserId === 'ALL' || notif.targetUserId === 'everyone') {
         // Count all active company users
-        const [userRows] = await d1Query<{ n: number }[]>(`SELECT count(*) n FROM users WHERE companyId = ? AND status = 'ACTIVE'`, [user.companyId]);
+        const userRows = await d1Query<{ n: number }>(`SELECT count(*) n FROM users WHERE companyId = ? AND status = 'ACTIVE'`, [user.companyId]);
         recipientCount = userRows[0]?.n || 0;
 
         // Count recipients status
@@ -127,12 +127,12 @@ async function runPOST(request: NextRequest) {
 
     if (body.targetType === 'all') {
       // Everyone in the company
-      const [userRows] = await d1Query<{id: string; name: string; role: string}[]>(`SELECT id, name, role FROM users WHERE companyId = ? AND status = 'ACTIVE'`, [user.companyId]);
+      const userRows = await d1Query<{id: string; name: string; role: string}>(`SELECT id, name, role FROM users WHERE companyId = ? AND status = 'ACTIVE'`, [user.companyId]);
       userIds = userRows.map((r: {id: string}) => r.id);
       targetUserName = 'Everyone';
     } else if (body.targetType === 'role') {
       // Users with specific role
-      const [roleUsers] = await d1Query<{id: string; name: string; role: string}[]>(`SELECT id, name, role FROM users WHERE companyId = ? AND role = ? AND status = 'ACTIVE'`, [user.companyId, body.targetRole]);
+      const roleUsers = await d1Query<{id: string; name: string; role: string}>(`SELECT id, name, role FROM users WHERE companyId = ? AND role = ? AND status = 'ACTIVE'`, [user.companyId, body.targetRole]);
       userIds = roleUsers.map((r: {id: string}) => r.id);
       targetUserName = body.targetRole;
     } else {
@@ -203,7 +203,7 @@ async function runPOST(request: NextRequest) {
   }
 }
 
-async function runPUT(request: NextRequest, context: any) {
+async function runPUT(request: NextRequest, context: { params: Promise<{ id?: string }> }) {
   const { id } = await context.params;
   try {
     const user = await getAuthUser(request);
@@ -259,7 +259,7 @@ async function runPUT(request: NextRequest, context: any) {
     const [updated] = await d1Query<NotificationRow>('SELECT * FROM notifications WHERE id = ? AND companyId = ?', [id, user.companyId]);
 
     // Get recipient status for the current user
-    const [recipient] = await d1Query<any>('SELECT * FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND userId = ?', [id, user.companyId, user.id]);
+    const [recipient] = await d1Query<{ seenAt: string | null; readAt: string | null; acknowledgedAt: string | null; dismissedAt: string | null }>('SELECT * FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND userId = ?', [id, user.companyId, user.id]);
 
     return NextResponse.json({ 
       ...updated, 
@@ -279,7 +279,7 @@ async function runPUT(request: NextRequest, context: any) {
   }
 }
 
-async function runDELETE(request: NextRequest, context: any) {
+async function runDELETE(request: NextRequest, context: { params: Promise<{ id?: string }> }) {
   const { id } = await context.params;
   try {
     const user = await getAuthUser(request);

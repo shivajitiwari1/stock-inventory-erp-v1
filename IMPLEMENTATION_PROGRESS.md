@@ -133,3 +133,63 @@ This report documents the implementation of supporting document management (uplo
 3. Confirm deletion persistence across page refreshes
 4. Test mobile camera upload flow
 5. Create BUG_FIX_REPORT.md and FINAL_TESTING_REPORT.md
+
+---
+
+## Manual DMR Entry Implementation (Dec 23, 2026)
+
+### Summary
+The DMR Register (`/dmr`) is no longer read-only. Company Admin and authorized users can create daily material receipt records manually without an Excel workbook, while the historical Excel-import register remains available in its own tab.
+
+### Database (additive, no existing data changed)
+- `database/tenant/0036_manual_dmr.sql` — new `dmr_entries` + `dmr_entry_items` tables (Postgres tenant schemas), partial unique index for one live GRN mapping per company, FK cascade for items.
+- Same tables added to `database/postgres/tenant.sql` template for newly provisioned tenants.
+- Registered in `scripts/apply-supabase-schema.mjs` additive list.
+- Migration applied to both existing tenant schemas (`erp_tenant_acme_5ocv0_6c5bc454`, `erp_tenant_qa20261220_11365466`) via Supabase Management API; recorded in `platform.schema_migrations`. Existing imported DMR data untouched.
+
+### APIs
+- `GET/POST /api/dmr/entries` — server-filtered/paginated/sorted list (project, warehouse, supplier, material, date range, source, status, search); create computes totals server-side.
+- `GET/PUT/DELETE /api/dmr/entries/[id]` — detail (items, documents, audit history), edit DRAFT/REJECTED only, delete DRAFT only (attachments removed from storage only when unreferenced).
+- `POST /api/dmr/entries/[id]` actions: `submit`, `approve`, `reject` (reason mandatory), `cancel`, `convert-to-grn` (creates DRAFT GRN only; stock posting stays in the GRN workflow; already-linked entries blocked).
+- `GET /api/dmr/lookup?type=projects|warehouses|products|suppliers|uoms|departments|grns|grnDetail|pos|poDetail|gateEntries|gateEntryDetail` — company-scoped master/link lookups; warehouses filtered by project (project-owned, shared, or unmapped).
+- `GET /api/dmr/export?format=xlsx|pdf` — filtered register export (ExcelJS workbook; dependency-free PDF writer).
+- `POST/GET/DELETE /api/documents` — DMR entity rule now resolves against `dmr_entries` (was `dmr_import_batches`), enabling record-specific `DocumentUploader` attachments (upload, camera capture, preview, download, authorized delete).
+
+### Calculation & validation (`lib/dmrManual.ts`, `lib/dmrEntriesDb.ts`)
+- Decimal-safe BigInt arithmetic (qty scale 10^4, rate scale 10^6, money in cents, half-up rounding); client totals ignored.
+- Header freight counted once; supplier bill amounts never multiplied per line.
+- Field-level errors: required project/warehouse/receipt date/supplier/material/qty/uom/rate, valid dates, positive qty, non-negative rate/discount/tax bounds, product/supplier/PO/GRN ownership, project-warehouse ownership, UOM master match when a UOM master exists.
+- Duplicate guards: live GRN mapping (DB partial unique index + API 409), same MRN+bill+challan, same bill+supplier+date+total.
+- Entry sources tracked: `MANUAL`, `GRN_MRN_LINKED`; imported history labelled `EXCEL_IMPORT` in its tab.
+- Every mutation writes an `audit_logs` row (`entityType='dmr_entry'`).
+
+### UI (`app/dmr/page.tsx`)
+- Header actions: **+ New DMR Entry** (primary), Import Excel, Export Excel, Export PDF.
+- Wide centered create/edit modal (scrollable, mobile-responsive) with permanent labels, required markers, project preselection (single/default project), project-scoped warehouse dropdown, GRN/PO/gate-entry linking that prefills supplier/material/project/warehouse, multi-line materials with live totals, pending-file queue uploaded after save (discarded on cancel), existing-document editing when modifying a saved entry.
+- Register table: DMR Number, Receipt Date, Project, Warehouse, MRN, GRN, Supplier, Material, Qty, UOM, Tax Amt, Bill Amount, Entry Source, Status, Actions + attachment paperclip count. Server-side pagination and filters.
+- Detail modal centered in content area: full fields, line table, totals, `DocumentUploader`, audit history, actions (Edit/Submit/Approve/Reject/Cancel/Delete Draft/Convert to Draft GRN/Print).
+- Imported History tab preserves the previous read-only import register and its detail view.
+
+
+---
+
+## Submodule Enable/Disable (Super Admin ↔ Company Sidebar Alignment) — Dec 23, 2026
+
+### What changed
+- `lib/modules.ts` — new `submoduleGroups`/`SUBMODULES` registry derived from `TENANT_MENU` (same single source as the company sidebar): every sidebar item mapping to a module becomes a submodule keyed `<moduleKey>:<href>` (e.g. `dmr:/dmr/import`). Added `effectiveSubmodules()` and `submoduleKeyForPage()` (longest-href match, query-aware for `/admin/masters?entity=…` items).
+- `lib/session.ts` — company entitlements now append effectively-enabled submodule keys to `modules` (existing module keys unchanged; no saved permission/module IDs altered).
+- `components/Sidebar.tsx` — menu items hidden when their submodule key is disabled for the company.
+- `proxy.ts` — page-level enforcement: navigating to a disabled submodule returns 403 (parent module pages remain accessible).
+- `lib/platformWrite.ts` — `changeAccess` accepts submodule keys for per-company Enable/Disable/Inherit and global policies (`disabled.<submoduleKey>`), with parent-effective validation; submodule state persists in the existing `company_modules` table (inherit deletes the row).
+- `lib/platformRead.ts` — global Modules page rows now include submodule rows under their parent module.
+- `components/PlatformPanel.tsx` — company Module Access tab renders groups → modules → submodules (↳ rows) with the same Enable/Disable/Inherit toggle; submodules of core modules show "Required".
+
+### Verified (production build on localhost:3100)
+- Tenant `/api/auth/me` includes `dmr`, `dmr:/dmr`, `dmr:/dmr/import` by default
+- Super Admin override `dmr:/dmr/import = disable` → tenant modules lose the submodule key, `GET /dmr/import` → **403**, `GET /dmr` → **200**
+- Override `inherit` → submodule restored, `/dmr/import` → **200**
+- TypeScript zero errors; ESLint clean on touched files (pre-existing warnings only)
+
+### Notes / limitations
+- Enforcement is at page (proxy) and menu level. APIs are shared per parent module (e.g. `/api/dmr/rows`), so they remain gated by the parent module key — disabling a submodule hides/blocks its page, while its underlying shared APIs stay available to the parent module's other pages.
+- Submodules of core modules (dashboard, masters, users, …) are not toggleable, matching existing core-module behavior.

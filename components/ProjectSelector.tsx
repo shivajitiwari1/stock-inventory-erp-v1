@@ -20,7 +20,6 @@ export default function ProjectSelector({ className = '' }: { className?: string
         className="max-w-56 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-200"
       >
         <option value="">All Authorized Projects</option>
-        <option value="central">Central / General Stock</option>
         {projects.map((p) => (
           <option key={p.id} value={p.id}>{p.name}{p.code ? ` (${p.code})` : ''}</option>
         ))}

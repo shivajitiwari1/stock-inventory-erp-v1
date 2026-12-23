@@ -8,7 +8,10 @@ import { getAuthUser } from '@/lib/rbac';
 async function runGET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
-    const transfers = await d1Query('SELECT * FROM stock_transfers WHERE companyId = ? ORDER BY date DESC', [user.companyId]);
+    const projectId = String(request.nextUrl.searchParams.get('projectId') ?? '');
+    const transfers = projectId
+      ? await d1Query('SELECT * FROM stock_transfers WHERE companyId = ? AND (fromProjectId = ? OR toProjectId = ?) ORDER BY date DESC', [user.companyId, projectId, projectId])
+      : await d1Query('SELECT * FROM stock_transfers WHERE companyId = ? ORDER BY date DESC', [user.companyId]);
     return NextResponse.json(transfers);
   } catch (error) {
     const status = (error as { status?: number })?.status;

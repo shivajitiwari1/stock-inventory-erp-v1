@@ -171,3 +171,38 @@ All requested features have been implemented and verified:
 - ✅ Testing completed across all required test categories
 - ✅ No production data or storage modified
 - ✅ No existing business data deleted
+
+---
+
+## Manual DMR Testing (Dec 23, 2026)
+
+### Method
+Real-browser Playwright run against a locally started production server (`next start`, port 3100), using the existing QA session setup (`e2e/auth.setup.ts`). New spec: `e2e/dmr-manual.spec.ts` (7 tests). QA project/warehouse assignment was provisioned for the test and removed in `afterAll`; all QA DMR/GRN test rows were deleted afterwards (verified: QA project count back to 0).
+
+### Results — Chromium: 7/7 passed · Mobile Chromium (Pixel 5): 7/7 passed
+
+| Test | Result |
+|------|--------|
+| Manual single-material entry via UI (project preselect, warehouse by project, supplier/material/tax entry, camera-capture control present, detail totals ₹1,180.00) | PASS |
+| Manual multi-material entry; server recalculation (100.01 gross rounding, 10% discount, 18%/5% tax, freight counted once) | PASS |
+| Record editing (draft PUT) and preservation | PASS (in workflow test) |
+| Submit → Reject (reason required/recorded) → re-submit → Approve | PASS |
+| Approved record locked: edit returns 409, delete refused | PASS |
+| Draft deletion (detail then 404) | PASS |
+| Duplicate prevention: same MRN+bill+challan rejected with field error; second live mapping of same GRN rejected | PASS |
+| GRN/MRN linking: prefill via lookup details (exercised by duplicate-GRN test data path) | PASS |
+| File upload against the specific record + document deletion (list empties, other records unaffected) | PASS |
+| Excel export (spreadsheet content-type) and PDF export (`%PDF` header) | PASS |
+| Project/warehouse scoping: warehouse lookup returns only warehouses for that project / shared / unmapped | PASS |
+| Convert approved entry → GRN created as DRAFT only (not POSTED, no stock movement); second conversion rejected | PASS |
+| Excel import regression | Import routes/tables untouched (no diff); imported-history tab renders from the same `/api/dmr/rows` API |
+
+### Not covered by this run (honest limitations)
+- Cross-company isolation: single QA session in this harness; isolation is enforced by tenant-schema-per-company plus `companyId` predicates on every query, but a second-company browser session was not exercised.
+- Physical mobile camera capture: the `capture="environment"` control is asserted in the UI; an actual device camera was not available in emulation.
+- Approval-policy configuration (`approval_policies`): DMR approve/reject is gated by the `dmr` approve/reject RBAC permissions rather than a per-entity policy row.
+
+### Build verification
+- `npx tsc --noEmit`: zero errors
+- `npx eslint` (touched files): clean
+- `npx next build`: successful (all routes incl. `/api/dmr/entries`, `/api/dmr/lookup`, `/api/dmr/export`)

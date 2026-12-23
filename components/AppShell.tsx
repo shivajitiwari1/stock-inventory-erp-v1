@@ -11,7 +11,6 @@ import NotificationBanner from './NotificationBanner';
 import NotificationsBell from './NotificationsBell';
 import { ProjectProvider } from './ProjectContext';
 import ProjectSelector from './ProjectSelector';
-import GlobalSearch from './GlobalSearch';
 import PageLoader from './PageLoader';
 
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -56,7 +55,6 @@ function AppLayout({ children }: { children: React.ReactNode }) {
         <PageLoader navigation />
         {user.portal !== 'platform' && (
           <div className="mb-1 flex items-center justify-end gap-2 print:hidden">
-            <GlobalSearch className="mr-auto" />
             <ProjectSelector />
             <NotificationsBell className="hidden lg:grid" />
           </div>

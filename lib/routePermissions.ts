@@ -72,6 +72,8 @@ export const API_AUTH_ONLY = [
   '/api/company/modules',
   '/api/projects/context',
   '/api/projects/requests',
+  '/api/projects/reconciliation',
+  '/api/projects/dashboard',
 ];
 
 /** Page paths mapped to the permission that guards their data. */

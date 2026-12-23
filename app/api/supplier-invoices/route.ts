@@ -27,6 +27,8 @@ async function runGET(request: NextRequest) {
       const pattern = `%${search}%`;
       params.push(pattern, pattern, pattern);
     }
+    const projectId = asId(sp.get('projectId'));
+    if (projectId) { conditions.push('i.projectId = ?'); params.push(projectId); }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
     const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM supplier_invoices i ${where}`, params);
