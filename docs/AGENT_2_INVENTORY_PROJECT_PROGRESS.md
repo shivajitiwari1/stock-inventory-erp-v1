@@ -78,6 +78,8 @@ The tenant.sql template snippets are in `docs/AGENT_2_HANDOFF.md` (Agent 1 owns 
 | #6 `fulfilledByIssueId` missing / aborted tx | FIXED | Column no longer referenced; release/fulfill verified. The issue link is not persisted (needs a column - handoff) |
 | #7 transfer binId/toBinId columns missing | FIXED | Non-existent updates removed; transfer create/delete verified |
 | #11 ambiguous GROUP BY in consumption | FIXED | All 5 groupings return 200 in the probe |
+| L1 UTF-8 BOM on edited files | FIXED | BOM stripped from the 4 affected files (commit `3e3e63b`) |
+| L6 unused import in material returns | VERIFIED | The merged file no longer imports `pickInventoryClassification`; eslint is clean |
 
 ## Tests executed (2026-12-23)
 
@@ -88,6 +90,10 @@ The tenant.sql template snippets are in `docs/AGENT_2_HANDOFF.md` (Agent 1 owns 
   55/55 checks PASS, then all QA rows removed (warehouse/bin/inventory/ledger/adjustment/GRN/
   purchase return/inspection/reservation/cost centre/work location counts verified 0) and the
   existing warehouse balance verified unchanged.
+- Report page probe: `/consumption` and all four `/consumption/reports/*` pages return 200 for a
+  signed-in tenant admin (route rule `/consumption` covers them; no route-permission change needed).
+
+Commits: `7124cdb` (audit fixes + migrations + docs) and `3e3e63b` (BOM strip).
 
 Not executed: Playwright browser E2E (out of scope for this handoff; no browser run was performed,
 so none is claimed).
