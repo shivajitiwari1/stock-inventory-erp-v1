@@ -20,6 +20,7 @@ interface Supplier {
   panNo?: string;
   companyType?: string;
   goodType?: string;
+  state?: string;
 }
 
 const CACHE_KEY = 'erp-suppliers';
@@ -411,6 +412,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
             <input type="tel" placeholder="Phone" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="City" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="Country" value={formData.country} onChange={(e) => setFormData({ ...formData, country: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <input type="text" placeholder="State" value={formData.state ?? ''} onChange={(e) => setFormData({ ...formData, state: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="Postal Code" value={formData.postalCode} onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="GST No (e.g. 27AAAAA0000A1Z5)" maxLength={15} value={formData.gstNo ?? ''} onChange={(e) => setFormData({ ...formData, gstNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="PAN No (e.g. ABCDE1234F)" maxLength={10} value={formData.panNo ?? ''} onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />

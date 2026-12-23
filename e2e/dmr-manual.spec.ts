@@ -76,7 +76,15 @@ test.describe('Manual DMR entry (no Excel import required)', () => {
     await page.getByPlaceholder('0.00', { exact: true }).first().fill('10');
     await page.getByPlaceholder('e.g. NOS, KG, MT').fill(uom);
     await page.getByPlaceholder('0.00', { exact: true }).nth(1).fill('100');
-    await page.getByPlaceholder('0', { exact: true }).nth(1).fill('18'); // discount % is first, tax % second
+    const gstField = page.getByLabel('GST %').first();
+    await gstField.waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1000); // let the GST slab list settle
+    if ((await gstField.evaluate((el) => el.tagName)) === 'SELECT') {
+      const options = await gstField.locator('option').count();
+      if (options > 1) await gstField.selectOption({ index: 1 });
+    } else {
+      await gstField.fill('18');
+    }
 
     // Camera capture control exists (mobile capture UI).
     await expect(page.locator('input[capture="environment"]')).toHaveCount(1);

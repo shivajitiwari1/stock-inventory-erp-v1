@@ -44,6 +44,16 @@ export const MASTER_ENTITIES: Record<string, EntityConfig> = {
       { sql: 'SELECT 1 FROM bins WHERE locationId = ? AND companyId = ? LIMIT 1', error: 'Location has bins. Reassign or archive them first.' },
     ],
   },
+  'work-locations': {
+    table: 'work_locations',
+    required: ['code', 'name', 'projectId'],
+    defaults: { parentId: null, locationType: 'WORK_AREA', description: null, status: 'ACTIVE' },
+    duplicateCheck: (f) => ({ sql: 'SELECT id FROM work_locations WHERE companyId = ? AND projectId = ? AND code = ?', params: [f.companyId, f.projectId, f.code] }),
+    relations: { projectId: 'projects', parentId: 'work_locations' },
+    archiveChecks: [
+      { sql: 'SELECT 1 FROM work_locations WHERE parentId = ? AND companyId = ? LIMIT 1', error: 'Work location has child locations. Archive them first.' },
+    ],
+  },
   categories: {
     table: 'categories',
     required: ['name'],
@@ -96,7 +106,7 @@ export const MASTER_ENTITIES: Record<string, EntityConfig> = {
   'payment-terms': {
     table: 'payment_terms',
     required: ['code', 'name'],
-    defaults: { days: 0, status: 'ACTIVE' },
+    defaults: { days: 0, status: 'ACTIVE', termType: 'NET', dueDateBasis: 'INVOICE_DATE', advancePercent: null, graceDays: 0, reminderDays: '7,3,1,0', milestones: null },
     duplicateCheck: (f) => ({ sql: 'SELECT id FROM payment_terms WHERE companyId = ? AND code = ?', params: [f.companyId, f.code] }),
   },
   'reason-codes': {
@@ -112,6 +122,7 @@ export const MASTER_ALLOWED_FIELDS: Record<string, string[]> = {
   cost_centres: ['code', 'name', 'projectId', 'departmentId', 'parentId', 'budgetReference', 'budgetAmount', 'status'],
   bins: ['code', 'name', 'warehouseId', 'locationId', 'rack', 'shelf', 'level', 'binType', 'capacity', 'capacityUnit', 'status'],
   'warehouse-locations': ['code', 'name', 'warehouseId', 'locationType', 'capacity', 'capacityUnit', 'status'],
+  'work-locations': ['code', 'name', 'projectId', 'parentId', 'locationType', 'description', 'status'],
   categories: ['name', 'parentId', 'status'],
   'material-types': ['name', 'categoryId', 'status'],
   uoms: ['code', 'name', 'baseUomId', 'conversion', 'status'],
@@ -119,13 +130,13 @@ export const MASTER_ALLOWED_FIELDS: Record<string, string[]> = {
   departments: ['code', 'name', 'headName', 'description', 'projectId', 'status'],
   projects: ['code', 'name', 'siteAddress', 'city', 'state', 'status'],
   branches: ['code', 'name', 'address', 'city', 'state', 'pincode', 'gstin', 'status'],
-  taxes: ['code', 'name', 'ratePercent', 'cgstPercent', 'sgstPercent', 'igstPercent', 'status'],
-  'payment-terms': ['code', 'name', 'days', 'status'],
+  taxes: ['code', 'name', 'ratePercent', 'cgstPercent', 'sgstPercent', 'igstPercent', 'effectiveFrom', 'effectiveTo', 'taxCategory', 'status'],
+  'payment-terms': ['code', 'name', 'days', 'termType', 'dueDateBasis', 'advancePercent', 'graceDays', 'reminderDays', 'milestones', 'status'],
   'reason-codes': ['code', 'name', 'appliesTo', 'status'],
 };
 
-export const MASTER_NUMERIC_FIELDS = new Set(['conversion', 'ratePercent', 'cgstPercent', 'sgstPercent', 'igstPercent', 'days', 'capacity', 'budgetAmount']);
-export const MASTER_NULLABLE_NUMERIC = new Set(['conversion', 'cgstPercent', 'sgstPercent', 'igstPercent', 'capacity', 'budgetAmount']);
+export const MASTER_NUMERIC_FIELDS = new Set(['conversion', 'ratePercent', 'cgstPercent', 'sgstPercent', 'igstPercent', 'days', 'capacity', 'budgetAmount', 'advancePercent', 'graceDays']);
+export const MASTER_NULLABLE_NUMERIC = new Set(['conversion', 'cgstPercent', 'sgstPercent', 'igstPercent', 'capacity', 'budgetAmount', 'advancePercent']);
 
 /** Shared field parser so POST and PUT validate identically. */
 export function parseMasterField(

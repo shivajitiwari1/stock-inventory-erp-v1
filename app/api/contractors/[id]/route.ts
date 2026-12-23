@@ -33,8 +33,23 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Contractor not found' }, { status: 404 });
     }
 
+    const code = body.code !== undefined ? (body.code ? String(body.code).trim().toUpperCase() : null) : existing.code;
+    if (code && String(code) !== String(existing.code ?? '')) {
+      const dup = await d1Query('SELECT id FROM contractors WHERE companyId = ? AND code = ? AND id <> ?', [user.companyId, String(code), id]);
+      if (dup.length) return NextResponse.json({ error: 'Contractor code already exists' }, { status: 409 });
+    }
+    for (const [field, table] of [['projectId', 'projects'], ['departmentId', 'departments'], ['taxProfileId', 'tax_rates'], ['paymentTermsId', 'payment_terms']] as const) {
+      const value = body[field];
+      if (!value) continue;
+      const found = await d1Query(`SELECT id FROM ${table} WHERE id = ? AND companyId = ?`, [String(value), user.companyId]);
+      if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
+    }
+
     await d1Run(
-      `UPDATE contractors SET name = ?, phone = ?, role = ?, company = ?, updatedAt = ?, gstNo = ?, panNo = ? WHERE id = ? AND companyId = ?`,
+      `UPDATE contractors SET name = ?, phone = ?, role = ?, company = ?, updatedAt = ?, gstNo = ?, panNo = ?, sacCode = ?,
+              code = ?, category = ?, email = ?, state = ?, address = ?, taxProfileId = ?, paymentTermsId = ?, departmentId = ?, projectId = ?,
+              bankAccountName = ?, bankAccountNo = ?, bankIfsc = ?, bankName = ?, status = ?
+        WHERE id = ? AND companyId = ?`,
       [
         body.name ?? existing.name,
         body.phone ?? existing.phone,
@@ -43,12 +58,27 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         new Date().toISOString(),
         body.gstNo ?? existing.gstNo,
         body.panNo ?? existing.panNo,
+        body.sacCode ?? existing.sacCode,
+        code,
+        body.category ?? existing.category,
+        body.email ?? existing.email,
+        body.state ?? existing.state,
+        body.address ?? existing.address,
+        body.taxProfileId ?? existing.taxProfileId,
+        body.paymentTermsId ?? existing.paymentTermsId,
+        body.departmentId ?? existing.departmentId,
+        body.projectId ?? existing.projectId,
+        body.bankAccountName ?? existing.bankAccountName,
+        body.bankAccountNo ?? existing.bankAccountNo,
+        body.bankIfsc ?? existing.bankIfsc,
+        body.bankName ?? existing.bankName,
+        body.status ?? existing.status,
         id,
         user.companyId,
       ]
     );
 
-    const changes = diffFields(existing, body, ['name', 'phone', 'role', 'company', 'gstNo', 'panNo']);
+    const changes = diffFields(existing, body, ['name', 'phone', 'role', 'company', 'gstNo', 'panNo', 'sacCode', 'code', 'category', 'email', 'state', 'address', 'taxProfileId', 'paymentTermsId', 'departmentId', 'projectId', 'bankAccountName', 'bankAccountNo', 'bankIfsc', 'bankName', 'status']);
     if (changes) {
       const { userId, userName } = await getAuditUser(request);
       const ipAddress = getClientIp(request);

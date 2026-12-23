@@ -47,12 +47,13 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const minQuantity  = body.minQuantity  ?? current.minQuantity;
     const supplierId   = body.supplierId   ?? current.supplierId   ?? '';
     const supplierName = body.supplierName ?? current.supplierName ?? '';
+    const hsnCode      = body.hsnCode      ?? current.hsnCode;
 
     await d1Run(
       `UPDATE products
-       SET name = ?, sku = ?, category = ?, description = ?, unitType = ?, price = ?, image = ?, minQuantity = ?, supplierId = ?, supplierName = ?, updatedAt = ?
+       SET name = ?, sku = ?, category = ?, description = ?, unitType = ?, price = ?, image = ?, minQuantity = ?, supplierId = ?, supplierName = ?, hsnCode = ?, updatedAt = ?
        WHERE id = ? AND companyId = ?`,
-      [name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, now, id, user.companyId]
+      [name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, hsnCode, now, id, user.companyId]
     );
 
     const updated = await d1Query('SELECT * FROM products WHERE id = ? AND companyId = ?', [id, user.companyId]);

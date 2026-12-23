@@ -264,6 +264,21 @@ CREATE TABLE "contractors" (
   "companyId" extensions.citext NOT NULL,
   "gstNo" extensions.citext,
   "panNo" extensions.citext,
+  "sacCode" extensions.citext,
+  "code" extensions.citext,
+  "category" extensions.citext DEFAULT 'OTHER',
+  "email" extensions.citext,
+  "state" extensions.citext,
+  "address" extensions.citext,
+  "taxProfileId" extensions.citext,
+  "paymentTermsId" extensions.citext,
+  "departmentId" extensions.citext,
+  "projectId" extensions.citext,
+  "bankAccountName" extensions.citext,
+  "bankAccountNo" extensions.citext,
+  "bankIfsc" extensions.citext,
+  "bankName" extensions.citext,
+  "status" extensions.citext DEFAULT 'ACTIVE',
   CONSTRAINT "pk_contractors" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_contractors_idx_contractors_company" ON "contractors" ("companyId");
@@ -285,6 +300,95 @@ CREATE TABLE "cost_centres" (
 CREATE INDEX "idx_cost_centres_project" ON "cost_centres" ("projectId");
 CREATE INDEX "idx_cost_centres_department" ON "cost_centres" ("departmentId");
 CREATE INDEX "idx_cost_centres_parent" ON "cost_centres" ("parentId");
+
+CREATE TABLE "work_locations" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "projectId" extensions.citext NOT NULL,
+  "parentId" extensions.citext,
+  "code" extensions.citext NOT NULL,
+  "name" extensions.citext NOT NULL,
+  "locationType" extensions.citext DEFAULT 'WORK_AREA',
+  "description" extensions.citext,
+  "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_work_locations" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_work_locations_company_project_code" UNIQUE ("companyId", "projectId", "code")
+);
+CREATE INDEX "idx_work_locations_company" ON "work_locations" ("companyId");
+CREATE INDEX "idx_work_locations_project" ON "work_locations" ("projectId");
+CREATE INDEX "idx_work_locations_parent" ON "work_locations" ("parentId");
+
+CREATE TABLE "payables" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "sourceType" extensions.citext DEFAULT 'MANUAL' NOT NULL,
+  "sourceId" extensions.citext,
+  "sourceNo" extensions.citext,
+  "partyType" extensions.citext DEFAULT 'SUPPLIER',
+  "partyId" extensions.citext,
+  "partyName" extensions.citext NOT NULL,
+  "projectId" extensions.citext,
+  "departmentId" extensions.citext,
+  "billDate" date NOT NULL,
+  "billAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "taxAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "retentionAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "advanceRecovery" numeric(18,4) DEFAULT 0 NOT NULL,
+  "deductions" numeric(18,4) DEFAULT 0 NOT NULL,
+  "approvedAmount" numeric(18,4),
+  "netPayable" numeric(18,4) DEFAULT 0 NOT NULL,
+  "paidAmount" numeric(18,4) DEFAULT 0 NOT NULL,
+  "dueDate" date,
+  "scheduledDate" date,
+  "paymentTermId" extensions.citext,
+  "paymentTermSnapshot" extensions.citext,
+  "approvalStatus" extensions.citext DEFAULT 'PENDING' NOT NULL,
+  "holdFlag" smallint DEFAULT 0 NOT NULL,
+  "cancelledFlag" smallint DEFAULT 0 NOT NULL,
+  "notes" extensions.citext,
+  "createdBy" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_payables" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "uq_payables_company_source" ON "payables" ("companyId", "sourceType", "sourceId") WHERE "sourceId" IS NOT NULL;
+CREATE INDEX "idx_payables_company" ON "payables" ("companyId");
+CREATE INDEX "idx_payables_due" ON "payables" ("dueDate");
+CREATE INDEX "idx_payables_party" ON "payables" ("partyId");
+
+CREATE TABLE "payable_payments" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "payableId" extensions.citext NOT NULL,
+  "amount" numeric(18,4) NOT NULL,
+  "mode" extensions.citext DEFAULT 'BANK',
+  "reference" extensions.citext,
+  "paidOn" date NOT NULL,
+  "notes" extensions.citext,
+  "createdBy" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_payable_payments" PRIMARY KEY ("id")
+);
+CREATE INDEX "idx_payable_payments_payable" ON "payable_payments" ("payableId");
+CREATE INDEX "idx_payable_payments_company" ON "payable_payments" ("companyId");
+
+CREATE TABLE "payment_reminders" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "payableId" extensions.citext NOT NULL,
+  "kind" extensions.citext NOT NULL,
+  "dueDate" extensions.citext NOT NULL,
+  "amount" numeric(18,4),
+  "sentAt" timestamp(0) without time zone,
+  "notificationId" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_payment_reminders" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_payment_reminders_payable_kind_due" UNIQUE ("payableId", "kind", "dueDate")
+);
+CREATE INDEX "idx_payment_reminders_company" ON "payment_reminders" ("companyId");
+CREATE INDEX "idx_payment_reminders_payable" ON "payment_reminders" ("payableId");
 
 CREATE TABLE "departments" (
   "id" extensions.citext NOT NULL,
@@ -967,6 +1071,12 @@ CREATE TABLE "payment_terms" (
   "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
   "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "termType" extensions.citext DEFAULT 'NET',
+  "dueDateBasis" extensions.citext DEFAULT 'INVOICE_DATE',
+  "advancePercent" numeric(8,4),
+  "graceDays" integer DEFAULT 0,
+  "reminderDays" extensions.citext DEFAULT '7,3,1,0',
+  "milestones" extensions.citext,
   CONSTRAINT "pk_payment_terms" PRIMARY KEY ("id"),
   CONSTRAINT "uq_payment_terms_uq_payterm_company_code" UNIQUE ("companyId", "code")
 );
@@ -1014,6 +1124,7 @@ CREATE TABLE "products" (
   "materialTypeId" extensions.citext,
   "brandId" extensions.citext,
   "uomId" extensions.citext,
+  "hsnCode" extensions.citext,
   CONSTRAINT "pk_products" PRIMARY KEY ("id"),
   CONSTRAINT "uq_products_uq_products_company_sku" UNIQUE ("companyId", "sku")
 );
@@ -1639,6 +1750,7 @@ CREATE TABLE "suppliers" (
   "address" extensions.citext,
   "city" extensions.citext,
   "country" extensions.citext,
+  "state" extensions.citext,
   "status" extensions.citext DEFAULT 'ACTIVE',
   "createdAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
@@ -1682,6 +1794,9 @@ CREATE TABLE "tax_rates" (
   "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
   "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "effectiveFrom" date,
+  "effectiveTo" date,
+  "taxCategory" extensions.citext DEFAULT 'TAXABLE',
   CONSTRAINT "pk_tax_rates" PRIMARY KEY ("id"),
   CONSTRAINT "uq_tax_rates_uq_tax_company_code" UNIQUE ("companyId", "code")
 );

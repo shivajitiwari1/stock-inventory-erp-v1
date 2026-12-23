@@ -23,9 +23,23 @@ async function runPOST(request: NextRequest) {
     const id = `${Date.now()}${Math.random().toString(36).slice(2)}`;
     const now = new Date().toISOString();
 
+    const code = body.code ? String(body.code).trim().toUpperCase() : null;
+    if (code) {
+      const dup = await d1Query('SELECT id FROM contractors WHERE companyId = ? AND code = ?', [user.companyId, code]);
+      if (dup.length) return NextResponse.json({ error: 'Contractor code already exists' }, { status: 409 });
+    }
+    for (const [field, table] of [['projectId', 'projects'], ['departmentId', 'departments'], ['taxProfileId', 'tax_rates'], ['paymentTermsId', 'payment_terms']] as const) {
+      const value = body[field];
+      if (!value) continue;
+      const found = await d1Query(`SELECT id FROM ${table} WHERE id = ? AND companyId = ?`, [String(value), user.companyId]);
+      if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
+    }
+
     await d1Run(
-      `INSERT INTO contractors (id, companyId, name, phone, role, company, createdAt, updatedAt, gstNo, panNo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO contractors (id, companyId, name, phone, role, company, createdAt, updatedAt, gstNo, panNo, sacCode,
+                                code, category, email, state, address, taxProfileId, paymentTermsId, departmentId, projectId,
+                                bankAccountName, bankAccountNo, bankIfsc, bankName, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         user.companyId,
@@ -37,6 +51,21 @@ async function runPOST(request: NextRequest) {
         now,
         body.gstNo ?? null,
         body.panNo ?? null,
+        body.sacCode ?? null,
+        code,
+        body.category ?? 'OTHER',
+        body.email ?? null,
+        body.state ?? null,
+        body.address ?? null,
+        body.taxProfileId ?? null,
+        body.paymentTermsId ?? null,
+        body.departmentId ?? null,
+        body.projectId ?? null,
+        body.bankAccountName ?? null,
+        body.bankAccountNo ?? null,
+        body.bankIfsc ?? null,
+        body.bankName ?? null,
+        body.status ?? 'ACTIVE',
       ]
     );
 

@@ -19,14 +19,18 @@ async function authorize(r:NextRequest,c:Context){
  if(!['GET','HEAD'].includes(r.method)){
   if(/^\/api\/(users|roles|admin)\b/.test(p))check(c.user.role==='ADMIN')
   if(r.headers.get('content-type')?.includes('application/json')){
-   const body=await r.clone().json()
-   check(body&&typeof body==='object'&&!('companyId' in body||'tenantId' in body||'portal' in body||'database' in body))
-   if(['submit','approve','reject','post','reverse','cancel','issue','dispatch','receive'].includes(body.action))action=body.action
-   if(body.decision)action=body.decision==='APPROVED'?'approve':'reject'
-   if(/^\/api\/(stock-issues|stock-transfers|supply-receipts|stock-adjustments|material-returns|purchase-returns)\b/.test(p))check(can(c.user,rule.page,'post'))
+   const raw=await r.clone().text()
+   if(raw.trim()){
+    const body=JSON.parse(raw)
+    check(body&&typeof body==='object'&&!('companyId' in body||'tenantId' in body||'portal' in body||'database' in body))
+    if(['submit','approve','reject','post','reverse','cancel','issue','dispatch','receive'].includes(body.action))action=body.action
+    if(body.decision)action=body.decision==='APPROVED'?'approve':'reject'
+    if(/^\/api\/(stock-issues|stock-transfers|supply-receipts|stock-adjustments|material-returns|purchase-returns)\b/.test(p))check(can(c.user,rule.page,'post'))
+   }
   }
   if(p.startsWith('/api/users/')&&r.method==='PUT'){
-   const body=await r.clone().json()
+   const raw=await r.clone().text()
+   const body=raw.trim()?JSON.parse(raw):{}
    const [count]=await query("select count(*) n from users where status='ACTIVE' and id<>?",[p.split('/').pop()],c.db)
    if(body.status==='ACTIVE')check(count.n<Number(c.terms.userLimit),'Seat limit reached',409)
   }

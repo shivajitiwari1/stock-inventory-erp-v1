@@ -1,6 +1,7 @@
 'use client';
 import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
+import GstSlabSelect from '@/components/GstSlabSelect';
 import { useAuth } from '@/components/AuthContext';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -1035,8 +1036,17 @@ export default function DmrRegisterPage() {
                             {err(`items[${idx}].discountPercent`)}
                           </div>
                           <div>
-                            <label className={labelCls}>Tax %</label>
-                            <input inputMode="decimal" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={inputCls} placeholder="0" />
+                            <label className={labelCls}>GST Slab</label>
+                            <GstSlabSelect
+                              value={l.taxPercent}
+                              onChange={(percent) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: percent } : x))}
+                              taxableAmount={(() => {
+                                const qty = parseFloat(l.qty) || 0;
+                                const rate = parseFloat(l.rate) || 0;
+                                const disc = parseFloat(l.discountPercent) || 0;
+                                return Math.max(qty * rate * (1 - disc / 100), 0).toFixed(2);
+                              })()}
+                            />
                             {err(`items[${idx}].taxPercent`)}
                           </div>
                           <div>

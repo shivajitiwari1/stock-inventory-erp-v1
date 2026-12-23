@@ -78,9 +78,9 @@ async function runPOST(request: NextRequest) {
 
     const newProduct = await withTransaction(async (conn) => {
       await conn.query(
-        `INSERT INTO products (id, companyId, name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, createdAt, updatedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, user.companyId, name, sku, '', description ?? null, unitType ?? null, price ?? null, image ?? null, minQuantity ?? null, supplierId ?? '', supplierName ?? '', now, now]
+        `INSERT INTO products (id, companyId, name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, createdAt, updatedAt, hsnCode)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, user.companyId, name, sku, '', description ?? null, unitType ?? null, price ?? null, image ?? null, minQuantity ?? null, supplierId ?? '', supplierName ?? '', now, now, body.hsnCode ?? null]
       );
 
       // Create inventory records: for selected warehouse only, or all active warehouses

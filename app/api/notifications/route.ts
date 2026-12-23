@@ -96,7 +96,7 @@ async function runGET(request: NextRequest) {
       }
 
       const mine = mineByNotif.get(String(notif.id)) ?? null;
-      const targetedToMe = notif.targetUserId === 'ALL' || notif.targetUserId === 'everyone' || notif.targetUserId === user.id;
+      const targetedToMe = notif.targetUserId === 'ALL' || notif.targetUserId === 'everyone' || notif.targetUserId === user.id || notif.targetUserId === user.role;
       const dismissedByMe = Array.isArray(notif.dismissedBy) && (notif.dismissedBy as string[]).includes(user.id);
       return {
         ...notif,

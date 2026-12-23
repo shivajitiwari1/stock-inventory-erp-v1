@@ -54,6 +54,8 @@ export const TENANT_MENU: MenuGroupDef[] = [
     key: 'invoices', label: 'Supplier Invoices', icon: 'creditCard',
     items: [
       { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
+      { href: '/payables', label: 'Accounts Payable', icon: 'creditCard', permission: { page: 'po' } },
+      { href: '/work-orders', label: 'Work Orders & Bills', icon: 'briefcase', permission: { page: 'po' } },
     ],
   },
   {
@@ -133,6 +135,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/supplier-reports', label: 'Supplier Performance', icon: 'users', permission: { page: 'reports' } },
       { href: '/project-consumption', label: 'Project Consumption', icon: 'layers', permission: { page: 'reports' } },
       { href: '/gst-freight-reports', label: 'GST / Freight Reports', icon: 'fileText', permission: { page: 'reports' } },
+      { href: '/payment-reports', label: 'Payment Aging & Outstanding', icon: 'creditCard', permission: { page: 'reports' } },
     ],
   },
   {
@@ -147,6 +150,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/warehouses', label: 'Warehouses', icon: 'warehouse', permission: { page: 'warehouses' } },
       { href: '/admin/masters?entity=bins', label: 'Bins / Locations', icon: 'mapPin', permission: { page: 'settings' } },
       { href: '/admin/masters?entity=warehouse-locations', label: 'Warehouse Locations', icon: 'mapPin', permission: { page: 'settings' } },
+      { href: '/admin/masters?entity=work-locations', label: 'Work Locations', icon: 'mapPin', permission: { page: 'settings' } },
       { href: '/bin-transfer', label: 'Bin Transfer', icon: 'layers', permission: { page: 'warehouses' } },
       { href: '/projects', label: 'Projects', icon: 'layers', permission: { page: 'settings' } },
       { href: '/departments', label: 'Departments', icon: 'building', permission: { page: 'settings' } },

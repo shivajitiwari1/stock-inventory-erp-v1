@@ -224,3 +224,31 @@ The DMR Register (`/dmr`) is no longer read-only. Company Admin and authorized u
 
 ## In progress (parked)
 - Brand / Material Type integration (previous request): master config for `material-types` + products link migration `0040` are prepared; product form/API integration is not finished.
+
+
+---
+
+## Construction ERP Program - consolidated status (Dec 23, 2026, later runs)
+
+### Completed phases
+- **Phase 1 Department Master**: head, description, project scoping (migration 0044).
+- **Phase 2 Work Location Master**: work_locations table with flexible nesting (Project -> Tower/Block -> Floor -> Work Area), separate from warehouse bins (migration 0046).
+- **Phase 3 Cost Centre Master**: project, department, parent hierarchy, budget reference/amount (migration 0045).
+- **Phase 4 GST foundation**: decimal-safe GST engine (CGST/SGST/UTGST/IGST, never mixed), slab master with effective dates + categories, HSN/SAC/state fields, GST slab dropdown in DMR entry (migration 0047).
+- **Phase 5 Contractor Master**: code, category (7 types), GSTIN/PAN/SAC, email/state/address, default tax profile + payment terms, department, permitted project, bank details, status (migrations 0039, 0048).
+- **Phase 6 Work Orders / Contractor Billing**: work orders with BOQ items, verified measurements, RA bill generation from unbilled measurements, approval creating AP payables, reject releasing measurements (migration 0052); UI at /work-orders.
+- **Phase 7 Payment Terms Master**: term type, due-date basis, advance, grace, reminder schedule, milestone schedule; due-date and reminder calculation library (migration 0049).
+- **Phase 8 Accounts Payable**: bills, approval separate from payment, partial payments with history, derived statuses and aging (migration 0050); UI at /payables.
+- **Phase 9 Payment reminders**: idempotent date-driven reminder engine (7/3/1/0 + overdue), bell notifications for Company Admin (migration 0051).
+- **Phase 10 (partial)**: Payment Aging, Outstanding by Party, Upcoming Payments and Contractor Register reports with Excel export at /payment-reports.
+
+### Verified
+- Playwright: warehouse bins 7/7 (desktop+mobile), DMR manual 8/8 (chromium).
+- API workflow probes: AP 16/16, payment reminders 10/10, work orders 15/15, payment reports 9/9, contractor register 5/5, GST math 18 assertions, payment-terms math 18 assertions, supplier/contractor master CRUD.
+- Bugs found and fixed: warehouse columns missing from live schema; bin balance drift on tracking enable; quoted camelCase identifiers mangled by the Postgres compat layer; notifications INSERT placeholder count (17 columns/16 values) and multi-row VALUES expansion; tenantHandler crashing on empty JSON bodies (503 on DELETE).
+
+### Deferred
+- Transaction-level integration of Department / Work Location / Cost Centre / GST selections inside documents and their inheritance.
+- Remaining Phase 10 reports (department/location consumption, project cost summary, cost-centre budget vs actual, labour cost, GST summary) - they depend on that integration.
+- Phase 11 UI polish, Phase 12 security hardening review, Phase 13 full Playwright acceptance across all modules.
+- Cron wiring for payment reminders; bin selectors in transaction forms.

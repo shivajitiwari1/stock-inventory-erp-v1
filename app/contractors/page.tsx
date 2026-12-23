@@ -15,9 +15,33 @@ interface Contractor {
   createdAt: string;
   gstNo?: string;
   panNo?: string;
+  sacCode?: string;
+  code?: string;
+  category?: string;
+  email?: string;
+  state?: string;
+  address?: string;
+  taxProfileId?: string;
+  paymentTermsId?: string;
+  departmentId?: string;
+  projectId?: string;
+  bankAccountName?: string;
+  bankAccountNo?: string;
+  bankIfsc?: string;
+  bankName?: string;
+  status?: string;
 }
 
 const ROLES = ['Contractor', 'Daily Worker'] as const;
+const CATEGORIES: { value: string; label: string }[] = [
+  { value: 'CIVIL', label: 'Civil Contractor' },
+  { value: 'LABOUR', label: 'Labour Contractor' },
+  { value: 'ELECTRICAL', label: 'Electrical Contractor' },
+  { value: 'PLUMBING', label: 'Plumbing Contractor' },
+  { value: 'FINISHING', label: 'Finishing Contractor' },
+  { value: 'MACHINERY', label: 'Machinery Contractor' },
+  { value: 'OTHER', label: 'Other Service Contractor' },
+];
 
 const roleBadge = (role: string) =>
   role === 'Contractor'
@@ -48,7 +72,24 @@ export default function ContractorsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyTarget, setHistoryTarget] = useState<{ id: string; name: string } | null>(null);
+  const [lookups, setLookups] = useState<{ taxes: any[]; terms: any[]; departments: any[]; projects: any[] }>({ taxes: [], terms: [], departments: [], projects: [] });
   const { canDo } = useAuth();
+
+  useEffect(() => {
+    Promise.allSettled([
+      fetch('/api/tax-rates').then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/payment-terms').then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/departments').then(r => r.ok ? r.json() : []),
+      fetch('/api/projects/context').then(r => r.ok ? r.json() : {}),
+    ]).then(([taxes, terms, departments, projects]) => {
+      setLookups({
+        taxes: taxes.status === 'fulfilled' && Array.isArray(taxes.value) ? taxes.value : [],
+        terms: terms.status === 'fulfilled' && Array.isArray(terms.value) ? terms.value : [],
+        departments: departments.status === 'fulfilled' && Array.isArray(departments.value) ? departments.value : [],
+        projects: projects.status === 'fulfilled' && Array.isArray((projects.value as any)?.projects) ? (projects.value as any).projects : [],
+      });
+    });
+  }, []);
 
   useEffect(() => {
     const cached = readCache<Contractor>();
@@ -208,6 +249,7 @@ export default function ContractorsPage() {
       {showModal && (
         <ContractorModal
           contractor={editing}
+          lookups={lookups}
           onClose={() => { setShowModal(false); setEditing(null); }}
           onSave={saved => {
             setContractors(prev => {
@@ -234,7 +276,7 @@ export default function ContractorsPage() {
   );
 }
 
-function ContractorModal({ contractor, onClose, onSave }: { contractor: Contractor | null; onClose: () => void; onSave: (c: Contractor) => void }) {
+function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departments: [], projects: [] }, onClose, onSave }: { contractor: Contractor | null; lookups?: { taxes: any[]; terms: any[]; departments: any[]; projects: any[] }; onClose: () => void; onSave: (c: Contractor) => void }) {
   const [form, setForm] = useState({
     name: contractor?.name || '',
     phone: contractor?.phone || '',
@@ -242,19 +284,39 @@ function ContractorModal({ contractor, onClose, onSave }: { contractor: Contract
     company: contractor?.company || '',
     gstNo: contractor?.gstNo || '',
     panNo: contractor?.panNo || '',
+    sacCode: contractor?.sacCode || '',
+    code: contractor?.code || '',
+    category: contractor?.category || 'OTHER',
+    email: contractor?.email || '',
+    state: contractor?.state || '',
+    address: contractor?.address || '',
+    taxProfileId: contractor?.taxProfileId || '',
+    paymentTermsId: contractor?.paymentTermsId || '',
+    departmentId: contractor?.departmentId || '',
+    projectId: contractor?.projectId || '',
+    bankAccountName: contractor?.bankAccountName || '',
+    bankAccountNo: contractor?.bankAccountNo || '',
+    bankIfsc: contractor?.bankIfsc || '',
+    bankName: contractor?.bankName || '',
+    status: contractor?.status || 'ACTIVE',
   });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
     try {
       const url = contractor ? `/api/contractors/${contractor.id}` : '/api/contractors';
       const method = contractor ? 'PUT' : 'POST';
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
-      if (res.ok) onSave(await res.json());
+      const data = await res.json().catch(() => null);
+      if (res.ok) onSave(data);
+      else setSaveError((data && data.error) || `Failed to save contractor (${res.status})`);
     } catch (error) {
       console.error('Failed to save contractor:', error);
+      setSaveError('Failed to save contractor.');
     } finally {
       setSaving(false);
     }
@@ -307,6 +369,91 @@ function ContractorModal({ contractor, onClose, onSave }: { contractor: Contract
               onChange={e => setForm({ ...form, panNo: e.target.value.toUpperCase() })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">SAC Code (service classification)</label>
+            <input type="text" maxLength={12} placeholder="e.g. 9954" value={form.sacCode}
+              onChange={e => setForm({ ...form, sacCode: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Contractor Code</label>
+              <input type="text" value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Contractor Category</label>
+              <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Email</label>
+              <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">State</label>
+              <input type="text" value={form.state} onChange={e => setForm({ ...form, state: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Tax Profile</label>
+              <select value={form.taxProfileId} onChange={e => setForm({ ...form, taxProfileId: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                <option value="">None</option>
+                {lookups.taxes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.ratePercent}%)</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Payment Terms</label>
+              <select value={form.paymentTermsId} onChange={e => setForm({ ...form, paymentTermsId: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                <option value="">None</option>
+                {lookups.terms.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.days ?? 0} days)</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Department</label>
+              <select value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                <option value="">None</option>
+                {lookups.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Permitted Project</label>
+              <select value={form.projectId} onChange={e => setForm({ ...form, projectId: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                <option value="">All projects</option>
+                {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</label>
+              <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Address</label>
+            <textarea rows={2} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+          </div>
+          <fieldset className="border border-gray-200 dark:border-slate-600 rounded-lg p-4">
+            <legend className="px-2 text-sm font-semibold text-gray-700 dark:text-slate-300">Authorized Bank Details</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input type="text" placeholder="Account holder name" value={form.bankAccountName} onChange={e => setForm({ ...form, bankAccountName: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+              <input type="text" placeholder="Account number" value={form.bankAccountNo} onChange={e => setForm({ ...form, bankAccountNo: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+              <input type="text" placeholder="IFSC" maxLength={11} value={form.bankIfsc} onChange={e => setForm({ ...form, bankIfsc: e.target.value.toUpperCase() })} className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+              <input type="text" placeholder="Bank name" value={form.bankName} onChange={e => setForm({ ...form, bankName: e.target.value })} className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            </div>
+          </fieldset>
+          {saveError && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>}
           <div className="flex space-x-3 pt-2">
             <button type="submit" disabled={saving}
               className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">

@@ -21,6 +21,7 @@ interface Product {
   minQuantity: number;
   supplierId?: string;
   supplierName?: string;
+  hsnCode?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -309,6 +310,7 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
     minQuantity: product?.minQuantity ? product.minQuantity.toString() : '',
     supplierId: product?.supplierId || '',
     supplierName: product?.supplierName || '',
+    hsnCode: product?.hsnCode || '',
     openingQuantity: '',
   });
   const [warehouseId, setWarehouseId] = useState('');
@@ -405,6 +407,12 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
                   onChange={e => setFormData({ ...formData, minQuantity: e.target.value })}
                   className={inputCls} placeholder="e.g. 10" />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">HSN Code (goods)</label>
+              <input type="text" value={formData.hsnCode ?? ''} onChange={e => setFormData({ ...formData, hsnCode: e.target.value })}
+                className={inputCls} placeholder="e.g. 7318" />
             </div>
 
             <div>
