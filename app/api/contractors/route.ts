@@ -24,8 +24,8 @@ async function runPOST(request: NextRequest) {
     const now = new Date().toISOString();
 
     await d1Run(
-      `INSERT INTO contractors (id, companyId, name, phone, role, company, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO contractors (id, companyId, name, phone, role, company, createdAt, updatedAt, gstNo, panNo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         user.companyId,
@@ -35,6 +35,8 @@ async function runPOST(request: NextRequest) {
         body.company ?? '',
         now,
         now,
+        body.gstNo ?? null,
+        body.panNo ?? null,
       ]
     );
 

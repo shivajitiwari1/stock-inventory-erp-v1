@@ -146,6 +146,8 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/suppliers', label: 'Suppliers', icon: 'users', permission: { page: 'suppliers' } },
       { href: '/warehouses', label: 'Warehouses', icon: 'warehouse', permission: { page: 'warehouses' } },
       { href: '/admin/masters?entity=bins', label: 'Bins / Locations', icon: 'mapPin', permission: { page: 'settings' } },
+      { href: '/admin/masters?entity=warehouse-locations', label: 'Warehouse Locations', icon: 'mapPin', permission: { page: 'settings' } },
+      { href: '/bin-transfer', label: 'Bin Transfer', icon: 'layers', permission: { page: 'warehouses' } },
       { href: '/projects', label: 'Projects', icon: 'layers', permission: { page: 'settings' } },
       { href: '/departments', label: 'Departments', icon: 'building', permission: { page: 'settings' } },
       { href: '/admin/masters?entity=cost_centres', label: 'Cost Centres', icon: 'briefcase', permission: { page: 'settings' } },

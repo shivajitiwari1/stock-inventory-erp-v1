@@ -34,19 +34,21 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     }
 
     await d1Run(
-      `UPDATE contractors SET name = ?, phone = ?, role = ?, company = ?, updatedAt = ? WHERE id = ? AND companyId = ?`,
+      `UPDATE contractors SET name = ?, phone = ?, role = ?, company = ?, updatedAt = ?, gstNo = ?, panNo = ? WHERE id = ? AND companyId = ?`,
       [
         body.name ?? existing.name,
         body.phone ?? existing.phone,
         body.role ?? existing.role,
         body.company ?? existing.company,
         new Date().toISOString(),
+        body.gstNo ?? existing.gstNo,
+        body.panNo ?? existing.panNo,
         id,
         user.companyId,
       ]
     );
 
-    const changes = diffFields(existing, body, ['name', 'phone', 'role', 'company']);
+    const changes = diffFields(existing, body, ['name', 'phone', 'role', 'company', 'gstNo', 'panNo']);
     if (changes) {
       const { userId, userName } = await getAuditUser(request);
       const ipAddress = getClientIp(request);

@@ -14,6 +14,16 @@ async function runGET(request: NextRequest, context: { params: Promise<{ entity:
     if (!config) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const rows = await d1Query(`SELECT * FROM ${config.table} WHERE companyId = ? ORDER BY name ASC`, [user.companyId]);
+
+    // Bins: attach live usage from bin balances (current usage is automatic, never manual).
+    if (entity === 'bins' && rows.length) {
+      const usage = await d1Query<{ binId: string; total: number }>(
+        'SELECT binId, SUM(totalQuantity) AS total FROM bin_stock WHERE companyId = ? GROUP BY binId',
+        [user.companyId]
+      );
+      const byBin = new Map(usage.map((u) => [String(u.binId), Number(u.total)]));
+      return NextResponse.json((rows as Record<string, unknown>[]).map((r) => ({ ...r, currentUsage: byBin.get(String(r.id)) ?? 0 })));
+    }
     return NextResponse.json(rows);
   } catch (err) {
     return handleApiError(err);
@@ -41,6 +51,13 @@ async function runPOST(request: NextRequest, context: { params: Promise<{ entity
     }
     for (const req of config.required) {
       if (!fields[req]) return NextResponse.json({ error: `${req} is required` }, { status: 400 });
+    }
+
+    for (const [field, table] of Object.entries(config.relations ?? {})) {
+      const value = fields[field];
+      if (value === undefined || value === null || value === '') continue;
+      const found = await d1Query(`SELECT id FROM ${table} WHERE id = ? AND companyId = ?`, [String(value), user.companyId]);
+      if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
     }
 
     if (config.duplicateCheck) {

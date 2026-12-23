@@ -40,6 +40,8 @@ export interface StockEventInput {
   actorName?: string | null;
   /** Project attribution for the ledger entry (shared-warehouse allocation). */
   projectId?: string | null;
+  /** Optional bin attribution; when warehouse bin tracking is on, defaults to the unallocated bin. */
+  binId?: string | null;
   /** Unique per logical operation, e.g. `GRN:${grnId}:${lineId}:POST`. */
   idempotencyScope?: string | null;
 }
@@ -109,6 +111,73 @@ export async function postStockEvent(
     throw new StockError(409, 'Inventory row belongs to a different company');
   }
 
+  // Lock the warehouse row: serializes capacity checks and bin bookkeeping for
+  // concurrent receipts into the same warehouse.
+  const [warehouse] = await conn.query<RowDataPacket[]>(
+    'SELECT id, capacity, capacityMode, warningThreshold, enforcement, binTracking FROM warehouses WHERE id = ? AND companyId = ? FOR UPDATE',
+    [input.warehouseId, input.companyId]
+  );
+  const wh = warehouse[0];
+
+  // Capacity guard: only physical additions (AVAILABLE / DAMAGED) can overflow.
+  if (wh && input.qtyDelta > 0 && (bucket === 'AVAILABLE' || bucket === 'DAMAGED')) {
+    const capacity = Number(wh.capacity ?? 0);
+    if (capacity > 0 && String(wh.capacityMode ?? 'QUANTITY') === 'QUANTITY') {
+      const [usageRow] = await conn.query<RowDataPacket[]>(
+        `SELECT COALESCE(SUM(COALESCE(availableQuantity, 0) + COALESCE(reservedQuantity, 0) + COALESCE(damagedQuantity, 0)), 0) AS n
+           FROM inventory WHERE warehouseId = ? AND companyId = ?`,
+        [input.warehouseId, input.companyId]
+      );
+      const projected = Number(usageRow[0]?.n ?? 0) + input.qtyDelta;
+      if (projected > capacity && String(wh.enforcement ?? 'WARN') === 'STRICT') {
+        throw new StockError(409, `Warehouse capacity exceeded (capacity ${capacity}, projected ${projected})`);
+      }
+    }
+  }
+
+  // Bin-level mirror: when the warehouse tracks bins, every posting also moves
+  // the matching bin balance so bin sums always reconcile with inventory.
+  let binId: string | null = null;
+  if (wh && Number(wh.binTracking) === 1) {
+    if (input.binId) {
+      const [bin] = await conn.query<RowDataPacket[]>('SELECT id FROM bins WHERE id = ? AND warehouseId = ? AND companyId = ?', [input.binId, input.warehouseId, input.companyId]);
+      if (!bin.length) throw new StockError(400, 'Unknown bin for this warehouse');
+      binId = String(bin[0].id);
+    } else {
+      const [def] = await conn.query<RowDataPacket[]>('SELECT id FROM bins WHERE warehouseId = ? AND companyId = ? ORDER BY CASE WHEN code LIKE ? THEN 0 ELSE 1 END, code LIMIT 1', [input.warehouseId, input.companyId, 'UNALLOC-%']);
+      if (def.length) {
+        binId = String(def[0].id);
+      } else {
+        binId = newId('bin');
+        await conn.query(
+          `INSERT INTO bins (id, companyId, code, name, status, warehouseId, binType) VALUES (?, ?, ?, 'Unallocated', 'ACTIVE', ?, 'GENERAL')`,
+          [binId, input.companyId, `UNALLOC-${input.warehouseId.slice(-6)}`, input.warehouseId]
+        );
+      }
+    }
+    await conn.query(
+      `INSERT INTO bin_stock (id, companyId, binId, productId, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, totalQuantity, lastUpdated)
+       VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?) ON CONFLICT (binId, productId) DO NOTHING`,
+      [newId('bs'), input.companyId, binId, input.productId, new Date().toISOString()]
+    );
+    const [bs] = await conn.query<RowDataPacket[]>(
+      'SELECT availableQuantity, reservedQuantity, damagedQuantity, lostQuantity FROM bin_stock WHERE binId = ? AND productId = ? FOR UPDATE',
+      [binId, input.productId]
+    );
+    const binRow = bs[0];
+    if (binRow) {
+      const binCurrent = Number(binRow[column] ?? 0);
+      const binNext = binCurrent + input.qtyDelta;
+      if (binNext < 0) throw new StockError(409, `Insufficient ${bucket.toLowerCase()} stock in bin (have ${binCurrent}, need ${Math.abs(input.qtyDelta)})`);
+      const bucketSum = ['availableQuantity', 'reservedQuantity', 'damagedQuantity', 'lostQuantity']
+        .reduce((sum, c) => sum + Number(binRow[c] ?? 0), 0) - binCurrent + binNext;
+      await conn.query(
+        `UPDATE bin_stock SET ${column} = ?, totalQuantity = ?, lastUpdated = ? WHERE binId = ? AND productId = ?`,
+        [binNext, bucketSum, new Date().toISOString(), binId, input.productId]
+      );
+    }
+  }
+
   const current = Number(balance[column] ?? 0);
   const next = current + input.qtyDelta;
   if (next < 0) {
@@ -146,9 +215,9 @@ export async function postStockEvent(
 
   const ledgerId = newId('led');
   await conn.query(
-    `INSERT INTO stock_ledger (id, companyId, productId, warehouseId, bucket, qtyDelta, unitCost, sourceType, sourceId, sourceLineId, event, actorId, actorName, projectId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'POST', ?, ?, ?)`,
-    [ledgerId, input.companyId, input.productId, input.warehouseId, bucket, input.qtyDelta,
+    `INSERT INTO stock_ledger (id, companyId, productId, warehouseId, binId, bucket, qtyDelta, unitCost, sourceType, sourceId, sourceLineId, event, actorId, actorName, projectId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'POST', ?, ?, ?)`,
+    [ledgerId, input.companyId, input.productId, input.warehouseId, binId, bucket, input.qtyDelta,
      input.unitCost ?? null, input.sourceType, input.sourceId, input.sourceLineId ?? null,
      input.actorId ?? null, input.actorName ?? null, input.projectId ?? null]
   );

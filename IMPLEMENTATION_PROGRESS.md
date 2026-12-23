@@ -193,3 +193,34 @@ The DMR Register (`/dmr`) is no longer read-only. Company Admin and authorized u
 ### Notes / limitations
 - Enforcement is at page (proxy) and menu level. APIs are shared per parent module (e.g. `/api/dmr/rows`), so they remain gated by the parent module key — disabling a submodule hides/blocks its page, while its underlying shared APIs stay available to the parent module's other pages.
 - Submodules of core modules (dashboard, masters, users, …) are not toggleable, matching existing core-module behavior.
+
+
+---
+
+## Warehouse Location & Bin Management - Dec 23, 2026
+
+### What changed
+- Storage hierarchy Company -> Project -> Warehouse -> Location/Zone -> Bin (rack, shelf, level optional).
+- Migrations `0042_warehouse_locations_bins.sql` and `0043_warehouse_capacity_fields.sql` (additive, applied to both QA tenant schemas).
+- New `warehouse_locations` master; extended `bins`; new atomic `bin_stock` balances; `stock_ledger.binId` attribution; `warehouses.binTracking` opt-in.
+- Existing inventory preserved: every stocked warehouse gets ONE explicitly identified "Unallocated" bin mirroring current inventory. No historical bin positions are invented.
+- Masters UI (`/admin/masters`): relation-aware dropdowns (Warehouse -> Location), Material-type-style dependent selects, automatic bin usage column, archive guards (bins with stock/history and locations with bins cannot be archived).
+- Warehouse master: project mandatory (auto-selected when the company has one project), project ownership validated server-side, project/shared changes blocked when stock or history exists, warehouse code/type, capacity mode + unit, warning threshold (default 80%), warn/strict enforcement, bin tracking toggle.
+- Current usage is never manual: usage = available + reserved + damaged physical stock; remaining = capacity - usage; utilization = usage / capacity * 100. Unsupported modes show "Not Configured"/"Unknown" instead of wrong numbers.
+- Central stock engine (`postStockEvent`): warehouse row lock serializes concurrent receipts; STRICT enforcement rejects overflow atomically; bin mirror keeps bin balances reconciled with inventory on every posting; ledger rows carry bin attribution.
+- Bin-to-bin transfer (`/bin-transfer` + `/api/bin-transfers`): same-warehouse only, atomic row locks, negative-stock prevention, two ledger legs, warehouse totals unchanged, audit logged. Reconciliation view compares bin sums to inventory totals per warehouse.
+- Dependent dropdowns Project -> Warehouse -> Location -> Bin on the Bin Transfer page; all relationships validated server-side.
+
+### Verified (Playwright, chromium + mobile-chromium)
+- `e2e/warehouse-bins.spec.ts`: 7/7 passed.
+- Project required in the warehouse form and auto-selected when only one project exists; manual usage input removed.
+- Capacity usage derived from stock; STRICT mode blocks overflow (409) while allowing exactly-full capacity.
+- Bin transfer moves balances without changing warehouse totals; over-transfer rejected (409); bin reconciliation difference = 0.
+
+### Deferred / limitations
+- Per-module bin selectors (GRN, issues, transfers, returns, adjustments, counts UI) are not wired yet: the engine accepts `binId` and existing flows post to the warehouse's default bin automatically.
+- Weight/volume/pallet capacity modes display as Not Configured until product weight/dimensions are configured.
+- User-level project authorization does not exist in the RBAC model; isolation is enforced per company and warehouse-project ownership.
+
+## In progress (parked)
+- Brand / Material Type integration (previous request): master config for `material-types` + products link migration `0040` are prepared; product form/API integration is not finished.

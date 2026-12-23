@@ -81,9 +81,56 @@ CREATE TABLE "bins" (
   "code" extensions.citext,
   "name" extensions.citext,
   "status" extensions.citext,
+  "warehouseId" extensions.citext,
+  "locationId" extensions.citext,
+  "rack" extensions.citext,
+  "shelf" extensions.citext,
+  "level" extensions.citext,
+  "binType" extensions.citext DEFAULT 'GENERAL',
+  "capacity" numeric(18,4),
+  "capacityUnit" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc'),
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc'),
   CONSTRAINT "pk_bins" PRIMARY KEY ("id"),
   CONSTRAINT "uq_bins_companyId" UNIQUE ("companyId", "code")
 );
+CREATE INDEX "idx_bins_warehouse" ON "bins" ("warehouseId");
+CREATE INDEX "idx_bins_location" ON "bins" ("locationId");
+
+CREATE TABLE "warehouse_locations" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "warehouseId" extensions.citext NOT NULL,
+  "code" extensions.citext NOT NULL,
+  "name" extensions.citext NOT NULL,
+  "locationType" extensions.citext DEFAULT 'STORAGE',
+  "capacity" numeric(18,4),
+  "capacityUnit" extensions.citext,
+  "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_warehouse_locations" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_warehouse_locations_company_wh_code" UNIQUE ("companyId", "warehouseId", "code")
+);
+CREATE INDEX "idx_warehouse_locations_company" ON "warehouse_locations" ("companyId");
+CREATE INDEX "idx_warehouse_locations_warehouse" ON "warehouse_locations" ("warehouseId");
+
+CREATE TABLE "bin_stock" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "binId" extensions.citext NOT NULL,
+  "productId" extensions.citext NOT NULL,
+  "availableQuantity" integer DEFAULT 0 NOT NULL,
+  "reservedQuantity" integer DEFAULT 0 NOT NULL,
+  "damagedQuantity" integer DEFAULT 0 NOT NULL,
+  "lostQuantity" integer DEFAULT 0 NOT NULL,
+  "totalQuantity" integer DEFAULT 0 NOT NULL,
+  "lastUpdated" extensions.citext NOT NULL,
+  CONSTRAINT "pk_bin_stock" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_bin_stock_bin_product" UNIQUE ("binId", "productId")
+);
+CREATE INDEX "idx_bin_stock_company" ON "bin_stock" ("companyId");
+CREATE INDEX "idx_bin_stock_product" ON "bin_stock" ("productId");
 
 CREATE TABLE "branches" (
   "id" extensions.citext NOT NULL,
@@ -134,6 +181,23 @@ CREATE INDEX "idx_categories_idx_category_parent" ON "categories" ("parentId");
 CREATE OR REPLACE FUNCTION "trg_categories_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
 DROP TRIGGER IF EXISTS "trg_categories_updatedAt_upd" ON "categories";
 CREATE TRIGGER "trg_categories_updatedAt_upd" BEFORE UPDATE ON "categories" FOR EACH ROW EXECUTE FUNCTION "trg_categories_updatedAt_upd"();
+
+CREATE TABLE "material_types" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "name" extensions.citext NOT NULL,
+  "categoryId" extensions.citext,
+  "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_material_types" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_material_types_company_category_name" UNIQUE ("companyId", "categoryId", "name")
+);
+CREATE INDEX "idx_material_types_company" ON "material_types" ("companyId");
+CREATE INDEX "idx_material_types_category" ON "material_types" ("categoryId");
+CREATE OR REPLACE FUNCTION "trg_material_types_updatedAt_upd"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."updatedAt" := (now() at time zone 'utc'); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS "trg_material_types_updatedAt_upd" ON "material_types";
+CREATE TRIGGER "trg_material_types_updatedAt_upd" BEFORE UPDATE ON "material_types" FOR EACH ROW EXECUTE FUNCTION "trg_material_types_updatedAt_upd"();
 
 CREATE TABLE "companies" (
   "id" extensions.citext NOT NULL,
@@ -198,6 +262,8 @@ CREATE TABLE "contractors" (
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "gstNo" extensions.citext,
+  "panNo" extensions.citext,
   CONSTRAINT "pk_contractors" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_contractors_idx_contractors_company" ON "contractors" ("companyId");
@@ -208,9 +274,17 @@ CREATE TABLE "cost_centres" (
   "code" extensions.citext,
   "name" extensions.citext,
   "status" extensions.citext,
+  "projectId" extensions.citext,
+  "departmentId" extensions.citext,
+  "parentId" extensions.citext,
+  "budgetReference" extensions.citext,
+  "budgetAmount" numeric(18,2),
   CONSTRAINT "pk_cost_centres" PRIMARY KEY ("id"),
   CONSTRAINT "uq_cost_centres_companyId" UNIQUE ("companyId", "code")
 );
+CREATE INDEX "idx_cost_centres_project" ON "cost_centres" ("projectId");
+CREATE INDEX "idx_cost_centres_department" ON "cost_centres" ("departmentId");
+CREATE INDEX "idx_cost_centres_parent" ON "cost_centres" ("parentId");
 
 CREATE TABLE "departments" (
   "id" extensions.citext NOT NULL,
@@ -220,6 +294,9 @@ CREATE TABLE "departments" (
   "status" extensions.citext DEFAULT 'ACTIVE' NOT NULL,
   "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
   "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "headName" extensions.citext,
+  "description" extensions.citext,
+  "projectId" extensions.citext,
   CONSTRAINT "pk_departments" PRIMARY KEY ("id"),
   CONSTRAINT "uq_departments_uq_department_company_code" UNIQUE ("companyId", "code")
 );
@@ -933,6 +1010,10 @@ CREATE TABLE "products" (
   "createdAt" extensions.citext NOT NULL,
   "updatedAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "categoryId" extensions.citext,
+  "materialTypeId" extensions.citext,
+  "brandId" extensions.citext,
+  "uomId" extensions.citext,
   CONSTRAINT "pk_products" PRIMARY KEY ("id"),
   CONSTRAINT "uq_products_uq_products_company_sku" UNIQUE ("companyId", "sku")
 );
@@ -1561,6 +1642,10 @@ CREATE TABLE "suppliers" (
   "status" extensions.citext DEFAULT 'ACTIVE',
   "createdAt" extensions.citext NOT NULL,
   "companyId" extensions.citext NOT NULL,
+  "gstNo" extensions.citext,
+  "panNo" extensions.citext,
+  "companyType" extensions.citext,
+  "goodType" extensions.citext,
   CONSTRAINT "pk_suppliers" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_suppliers_idx_suppliers_company" ON "suppliers" ("companyId");
@@ -1678,6 +1763,13 @@ CREATE TABLE "warehouses" (
   "projectId" extensions.citext,
   "shared" smallint DEFAULT 0 NOT NULL,
   "archivedAt" extensions.citext,
+  "binTracking" smallint DEFAULT 0 NOT NULL,
+  "code" extensions.citext,
+  "warehouseType" extensions.citext DEFAULT 'MAIN',
+  "capacityUnit" extensions.citext DEFAULT 'UNITS',
+  "capacityMode" extensions.citext DEFAULT 'QUANTITY',
+  "warningThreshold" integer DEFAULT 80,
+  "enforcement" extensions.citext DEFAULT 'WARN',
   CONSTRAINT "pk_warehouses" PRIMARY KEY ("id")
 );
 CREATE INDEX "idx_warehouses_idx_warehouses_company" ON "warehouses" ("companyId");

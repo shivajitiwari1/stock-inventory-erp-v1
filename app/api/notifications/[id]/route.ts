@@ -75,10 +75,24 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     } else {
       // Handle recipient status updates
       if (body.action === 'markRead') {
-        await d1Run(
-          `UPDATE notification_recipients SET readAt = ? WHERE notificationId = ? AND companyId = ? AND userId = ?`,
-          [new Date().toISOString(), id, user.companyId, user.id]
+        const [rec] = await d1Query<{ id: string }>(
+          'SELECT id FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND userId = ?',
+          [id, user.companyId, user.id]
         );
+        if (rec) {
+          await d1Run(
+            `UPDATE notification_recipients SET readAt = ? WHERE notificationId = ? AND companyId = ? AND userId = ?`,
+            [new Date().toISOString(), id, user.companyId, user.id]
+          );
+        } else {
+          // Legacy notification without a recipient row: create one already read.
+          const now = new Date().toISOString();
+          await d1Run(
+            `INSERT INTO notification_recipients (id, companyId, notificationId, userId, deliveredAt, seenAt, readAt, acknowledgedAt, dismissedAt, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)`,
+            [`${id}_${user.id}`, user.companyId, id, user.id, now, now, now, now]
+          );
+        }
       } else if (body.action === 'markAcknowledged') {
         await d1Run(
           `UPDATE notification_recipients SET acknowledgedAt = ? WHERE notificationId = ? AND companyId = ? AND userId = ?`,

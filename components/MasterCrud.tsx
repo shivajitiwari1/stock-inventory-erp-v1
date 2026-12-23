@@ -6,14 +6,18 @@ import { FiArchive, FiCheck, FiEdit2, FiLayers, FiPlus, FiSearch, FiX } from 're
 import { useAuth } from '@/components/AuthContext';
 import { titleize } from '@/lib/text';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/form';
+import { Input, Select } from '@/components/ui/form';
 
 export interface MasterField {
   key: string;
   label: string;
-  type?: 'text' | 'number';
+  type?: 'text' | 'number' | 'select';
   placeholder?: string;
   width?: string;
+  optional?: boolean;
+  /** Master entity (e.g. 'categories') whose rows populate this select. */
+  relation?: string;
+  options?: { value: string; label: string }[];
 }
 
 interface Props {
@@ -41,8 +45,32 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
   const [showAdd, setShowAdd] = useState(false);
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [relationOptions, setRelationOptions] = useState<Record<string, { value: string; label: string }[]>>({});
 
   const singular = title.replace(/ies$/i, 'y').replace(/s$/i, '');
+
+  useEffect(() => {
+    const relations = [...new Set(fields.filter((f) => f.relation).map((f) => f.relation as string))];
+    if (!relations.length) return;
+    let mounted = true;
+    Promise.all(relations.map(async (entity) => {
+      const res = await fetch(`/api/${entity}`);
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : Array.isArray(data?.warehouses) ? data.warehouses : [];
+      return [entity, rows.filter((r: Record<string, unknown>) => r.status !== 'ARCHIVED' && r.status !== 'INACTIVE').map((r: Record<string, unknown>) => ({ value: String(r.id), label: String(r.name ?? r.code ?? r.id) }))] as const;
+    })).then((pairs) => { if (mounted) setRelationOptions(Object.fromEntries(pairs)); }).catch(() => {});
+    return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity]);
+
+  const fieldOptions = (f: MasterField) => f.options ?? (f.relation ? relationOptions[f.relation] ?? [] : []);
+  const isSelect = (f: MasterField) => f.type === 'select' || Boolean(f.relation);
+  const displayValue = (key: string, raw: unknown) => {
+    const f = fields.find((x) => x.key === key);
+    if (!f || !isSelect(f)) return raw;
+    const opt = fieldOptions(f).find((o) => o.value === String(raw ?? ''));
+    return opt ? opt.label : raw;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -177,20 +205,32 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
           <div className="erp-panel-body">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {fields.map((f) => (
-                <Input
-                  key={f.key}
-                  label={f.label}
-                  type={f.type === 'number' ? 'number' : 'text'}
-                  step={f.type === 'number' ? 'any' : undefined}
-                  min={f.type === 'number' ? 0 : undefined}
-                  value={form[f.key] ?? ''}
-                  onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                  placeholder={f.placeholder ?? f.label}
-                />
+                isSelect(f) ? (
+                  <Select
+                    key={f.key}
+                    label={f.label}
+                    value={form[f.key] ?? ''}
+                    onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                  >
+                    <option value="">Select {f.label}</option>
+                    {fieldOptions(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </Select>
+                ) : (
+                  <Input
+                    key={f.key}
+                    label={f.label}
+                    type={f.type === 'number' ? 'number' : 'text'}
+                    step={f.type === 'number' ? 'any' : undefined}
+                    min={f.type === 'number' ? 0 : undefined}
+                    value={form[f.key] ?? ''}
+                    onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                    placeholder={f.placeholder ?? f.label}
+                  />
+                )
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button onClick={create} disabled={!fields.every((f) => (form[f.key] ?? '').trim())}>
+              <Button onClick={create} disabled={!fields.every((f) => f.optional || (form[f.key] ?? '').trim())}>
                 <FiPlus className="h-4 w-4" /> Create {singular}
               </Button>
               <Button variant="outline" onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
@@ -266,13 +306,24 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                     {columns.map((key) => (
                       <td key={key} className="px-5 py-4 text-gray-900 dark:text-slate-100">
                         {editing && fields.some((f) => f.key === key) ? (
-                          <Input
-                            type={fields.find((f) => f.key === key)?.type === 'number' ? 'number' : 'text'}
-                            step="any" min={0}
-                            value={editValues[key] ?? ''}
-                            onChange={(e) => setEditValues({ ...editValues, [key]: e.target.value })}
-                            className="w-full py-1"
-                          />
+                          isSelect(fields.find((f) => f.key === key) as MasterField) ? (
+                            <Select
+                              value={editValues[key] ?? ''}
+                              onChange={(e) => setEditValues({ ...editValues, [key]: e.target.value })}
+                              className="w-full py-1"
+                            >
+                              <option value="">Select</option>
+                              {fieldOptions(fields.find((f) => f.key === key) as MasterField).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            </Select>
+                          ) : (
+                            <Input
+                              type={fields.find((f) => f.key === key)?.type === 'number' ? 'number' : 'text'}
+                              step="any" min={0}
+                              value={editValues[key] ?? ''}
+                              onChange={(e) => setEditValues({ ...editValues, [key]: e.target.value })}
+                              className="w-full py-1"
+                            />
+                          )
                         ) : key === 'status' ? (
                           statusChip(String(row[key] ?? 'ACTIVE'))
                         ) : key === firstColumn ? (
@@ -283,7 +334,7 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                             <span className="font-semibold">{String(row[key] ?? '—')}</span>
                           </div>
                         ) : (
-                          titleize(row[key] ?? '—')
+                          titleize(displayValue(key, row[key]) ?? '—')
                         )}
                       </td>
                     ))}

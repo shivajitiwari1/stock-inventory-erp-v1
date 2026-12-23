@@ -48,6 +48,13 @@ async function runGET(request: NextRequest) {
       dismissedBy: JSON.parse(n.dismissedBy ?? '[]'),
     }));
 
+    // Current user's recipient status (drives the unread badge and read state).
+    const myRecipients = await d1Query<{ notificationId: string; seenAt: string | null; readAt: string | null; acknowledgedAt: string | null; dismissedAt: string | null }>(
+      'SELECT notificationId, seenAt, readAt, acknowledgedAt, dismissedAt FROM notification_recipients WHERE companyId = ? AND userId = ?',
+      [user.companyId, user.id]
+    );
+    const mineByNotif = new Map(myRecipients.map((r) => [String(r.notificationId), r]));
+
     // Count recipients for each notification
     const notificationsWithCounts = await Promise.all(notifications.map(async (notif) => {
       let recipientCount = 0;
@@ -66,7 +73,7 @@ async function runGET(request: NextRequest) {
         dismissedCount = ref1.n;
 
         // Get seen/read counts
-        const [ref2] = await d1Query<{ n: number; seenAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND seenAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
+        const [ref2] = await d1Query<{ n: number; seenAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND readAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
         readCount = ref2.n;
 
         const [ref3] = await d1Query<{ n: number; acknowledgedAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND acknowledgedAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
@@ -78,7 +85,7 @@ async function runGET(request: NextRequest) {
         const [ref1] = await d1Query<{ n: number; deliveredAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND (dismissedAt IS NULL OR dismissedAt = '')`, [notif.id, user.companyId]);
         dismissedCount = ref1.n;
 
-        const [ref2] = await d1Query<{ n: number; seenAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND seenAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
+        const [ref2] = await d1Query<{ n: number; seenAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND readAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
         readCount = ref2.n;
 
         const [ref3] = await d1Query<{ n: number; acknowledgedAt: string | null }>(`SELECT count(*) n FROM notification_recipients WHERE notificationId = ? AND companyId = ? AND acknowledgedAt IS NOT NULL AND dismissedAt IS NULL`, [notif.id, user.companyId]);
@@ -88,6 +95,9 @@ async function runGET(request: NextRequest) {
         recipientCount = 1;
       }
 
+      const mine = mineByNotif.get(String(notif.id)) ?? null;
+      const targetedToMe = notif.targetUserId === 'ALL' || notif.targetUserId === 'everyone' || notif.targetUserId === user.id;
+      const dismissedByMe = Array.isArray(notif.dismissedBy) && (notif.dismissedBy as string[]).includes(user.id);
       return {
         ...notif,
         recipientCount,
@@ -95,6 +105,13 @@ async function runGET(request: NextRequest) {
         readCount,
         acknowledgedCount,
         dismissedCount,
+        myStatus: mine ? {
+          seenAt: mine.seenAt,
+          readAt: mine.readAt,
+          acknowledgedAt: mine.acknowledgedAt,
+          dismissedAt: mine.dismissedAt,
+        } : null,
+        unreadForMe: Boolean(notif.isActive) && targetedToMe && !dismissedByMe && !mine?.readAt && !mine?.dismissedAt,
       };
     }));
 
@@ -144,7 +161,7 @@ async function runPOST(request: NextRequest) {
     // Insert notification
     await d1Run(
       `INSERT INTO notifications (id, companyId, type, title, message, targetUserId, targetUserName, createdByName, dismissedBy, showBanner, requiresAcknowledgement, actionUrl, actionLabel, startAt, expiresAt, isActive, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         user.companyId,
@@ -166,24 +183,13 @@ async function runPOST(request: NextRequest) {
       ]
     );
 
-    // Insert recipients
-    if (userIds.length > 0) {
-      const recipientValues = userIds.map((uid: string) => [
-        `${id}_${uid}`,
-        user.companyId,
-        id,
-        uid,
-        null, // deliveredAt
-        null, // seenAt
-        null, // readAt
-        null, // acknowledgedAt
-        null, // dismissedAt
-        createdAt,
-      ]);
-      
+    // Insert recipients (one statement per row: the Postgres compat layer does
+    // not expand multi-row `VALUES ?` arrays).
+    for (const uid of userIds) {
       await d1Run(
-        `INSERT INTO notification_recipients (id, companyId, notificationId, userId, deliveredAt, seenAt, readAt, acknowledgedAt, dismissedAt, createdAt) VALUES ?`,
-        [recipientValues]
+        `INSERT INTO notification_recipients (id, companyId, notificationId, userId, deliveredAt, seenAt, readAt, acknowledgedAt, dismissedAt, createdAt)
+         VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, ?)`,
+        [`${id}_${uid}`, user.companyId, id, uid, createdAt]
       );
     }
 

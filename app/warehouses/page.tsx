@@ -21,10 +21,26 @@ function writeCache<T>(list: T[]) {
 interface Warehouse {
   id: string;
   name: string;
+  code?: string;
   location: string;
   manager: string;
   capacity: number;
   currentUsage: number;
+  computedUsage?: number;
+  remainingCapacity?: number | null;
+  utilizationPercent?: number | null;
+  capacityConfigured?: boolean;
+  capacityNote?: string | null;
+  capacityWarning?: boolean;
+  capacityFull?: boolean;
+  capacityUnit?: string;
+  capacityMode?: string;
+  warningThreshold?: number;
+  enforcement?: string;
+  binTracking?: number;
+  projectId?: string | null;
+  projectName?: string | null;
+  warehouseType?: string;
   status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
   address?: string;
   phone?: string;
@@ -44,6 +60,10 @@ export default function WarehousesPage() {
   const [viewingWarehouse, setViewingWarehouse] = useState<Warehouse | null>(null);
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [projects, setProjects] = useState<{ id: string; name: string; code?: string }[]>([]);
+  const [filterProject, setFilterProject] = useState('');
+  const [filterType, setFilterType] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
   const { canDo } = useAuth();
 
   const handleSort = (key: string) => {
@@ -58,11 +78,15 @@ export default function WarehousesPage() {
       setLoading(false);
     }
     fetchWarehouses();
+    fetch('/api/projects/context')
+      .then(r => r.json())
+      .then(d => setProjects(Array.isArray(d?.projects) ? d.projects : []))
+      .catch(() => setProjects([]));
   }, []);
 
   const fetchWarehouses = async () => {
     try {
-      const response = await fetch('/api/warehouses');
+      const response = await fetch('/api/warehouses?includeArchived=1');
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         setError((data && (data as any).error) || `Failed to load warehouses (${response.status})`);
@@ -123,9 +147,14 @@ export default function WarehousesPage() {
 
   const filteredWarehouses = warehouses
     .filter(w => showArchived ? true : w.status !== 'ARCHIVED')
+    .filter(w => !filterProject || String(w.projectId ?? '') === filterProject)
+    .filter(w => !filterType || String(w.warehouseType ?? 'MAIN') === filterType)
+    .filter(w => !filterStatus || String(w.status ?? 'ACTIVE') === filterStatus)
     .filter(w =>
       w.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      w.location.toLowerCase().includes(searchTerm.toLowerCase())
+      String(w.code ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(w.projectName ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(w.location ?? '').toLowerCase().includes(searchTerm.toLowerCase())
     )
     .sort((a, b) => {
       // Always keep ARCHIVED rows at the bottom
@@ -177,17 +206,33 @@ export default function WarehousesPage() {
         </div>
       )}
 
-      {/* Search */}
-      <div className="bg-white rounded-lg shadow-md p-6">
+      {/* Search & filters */}
+      <div className="bg-white rounded-lg shadow-md p-6 space-y-3">
         <div className="relative">
           <FiSearch className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
           <input
             type="text"
-            placeholder="Search warehouses..."
+            placeholder="Search warehouses by name, code, project or location..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
           />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            <option value="">All Projects</option>
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            <option value="">All Types</option>
+            {['MAIN', 'STORE', 'SITE', 'TRANSIT', 'SCRAP', 'QUARANTINE'].map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            <option value="">All Statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
         </div>
       </div>
 
@@ -198,21 +243,25 @@ export default function WarehousesPage() {
             <thead className="bg-gray-50">
               <tr>
                 <th onClick={() => handleSort('name')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Warehouse {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('location')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Location {sortKey === 'location' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('manager')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Manager {sortKey === 'manager' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('projectName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Project {sortKey === 'projectName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden lg:table-cell">Type</th>
+                <th onClick={() => handleSort('location')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden xl:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Location {sortKey === 'location' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden xl:table-cell">Manager</th>
                 <th onClick={() => handleSort('capacity')} className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Capacity {sortKey === 'capacity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('currentUsage')} className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Usage {sortKey === 'currentUsage' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('computedUsage')} className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Usage {sortKey === 'computedUsage' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th className="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Remaining</th>
                 <th onClick={() => handleSort('status')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredWarehouses.length === 0 && (
-                <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400">No warehouses found.</td></tr>
+                <tr><td colSpan={10} className="px-6 py-10 text-center text-gray-400">No warehouses found.</td></tr>
               )}
               {filteredWarehouses.map((warehouse: any) => {
                 const isArchived = warehouse.status === 'ARCHIVED';
-                const usagePercent = warehouse.capacity > 0 ? (warehouse.currentUsage / warehouse.capacity) * 100 : 0;
+                const usagePercent = typeof warehouse.utilizationPercent === 'number' ? warehouse.utilizationPercent : null;
+                const barColor = usagePercent === null ? 'bg-gray-400' : usagePercent >= 100 ? 'bg-red-600' : usagePercent >= (warehouse.warningThreshold ?? 80) ? 'bg-red-500' : usagePercent > 60 ? 'bg-yellow-500' : 'bg-green-500';
                 return (
                   <tr key={warehouse.id} className={`hover:bg-gray-50 ${isArchived ? 'opacity-50' : ''}`}>
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">
@@ -222,20 +271,33 @@ export default function WarehousesPage() {
                       >
                         {warehouse.name}
                       </button>
+                      <div className="text-xs text-gray-400">{warehouse.code || '—'}{warehouse.binTracking ? ' · Bin tracking' : ''}</div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500 hidden sm:table-cell">{warehouse.location}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 hidden md:table-cell">{warehouse.manager}</td>
-                    <td className="px-6 py-4 text-sm text-center text-gray-900 hidden md:table-cell">{warehouse.capacity}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500">{warehouse.projectName || <span className="text-orange-500">No project</span>}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 hidden lg:table-cell">
+                      <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">{warehouse.warehouseType || 'MAIN'}</span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-500 hidden xl:table-cell">{warehouse.location}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 hidden xl:table-cell">{warehouse.manager || '—'}</td>
+                    <td className="px-6 py-4 text-sm text-center text-gray-900 hidden md:table-cell">
+                      {Number(warehouse.capacity) > 0 ? <>{warehouse.capacity} <span className="text-xs text-gray-400">{warehouse.capacityUnit || 'UNITS'}</span></> : <span className="text-gray-400">Not configured</span>}
+                    </td>
                     <td className="px-6 py-4 text-sm text-center">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-20 bg-gray-200 rounded-full h-2">
-                          <div
-                            className={`h-2 rounded-full ${usagePercent > 80 ? 'bg-red-500' : usagePercent > 60 ? 'bg-yellow-500' : 'bg-green-500'}`}
-                            style={{ width: `${usagePercent}%` }}
-                          />
+                      {usagePercent === null ? (
+                        <span className="text-xs text-gray-400" title={warehouse.capacityNote || undefined}>Not Configured</span>
+                      ) : (
+                        <div className="flex items-center space-x-2">
+                          <div className="w-20 bg-gray-200 rounded-full h-2">
+                            <div className={`h-2 rounded-full ${barColor}`} style={{ width: `${Math.min(usagePercent, 100)}%` }} />
+                          </div>
+                          <span className={warehouse.capacityFull ? 'text-red-600 font-semibold' : 'text-gray-900'}>
+                            {warehouse.computedUsage} <span className="text-xs text-gray-400">({usagePercent}%)</span>
+                          </span>
                         </div>
-                        <span className="text-gray-900">{warehouse.currentUsage}</span>
-                      </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-center text-gray-900 hidden md:table-cell">
+                      {warehouse.remainingCapacity === null || warehouse.remainingCapacity === undefined ? <span className="text-gray-400">Unknown</span> : warehouse.remainingCapacity}
                     </td>
                     <td className="px-6 py-4 text-sm">
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${
@@ -288,6 +350,7 @@ export default function WarehousesPage() {
       {showModal && (
         <WarehouseModal
           warehouse={editingWarehouse}
+          projects={projects}
           onClose={() => { setShowModal(false); setEditingWarehouse(null); }}
           onSave={(warehouse: Warehouse) => {
             setWarehouses(prev => {
@@ -444,22 +507,31 @@ function ArchiveConfirmModal({ onConfirm, onCancel, isLoading }: { onConfirm: ()
   );
 }
 
-function WarehouseModal({ warehouse, onClose, onSave }: any) {
-  const [formData, setFormData] = useState(warehouse || {
+function WarehouseModal({ warehouse, projects = [], onClose, onSave }: any) {
+  const singleProjectId = projects.length === 1 ? projects[0].id : '';
+  const [formData, setFormData] = useState(warehouse ? { ...warehouse, binTracking: Number(warehouse.binTracking ?? 0) } : {
     name: '',
+    code: '',
+    projectId: singleProjectId,
+    warehouseType: 'MAIN',
     location: '',
     manager: '',
     address: '',
-    phone: '',
     capacity: 0,
-    currentUsage: 0,
+    capacityUnit: 'UNITS',
+    capacityMode: 'QUANTITY',
+    warningThreshold: 80,
+    enforcement: 'WARN',
+    binTracking: 0,
     status: 'ACTIVE',
   });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
     try {
       const url = warehouse ? `/api/warehouses/${warehouse.id}` : '/api/warehouses';
       const method = warehouse ? 'PUT' : 'POST';
@@ -468,12 +540,15 @@ function WarehouseModal({ warehouse, onClose, onSave }: any) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
+      const data = await response.json().catch(() => null);
       if (response.ok) {
-        const saved = await response.json();
-        onSave(saved);
+        onSave(data);
+      } else {
+        setSaveError((data && data.error) || `Failed to save warehouse (${response.status})`);
       }
     } catch (error) {
       console.error('Failed to save warehouse:', error);
+      setSaveError('Failed to save warehouse.');
     } finally {
       setSaving(false);
     }
@@ -489,15 +564,44 @@ function WarehouseModal({ warehouse, onClose, onSave }: any) {
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {saveError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input type="text" placeholder="Warehouse Name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
-            <input type="text" placeholder="Location" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
+            <input type="text" placeholder="Warehouse Name *" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
+            <input type="text" placeholder="Warehouse Code (auto if empty)" value={formData.code ?? ''} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <select value={formData.projectId ?? ''} onChange={(e) => setFormData({ ...formData, projectId: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required>
+              <option value="">Select Project *</option>
+              {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <select value={formData.warehouseType ?? 'MAIN'} onChange={(e) => setFormData({ ...formData, warehouseType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              {['MAIN', 'STORE', 'SITE', 'TRANSIT', 'SCRAP', 'QUARANTINE'].map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <input type="text" placeholder="Location *" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
             <input type="text" placeholder="Manager Name" value={formData.manager} onChange={(e) => setFormData({ ...formData, manager: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            <input type="tel" placeholder="Phone" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            <input type="number" placeholder="Capacity" value={formData.capacity} onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
-            <input type="number" placeholder="Current Usage" value={formData.currentUsage} onChange={(e) => setFormData({ ...formData, currentUsage: parseInt(e.target.value) })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <input type="number" min={0} placeholder="Maximum Capacity" value={formData.capacity} onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) || 0 })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <select value={formData.capacityUnit ?? 'UNITS'} onChange={(e) => setFormData({ ...formData, capacityUnit: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              {['UNITS', 'KG', 'M3', 'PALLETS', 'LOCATIONS'].map(u => <option key={u} value={u}>{u}</option>)}
+            </select>
+            <select value={formData.capacityMode ?? 'QUANTITY'} onChange={(e) => setFormData({ ...formData, capacityMode: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              <option value="QUANTITY">Capacity Mode: Quantity</option>
+              <option value="WEIGHT">Capacity Mode: Weight</option>
+              <option value="VOLUME">Capacity Mode: Volume</option>
+              <option value="PALLETS">Capacity Mode: Pallet positions</option>
+              <option value="LOCATIONS">Capacity Mode: Storage locations</option>
+            </select>
+            <input type="number" min={1} max={100} placeholder="Warning threshold %" value={formData.warningThreshold ?? 80} onChange={(e) => setFormData({ ...formData, warningThreshold: parseInt(e.target.value) || 80 })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <select value={formData.enforcement ?? 'WARN'} onChange={(e) => setFormData({ ...formData, enforcement: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              <option value="WARN">Enforcement: Warning only</option>
+              <option value="STRICT">Enforcement: Strict (block overflow)</option>
+            </select>
+            <label className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 select-none">
+              <input type="checkbox" checked={Number(formData.binTracking) === 1} onChange={(e) => setFormData({ ...formData, binTracking: e.target.checked ? 1 : 0 })} className="h-4 w-4" />
+              Enable bin tracking
+            </label>
           </div>
           <textarea placeholder="Address" value={formData.address ?? ''} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" rows={3} />
+          <p className="text-xs text-gray-500">Current usage and utilization are calculated automatically from physical stock. Remaining = Capacity − Usage.</p>
           <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>

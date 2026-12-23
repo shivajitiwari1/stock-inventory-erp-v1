@@ -9,8 +9,11 @@ export default function DepartmentsPage() {
       fields={[
         { key: 'code', label: 'Code', width: 'w-28' },
         { key: 'name', label: 'Department name' },
+        { key: 'headName', label: 'Department head', optional: true },
+        { key: 'description', label: 'Description', optional: true },
+        { key: 'projectId', label: 'Applicable project (empty = all projects)', relation: 'masters/projects', optional: true },
       ]}
-      columns={['code', 'name', 'status']}
+      columns={['code', 'name', 'headName', 'projectId', 'status']}
     />
   );
 }

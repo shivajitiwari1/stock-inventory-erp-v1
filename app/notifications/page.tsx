@@ -26,6 +26,8 @@ interface Notification {
   readCount: number;
   acknowledgedCount: number;
   dismissedCount: number;
+  myStatus?: { seenAt?: string | null; readAt?: string | null; acknowledgedAt?: string | null; dismissedAt?: string | null } | null;
+  unreadForMe?: boolean;
 }
 
 interface User {
@@ -149,13 +151,32 @@ export default function NotificationsPage() {
     window.dispatchEvent(new Event('notification-created'));
   };
 
-  const handleView = (notif: Notification) => {
+  const handleView = async (notif: Notification) => {
     setSelectedNotification(notif);
+    // Viewing marks the notification read for the current user; the bell badge
+    // drops (eventually to 0) as items are read.
+    try {
+      const res = await fetch(`/api/notifications/${notif.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'markRead' }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setNotifications(prev => prev.map(n => n.id === notif.id
+          ? { ...n, myStatus: updated.recipientStatus ?? { readAt: new Date().toISOString() }, unreadForMe: false, readCount: Math.max(Number(n.readCount ?? 0), 1) }
+          : n));
+        window.dispatchEvent(new Event('notification-read'));
+      }
+    } catch (error) {
+      console.error('Failed to mark notification read:', error);
+    }
   };
 
   const handleDismiss = async (id: string) => {
     if (!currentUser) return;
     setNotifications(prev => prev.filter(n => n.id !== id));
+    window.dispatchEvent(new Event('notification-read'));
     try {
       await fetch(`/api/notifications/${id}`, {
         method: 'PUT',

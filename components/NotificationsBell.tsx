@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FiBell } from 'react-icons/fi';
 import { useAuth } from './AuthContext';
 
-interface BellNotification { targetUserId: string; dismissedBy: string[]; isActive: boolean }
+interface BellNotification { targetUserId: string; dismissedBy: string[]; isActive: boolean; unreadForMe?: boolean }
 
 /** Header notification bell with unread badge (tenant portal only). */
 export default function NotificationsBell({ className = '' }: { className?: string }) {
@@ -18,11 +18,9 @@ export default function NotificationsBell({ className = '' }: { className?: stri
       const res = await fetch('/api/notifications?targetType=user', { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       const all: BellNotification[] = await res.json();
-      const visible = (Array.isArray(all) ? all : []).filter((n) =>
-        (n.targetUserId === 'ALL' || n.targetUserId === 'everyone' || n.targetUserId === user.id) &&
-        !n.dismissedBy?.includes(user.id) && n.isActive
-      );
-      setUnreadCount(visible.length);
+      // The API resolves per-user read/dismiss state: only genuinely unread items count.
+      const unread = (Array.isArray(all) ? all : []).filter((n) => n.unreadForMe === true);
+      setUnreadCount(unread.length);
     } catch {
       setUnreadCount(0);
     }
@@ -32,10 +30,12 @@ export default function NotificationsBell({ className = '' }: { className?: stri
     const timer = setTimeout(fetchUnread, 0);
     const interval = setInterval(fetchUnread, 60000);
     window.addEventListener('notification-created', fetchUnread);
+    window.addEventListener('notification-read', fetchUnread);
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener('notification-created', fetchUnread);
+      window.removeEventListener('notification-read', fetchUnread);
     };
   }, [fetchUnread]);
 

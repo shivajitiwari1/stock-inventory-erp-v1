@@ -24,8 +24,8 @@ async function runPOST(request: NextRequest) {
     const createdAt = new Date().toISOString();
 
     await d1Run(
-      `INSERT INTO suppliers (id, companyId, name, email, phone, address, city, country, status, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO suppliers (id, companyId, name, email, phone, address, city, country, status, createdAt, gstNo, panNo, companyType, goodType)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         user.companyId,
@@ -37,6 +37,10 @@ async function runPOST(request: NextRequest) {
         body.country ?? null,
         body.status ?? 'active',
         createdAt,
+        body.gstNo ?? null,
+        body.panNo ?? null,
+        body.companyType ?? null,
+        body.goodType ?? null,
       ]
     );
 

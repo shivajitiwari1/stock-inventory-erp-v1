@@ -13,6 +13,8 @@ interface Contractor {
   role: 'Contractor' | 'Daily Worker';
   company: string;
   createdAt: string;
+  gstNo?: string;
+  panNo?: string;
 }
 
 const ROLES = ['Contractor', 'Daily Worker'] as const;
@@ -93,7 +95,7 @@ export default function ContractorsPage() {
   };
 
   const filtered = contractors
-    .filter(c => ['name', 'phone', 'role', 'company'].some(f => String((c as any)[f] ?? '').toLowerCase().includes(searchTerm.toLowerCase())))
+    .filter(c => ['name', 'phone', 'role', 'company', 'gstNo', 'panNo'].some(f => String((c as any)[f] ?? '').toLowerCase().includes(searchTerm.toLowerCase())))
     .sort((a, b) => {
       if (!sortKey) return 0;
       const av = String((a as any)[sortKey] ?? '');
@@ -238,6 +240,8 @@ function ContractorModal({ contractor, onClose, onSave }: { contractor: Contract
     phone: contractor?.phone || '',
     role: contractor?.role || 'Contractor',
     company: contractor?.company || '',
+    gstNo: contractor?.gstNo || '',
+    panNo: contractor?.panNo || '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -289,6 +293,18 @@ function ContractorModal({ contractor, onClose, onSave }: { contractor: Contract
             </label>
             <input type="text" value={form.company} onChange={e => setForm({ ...form, company: e.target.value })}
               required={form.role === 'Contractor'}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">GST No</label>
+            <input type="text" maxLength={15} placeholder="e.g. 27AAAAA0000A1Z5" value={form.gstNo}
+              onChange={e => setForm({ ...form, gstNo: e.target.value.toUpperCase() })}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">PAN No</label>
+            <input type="text" maxLength={10} placeholder="e.g. ABCDE1234F" value={form.panNo}
+              onChange={e => setForm({ ...form, panNo: e.target.value.toUpperCase() })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
           </div>
           <div className="flex space-x-3 pt-2">

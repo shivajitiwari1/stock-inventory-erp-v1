@@ -15,7 +15,8 @@ Legend: ✔ = implemented and server-enforced · ◐ = partial · ✘ = not impl
 | Stock Issues | ✘ | ✔ from warehouse | ✘ | ✘ | ✔ `stock_issues.projectId` | ✔ company check | ◐ |
 | Reservations | ✘ | ✔ from warehouse | ✘ | ✘ | ✔ `stock_reservations.projectId` | ✔ company check | ◐ |
 | Supply Receipts | ✘ | n/a | ✘ | ✘ | ✔ column added | existing | ✘ |
-| Warehouses | n/a | n/a | ✘ | ✘ | ✔ `warehouses.projectId` / `shared` | existing RBAC | ◐ |
+| Warehouses | ✔ (mandatory, auto-select single) | n/a | ✔ project column | ✔ project/type/status filters | ✔ `warehouses.projectId` / `shared` | ✔ company + project ownership | ✔ |
+| Warehouse Locations / Bins | ✔ (from warehouse) | ✔ from warehouse | ✔ dependent dropdowns | ✔ via warehouse | ✔ `warehouse_locations`, `bins.locationId`, `bin_stock` | ✔ company + warehouse relation checks | ◐ (bin selectors in transaction forms pending) |
 | Projects / My Projects | ✔ request flow | n/a | ✔ page | n/a | ✔ `projects` + `project_requests` | ✔ company-scoped | ✔ |
 | Project Management (Super Admin) | ✔ company selector | n/a | ✔ page | n/a | ✔ tenant schema of the company | ✔ platform session | ✔ |
 | Stock Balance / Ledger | ✘ | n/a | ✘ | ✘ | ✘ (warehouse only) | existing RBAC | ✘ |

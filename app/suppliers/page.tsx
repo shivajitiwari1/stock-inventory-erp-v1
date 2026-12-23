@@ -16,6 +16,10 @@ interface Supplier {
   status: 'ACTIVE' | 'INACTIVE';
   address?: string;
   postalCode?: string;
+  gstNo?: string;
+  panNo?: string;
+  companyType?: string;
+  goodType?: string;
 }
 
 const CACHE_KEY = 'erp-suppliers';
@@ -280,6 +284,14 @@ function SupplierTransactionsModal({ supplier, onClose }: { supplier: Supplier; 
           <div>
             <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Transactions — {supplier.name}</h2>
             <p className="text-sm text-gray-500 dark:text-slate-400">{supplier.email} · {supplier.phone}</p>
+            {(supplier.gstNo || supplier.panNo || supplier.companyType || supplier.goodType) && (
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                {supplier.gstNo ? <>GST: {supplier.gstNo} </> : null}
+                {supplier.panNo ? <>· PAN: {supplier.panNo} </> : null}
+                {supplier.companyType ? <>· {supplier.companyType} </> : null}
+                {supplier.goodType ? <>· {supplier.goodType}</> : null}
+              </p>
+            )}
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700">
             <FiX className="w-5 h-5" />
@@ -339,6 +351,10 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
     postalCode: '',
     country: 'INDIA',
     status: 'ACTIVE',
+    gstNo: '',
+    panNo: '',
+    companyType: '',
+    goodType: '',
   });
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -396,6 +412,26 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
             <input type="text" placeholder="City" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="Country" value={formData.country} onChange={(e) => setFormData({ ...formData, country: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="Postal Code" value={formData.postalCode} onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <input type="text" placeholder="GST No (e.g. 27AAAAA0000A1Z5)" maxLength={15} value={formData.gstNo ?? ''} onChange={(e) => setFormData({ ...formData, gstNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <input type="text" placeholder="PAN No (e.g. ABCDE1234F)" maxLength={10} value={formData.panNo ?? ''} onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <select value={formData.companyType ?? ''} onChange={(e) => setFormData({ ...formData, companyType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              <option value="">Company Type</option>
+              <option value="Proprietorship">Proprietorship</option>
+              <option value="Partnership">Partnership</option>
+              <option value="LLP">LLP</option>
+              <option value="Private Limited">Private Limited</option>
+              <option value="Public Limited">Public Limited</option>
+              <option value="Others">Others</option>
+            </select>
+            <select value={formData.goodType ?? ''} onChange={(e) => setFormData({ ...formData, goodType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              <option value="">Good Type</option>
+              <option value="Raw Material">Raw Material</option>
+              <option value="Finished Goods">Finished Goods</option>
+              <option value="Semi-Finished Goods">Semi-Finished Goods</option>
+              <option value="Consumables">Consumables</option>
+              <option value="Services">Services</option>
+              <option value="Others">Others</option>
+            </select>
           </div>
           <textarea placeholder="Address" value={formData.address ?? ''} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" rows={3} />
           <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">

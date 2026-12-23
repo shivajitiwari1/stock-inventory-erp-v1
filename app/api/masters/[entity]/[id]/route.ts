@@ -27,6 +27,13 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     }
     if (!Object.keys(updates).length) return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
 
+    for (const [field, table] of Object.entries(config.relations ?? {})) {
+      const value = updates[field] !== undefined ? updates[field] : existing[field];
+      if (value === undefined || value === null || value === '') continue;
+      const found = await d1Query(`SELECT id FROM ${table} WHERE id = ? AND companyId = ?`, [String(value), user.companyId]);
+      if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
+    }
+
     const sets = Object.keys(updates).map((k) => `${k} = ?`).join(', ');
     await d1Run(
       `UPDATE ${config.table} SET ${sets} WHERE id = ? AND companyId = ?`,
@@ -52,6 +59,11 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
 
     const [existing] = await d1Query(`SELECT id FROM ${config.table} WHERE id = ? AND companyId = ?`, [id, user.companyId]);
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    for (const check of config.archiveChecks ?? []) {
+      const hit = await d1Query(check.sql, [id, user.companyId]);
+      if (hit.length) return NextResponse.json({ error: check.error }, { status: 409 });
+    }
 
     // Soft-archive: referenced masters must never be hard-deleted.
     await d1Run(`UPDATE ${config.table} SET status = 'INACTIVE' WHERE id = ? AND companyId = ?`, [id, user.companyId]);
