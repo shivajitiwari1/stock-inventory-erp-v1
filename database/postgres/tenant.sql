@@ -717,6 +717,10 @@ CREATE TABLE "grn_receipts" (
   "storeEntryNo" extensions.citext,
   "projectName" extensions.citext,
   "projectAddress" extensions.citext,
+  "projectId" extensions.citext,
+  "departmentId" extensions.citext,
+  "workLocationId" extensions.citext,
+  "costCentreId" extensions.citext,
   CONSTRAINT "pk_grn_receipts" PRIMARY KEY ("id"),
   CONSTRAINT "uq_grn_receipts_uq_grn_doc" UNIQUE ("companyId", "docNo"),
   CONSTRAINT "uq_grn_receipts_uq_grn_mrn" UNIQUE ("companyId", "mrnNo")

@@ -100,8 +100,11 @@ async function runPOST(request: NextRequest) {
       let supplierId: string | null = asId(body.supplierId);
       let supplierName: string | null = asString(body.supplierName, 255);
       let projectId: string | null = asId(body.projectId);
+      let departmentId: string | null = asId(body.departmentId);
+      let workLocationId: string | null = asId(body.workLocationId);
+      let costCentreId: string | null = asId(body.costCentreId);
       if (poId) {
-        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, supplierId, supplierName, warehouseId, status, projectId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
+        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, supplierId, supplierName, warehouseId, status, projectId, departmentId, workLocationId, costCentreId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
         const po = poRows[0];
         if (!po) throw Object.assign(new Error('Unknown purchase order'), { status: 400 });
         if (!['ISSUED', 'PARTIAL_RECEIVED'].includes(po.status)) {
@@ -109,7 +112,11 @@ async function runPOST(request: NextRequest) {
         }
         supplierId = po.supplierId;
         supplierName = po.supplierName;
+        // Classification is inherited from the PO; explicit GRN values win.
         if (po.projectId) projectId = String(po.projectId);
+        departmentId = departmentId ?? (po.departmentId ? String(po.departmentId) : null);
+        workLocationId = workLocationId ?? (po.workLocationId ? String(po.workLocationId) : null);
+        costCentreId = costCentreId ?? (po.costCentreId ? String(po.costCentreId) : null);
       }
       if (projectId) {
         const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
@@ -131,9 +138,9 @@ async function runPOST(request: NextRequest) {
       );
       if (projectId) {
         try {
-          await conn.query('UPDATE grn_receipts SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, grnId, user.companyId]);
+          await conn.query('UPDATE grn_receipts SET projectId = ?, departmentId = ?, workLocationId = ?, costCentreId = ? WHERE id = ? AND companyId = ?', [projectId, departmentId, workLocationId, costCentreId, grnId, user.companyId]);
         } catch {
-          // projectId column may not exist on older tenant schemas without migration 0032.
+          // Classification columns may not exist on older tenant schemas without the migration.
           // The projectSite free-text field is preserved as fallback.
         }
       }
