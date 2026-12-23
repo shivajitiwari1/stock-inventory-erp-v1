@@ -2139,3 +2139,165 @@ DO $$ BEGIN
     ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT;
   END IF;
 END $$;
+
+
+-- === 0058_supplier_invoice_finance_fields.sql (Agent 1) ===
+-- 0058_supplier_invoice_finance_fields.sql
+-- Agent 1 (Procurement/Finance): finance/billing hardening
+-- Adds classification + GST/payment-term snapshot fields for supplier invoices,
+-- GST component columns for supplier invoice lines, and Labour Billing tables.
+-- Additive/idempotent.
+
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "paymentTermsId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "paymentTermSnapshot" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "taxProfileId" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "taxSnapshot" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "supplierGstin" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "companyGstin" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "placeOfSupplyState" extensions.citext;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "cgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "sgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+ALTER TABLE "supplier_invoices" ADD COLUMN IF NOT EXISTS "igstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+
+CREATE INDEX IF NOT EXISTS "idx_supplier_invoices_project" ON "supplier_invoices" ("companyId", "projectId");
+CREATE INDEX IF NOT EXISTS "idx_supplier_invoices_department" ON "supplier_invoices" ("companyId", "departmentId");
+
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "hsn" extensions.citext;
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "cgstPercent" numeric(9,4);
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "sgstPercent" numeric(9,4);
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "igstPercent" numeric(9,4);
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "cgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "sgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "igstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL;
+ALTER TABLE "supplier_invoice_items" ADD COLUMN IF NOT EXISTS "taxSnapshot" extensions.citext;
+
+-- Labour billing (separate from contractor RA bills / work orders; used for labour contractor wage bills)
+CREATE TABLE IF NOT EXISTS "labour_bills" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "docNo" extensions.citext NOT NULL,
+  "billDate" date NOT NULL,
+  "contractorId" extensions.citext,
+  "contractorName" extensions.citext,
+  "projectId" extensions.citext,
+  "departmentId" extensions.citext,
+  "workLocationId" extensions.citext,
+  "costCentreId" extensions.citext,
+  "workOrderId" extensions.citext,
+  "periodFrom" date,
+  "periodTo" date,
+  "grossAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "taxAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "cgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "sgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "igstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "deductions" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "netPayable" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "status" extensions.citext DEFAULT 'DRAFT' NOT NULL,
+  "dueDate" date,
+  "paymentTermsId" extensions.citext,
+  "paymentTermSnapshot" extensions.citext,
+  "taxProfileId" extensions.citext,
+  "taxSnapshot" extensions.citext,
+  "remarks" extensions.citext,
+  "createdBy" extensions.citext,
+  "createdByName" extensions.citext,
+  "createdAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  "updatedAt" timestamp(0) without time zone DEFAULT (now() at time zone 'utc') NOT NULL,
+  CONSTRAINT "pk_labour_bills" PRIMARY KEY ("id"),
+  CONSTRAINT "uq_labour_bills_doc" UNIQUE ("companyId", "docNo")
+);
+CREATE INDEX IF NOT EXISTS "idx_labour_bills_company" ON "labour_bills" ("companyId", "billDate");
+CREATE INDEX IF NOT EXISTS "idx_labour_bills_project" ON "labour_bills" ("companyId", "projectId");
+CREATE INDEX IF NOT EXISTS "idx_labour_bills_contractor" ON "labour_bills" ("companyId", "contractorId");
+
+CREATE TABLE IF NOT EXISTS "labour_bill_items" (
+  "id" extensions.citext NOT NULL,
+  "companyId" extensions.citext NOT NULL,
+  "labourBillId" extensions.citext NOT NULL,
+  "workerName" extensions.citext,
+  "workDescription" extensions.citext,
+  "uom" extensions.citext,
+  "quantity" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "rate" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "amount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "hsn" extensions.citext,
+  "taxPercent" numeric(9,4),
+  "cgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "sgstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  "igstAmount" numeric(18,4) DEFAULT 0.0000 NOT NULL,
+  CONSTRAINT "pk_labour_bill_items" PRIMARY KEY ("id")
+);
+CREATE INDEX IF NOT EXISTS "idx_labour_bill_items_bill" ON "labour_bill_items" ("labourBillId");
+
+
+
+-- === 0070_inventory_ops_classification.sql (Agent 2 request, authored by Agent 1) ===
+-- 0070_inventory_ops_classification.sql
+-- Agent 2 request (authored by Agent 1 as migration owner, reserved range 0070+)
+-- Inventory/ops classification + cost/bin snapshot columns.
+-- Additive/idempotent.
+
+-- Stock issues: classification + cost/bin snapshot
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "binId" extensions.citext;
+ALTER TABLE "stock_issues" ADD COLUMN IF NOT EXISTS "unitCostSnapshot" numeric(18,4);
+CREATE INDEX IF NOT EXISTS "idx_stock_issues_project" ON "stock_issues" ("companyId", "projectId");
+CREATE INDEX IF NOT EXISTS "idx_stock_issues_department" ON "stock_issues" ("companyId", "departmentId");
+CREATE INDEX IF NOT EXISTS "idx_stock_issues_work_location" ON "stock_issues" ("companyId", "workLocationId");
+CREATE INDEX IF NOT EXISTS "idx_stock_issues_cost_centre" ON "stock_issues" ("companyId", "costCentreId");
+
+-- Material returns
+ALTER TABLE "material_returns" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "material_returns" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "material_returns" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "material_returns" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_material_returns_project" ON "material_returns" ("companyId", "projectId");
+
+-- Stock adjustments
+ALTER TABLE "stock_adjustments" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "stock_adjustments" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "stock_adjustments" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "stock_adjustments" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_stock_adjustments_project" ON "stock_adjustments" ("companyId", "projectId");
+
+-- Purchase returns
+ALTER TABLE "purchase_returns" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "purchase_returns" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "purchase_returns" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "purchase_returns" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_purchase_returns_project" ON "purchase_returns" ("companyId", "projectId");
+
+-- Reservations
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "fulfilledByIssueId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_stock_reservations_project" ON "stock_reservations" ("companyId", "projectId");
+
+-- Quality inspections
+ALTER TABLE "quality_inspections" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+ALTER TABLE "quality_inspections" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "quality_inspections" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "quality_inspections" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+
+-- Stock transfers bins
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "binId" extensions.citext;
+ALTER TABLE "stock_transfers" ADD COLUMN IF NOT EXISTS "toBinId" extensions.citext;
+
+-- DMR entries classification
+ALTER TABLE "dmr_entries" ADD COLUMN IF NOT EXISTS "departmentId" extensions.citext;
+ALTER TABLE "dmr_entries" ADD COLUMN IF NOT EXISTS "workLocationId" extensions.citext;
+ALTER TABLE "dmr_entries" ADD COLUMN IF NOT EXISTS "costCentreId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_dmr_entries_department" ON "dmr_entries" ("companyId", "departmentId");
+CREATE INDEX IF NOT EXISTS "idx_dmr_entries_work_location" ON "dmr_entries" ("companyId", "workLocationId");
+CREATE INDEX IF NOT EXISTS "idx_dmr_entries_cost_centre" ON "dmr_entries" ("companyId", "costCentreId");
+

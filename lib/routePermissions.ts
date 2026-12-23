@@ -49,6 +49,8 @@ export const API_ROUTE_RULES: RouteRule[] = [
   { prefix: '/api/payables', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/work-orders', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/contractor-bills', page: 'po', moduleKey: 'invoices' },
+  { prefix: '/api/labour-bills', page: 'po', moduleKey: 'invoices' },
+  { prefix: '/labour-billing', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/quality-inspections', page: 'grn', moduleKey: 'quality' },
   { prefix: '/api/grn', page: 'grn', moduleKey: 'grn' },
   { prefix: '/api/mrn', page: 'grn', moduleKey: 'mrn' },

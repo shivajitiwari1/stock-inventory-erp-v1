@@ -52,10 +52,9 @@ async function runPOST(request: NextRequest) {
     requirePermission(user, 'po', 'add');
 
     const body = await request.json();
-    const supplierId = asId(body.supplierId);
-    if (!supplierId) return NextResponse.json({ error: 'supplierId is required' }, { status: 400 });
-
+    let supplierId = asId(body.supplierId);
     const quotationId = asId(body.quotationId);
+    if (!supplierId && !quotationId) return NextResponse.json({ error: 'supplierId is required (or provide quotationId)' }, { status: 400 });
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
     if ((!rawItems.length || rawItems.length > 100) && !quotationId) {
       return NextResponse.json({ error: 'Provide 1-100 line items (or select a quotation to prefill)' }, { status: 400 });

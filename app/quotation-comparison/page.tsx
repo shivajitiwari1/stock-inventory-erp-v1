@@ -23,6 +23,18 @@ export default function QuotationComparisonPage() {
 
   const [loading, setLoading] = useState(true);
   const [lookupError, setLookupError] = useState('');
+  const [creatingPo, setCreatingPo] = useState<string | null>(null);
+  const [poMsg, setPoMsg] = useState('');
+  async function createPoFromQuotation(quotationId: string) {
+    setCreatingPo(quotationId); setPoMsg('');
+    try {
+      const r = await fetch('/api/po', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quotationId }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Failed to create PO');
+      setPoMsg(`Draft PO ${j.docNo || j.id} created from quotation.`);
+    } catch (e:any) { setPoMsg(e.message || 'Failed to create PO'); }
+    finally { setCreatingPo(null); }
+  }
 
   useEffect(() => {
     fetch('/api/rfqs?pageSize=100')
@@ -162,11 +174,15 @@ export default function QuotationComparisonPage() {
                       <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">₹{preTaxTotal(q).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.status}</td>
+                      <td className="px-4 py-2.5">
+                        <button disabled={creatingPo===q.id || !['SELECTED','SUBMITTED','APPROVED'].includes(q.status)} onClick={() => createPoFromQuotation(q.id)} className="text-xs px-2 py-1 rounded bg-blue-600 text-white disabled:opacity-40">{creatingPo===q.id?'Creating...':'Create Draft PO'}</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="px-4 py-2 text-[11px] text-gray-400">Comparison is informational only - no stock or PO is created here. Select the winner from Supplier Quotations.</p>
+              {poMsg && <p className="px-4 py-2 text-sm text-blue-700 dark:text-blue-300">{poMsg}</p>}
+              <p className="px-4 py-2 text-[11px] text-gray-400">Comparison is informational only - stock is not created here. Use "Create Draft PO" to convert the selected quotation into a draft PO (remaining quantities enforced server-side).</p>
             </div>
           </div>
         )

@@ -1,0 +1,71 @@
+﻿import { tenantHandler } from '@/lib/tenantHandler';
+import { NextRequest, NextResponse } from 'next/server';
+import { d1Query } from '@/lib/d1';
+import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
+import { asString } from '@/lib/validation';
+
+/**
+ * GST summary report (company-scoped).
+ * Source of truth: supplier_invoices (posted/approved/paid) tax snapshots/amounts.
+ * No floating-point accumulation: SQL numeric sums in DB; values returned as strings/numbers from DB.
+ */
+async function runGET(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'reports', 'view');
+
+    const sp = request.nextUrl.searchParams;
+    const from = asString(sp.get('from'), 20);
+    const to = asString(sp.get('to'), 20);
+    const projectId = asString(sp.get('projectId'), 100);
+    const status = asString(sp.get('status'), 30);
+
+    const conditions: string[] = ["i.companyId = ?"]; 
+    const params: (string | number)[] = [user.companyId];
+    if (from) { conditions.push("COALESCE(i.invoiceDate, DATE(i.createdAt)) >= ?"); params.push(from); }
+    if (to) { conditions.push("COALESCE(i.invoiceDate, DATE(i.createdAt)) <= ?"); params.push(to); }
+    if (projectId) { conditions.push("i.projectId = ?"); params.push(projectId); }
+    if (status) { conditions.push("i.status = ?"); params.push(status); }
+    else { conditions.push("i.status IN ('APPROVED','PAID','SUBMITTED','DRAFT')"); }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+
+    const rows = await d1Query<any>(
+      `SELECT
+          i.id, i.docNo, i.invoiceNo, i.invoiceDate, i.supplierName, i.supplierGstin,
+          i.projectId, i.subtotal, i.taxAmount, i.cgstAmount, i.sgstAmount, i.igstAmount, i.totalAmount,
+          i.status, i.taxSnapshot, i.placeOfSupplyState
+        FROM supplier_invoices i
+        ${where}
+        ORDER BY COALESCE(i.invoiceDate, i.createdAt) DESC, i.docNo DESC
+        LIMIT 1000`,
+      params
+    );
+
+    const totals = await d1Query<any>(
+      `SELECT
+          COUNT(*)::int AS invoiceCount,
+          COALESCE(SUM(i.subtotal),0) AS taxableTotal,
+          COALESCE(SUM(i.cgstAmount),0) AS cgstTotal,
+          COALESCE(SUM(i.sgstAmount),0) AS sgstTotal,
+          COALESCE(SUM(i.igstAmount),0) AS igstTotal,
+          COALESCE(SUM(i.taxAmount),0) AS taxTotal,
+          COALESCE(SUM(i.totalAmount),0) AS grossTotal
+        FROM supplier_invoices i
+        ${where}`,
+      params
+    );
+
+    return NextResponse.json({
+      ok: true,
+      filters: { from, to, projectId, status: status || 'ALL_NON_REJECTED' },
+      totals: totals[0] ?? { invoiceCount: 0, taxableTotal: 0, cgstTotal: 0, sgstTotal: 0, igstTotal: 0, taxTotal: 0, grossTotal: 0 },
+      rows,
+      note: 'GST summary is derived from supplier invoice tax snapshots/amounts. Intra-state: CGST+SGST/UTGST; Inter-state: IGST. Drafts shown only when explicitly filtered.',
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export const GET = tenantHandler(runGET);

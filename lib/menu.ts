@@ -146,6 +146,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/uoms', label: 'Units of Measure (UOM)', icon: 'tag', permission: { page: 'settings' } },
       { href: '/admin/masters?entity=brands', label: 'Brands', icon: 'tag', permission: { page: 'settings' } },
       { href: '/contractors', label: 'Contractors', icon: 'users', permission: {page: 'contractors'} },
+      { href: '/labour-billing', label: 'Labour Billing', icon: 'fileText', permission: { page: 'po' } },
       { href: '/suppliers', label: 'Suppliers', icon: 'users', permission: { page: 'suppliers' } },
       { href: '/warehouses', label: 'Warehouses', icon: 'warehouse', permission: { page: 'warehouses' } },
       { href: '/admin/masters?entity=bins', label: 'Bins / Locations', icon: 'mapPin', permission: { page: 'settings' } },

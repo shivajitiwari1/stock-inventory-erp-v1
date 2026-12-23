@@ -55,7 +55,7 @@ async function runPOST(request: NextRequest) {
       const notificationId = `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       const outstanding = outstandingOf(bill as never);
       const title = next.kind === 'OVERDUE' ? `Payment overdue: ${String(bill.partyName)}` : `Payment ${reminderLabel(next.kind)}: ${String(bill.partyName)}`;
-      const message = `₹${outstanding} outstanding on bill ${String(bill.sourceNo || String(bill.id).slice(0, 12))} · due ${dueDate}.`;
+            const message = `Rs. ${outstanding} outstanding on bill ${String(bill.sourceNo || String(bill.id).slice(0, 12))} due ${dueDate}.`;
       const createdAt = new Date().toISOString();
       await d1Run(
         `INSERT INTO notifications (id, companyId, type, title, message, targetUserId, targetUserName, createdByName, dismissedBy, showBanner, requiresAcknowledgement, actionUrl, actionLabel, startAt, expiresAt, isActive, createdAt)
