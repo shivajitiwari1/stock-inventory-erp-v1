@@ -1,4 +1,4 @@
-﻿import {tenantHandler} from '@/lib/tenantHandler';
+import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';

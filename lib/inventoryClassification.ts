@@ -1,4 +1,4 @@
-﻿import type { PoolConnection, RowDataPacket } from '@/lib/sql-types';
+import type { PoolConnection, RowDataPacket } from '@/lib/sql-types';
 import { validateClassification, type Classification } from '@/lib/classification';
 
 export type InventoryClassification = {
