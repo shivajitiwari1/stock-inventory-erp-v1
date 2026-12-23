@@ -80,7 +80,7 @@ async function runPOST(request: NextRequest) {
     const purpose = asString(body.gatePass ?? body.purpose, 500);
     const issuedBy = asString(body.issuedBy, 255);
     const notes = asString(body.notes, 1000);
-    const issueDate = asString(body.issueDate, 10);
+    const issueDate = asString(body.issueDate, 10) ?? now.slice(0, 10);
     const binId = asId(body.binId);
 
     if (!productId || !warehouseId || !qty) {
