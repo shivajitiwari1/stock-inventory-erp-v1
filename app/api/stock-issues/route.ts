@@ -1,15 +1,17 @@
-import {tenantHandler} from '@/lib/tenantHandler';
+﻿import {tenantHandler} from '@/lib/tenantHandler';
 import { stockIssueNetOut } from '@/lib/issueQuantity';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
-import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
+import { getAuthUser, requirePermission, parsePagination } from '@/lib/rbac';
 import { postStockEvent } from '@/services/stockService';
 import { asString, asId, asNonNegativeNumber, asPositiveNumber } from '@/lib/validation';
+import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 async function runGET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
+    requirePermission(user, 'stock-issues', 'view');
     const sp = request.nextUrl.searchParams;
     const { page, pageSize, offset } = parsePagination(sp);
     const conditions: string[] = ['si.companyId = ?'];
@@ -21,6 +23,8 @@ async function runGET(request: NextRequest) {
     if (productId) { conditions.push('si.productId = ?'); params.push(productId); }
     const warehouseId = asId(sp.get('warehouseId'));
     if (warehouseId) { conditions.push('si.warehouseId = ?'); params.push(warehouseId); }
+    const projectId = asId(sp.get('projectId'));
+    if (projectId) { conditions.push('si.projectId = ?'); params.push(projectId); }
     const search = asString(sp.get('search'), 100);
     if (search) {
       conditions.push('(si.productName LIKE ? OR si.contractorName LIKE ? OR si.id LIKE ?)');
@@ -35,7 +39,7 @@ async function runGET(request: NextRequest) {
     const rows = await d1Query(
       `SELECT si.id, si.productId, si.productName, si.unit, si.warehouseId, si.contractorId,
               si.contractorName, si.quantity, si.returnedQty, si.purpose, si.issuedBy, si.status,
-              si.notes, si.issueDate, si.createdAt, si.updatedAt,
+              si.notes, si.issueDate, si.createdAt, si.updatedAt, si.projectId,
               p.name AS productNameLookup, p.sku, p.unitType,
               w.name AS warehouseName
        FROM stock_issues si
@@ -56,6 +60,7 @@ async function runGET(request: NextRequest) {
 async function runPOST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
+    requirePermission(user, 'stock-issues', 'add');
     const body = await request.json();
     const now = new Date().toISOString();
     const dateStr = now.slice(0, 10).replace(/-/g, '');
@@ -76,6 +81,7 @@ async function runPOST(request: NextRequest) {
     const issuedBy = asString(body.issuedBy, 255);
     const notes = asString(body.notes, 1000);
     const issueDate = asString(body.issueDate, 10);
+    const binId = asId(body.binId);
 
     if (!productId || !warehouseId || !qty) {
       return NextResponse.json({ error: 'productId, warehouseId, and positive quantity are required' }, { status: 400 });
@@ -88,6 +94,13 @@ async function runPOST(request: NextRequest) {
     }
 
     const netOut = stockIssueNetOut(status as string, qty, returnedQty ?? 0);
+
+    const classification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId),
+      departmentId: asId(body.departmentId),
+      workLocationId: asId(body.workLocationId),
+      costCentreId: asId(body.costCentreId),
+    });
 
     const row = await withTransaction(async (conn) => {
       // Validate product exists
@@ -119,6 +132,9 @@ async function runPOST(request: NextRequest) {
         }
       }
 
+      // Project attribution: validate warehouse ownership and resolve effective project.
+      const issueProjectId = await resolveEffectiveProjectId(conn, user.companyId, warehouseId, classification.projectId);
+
       // Check available stock using authoritative inventory balance (not ledger).
       const [stock] = await conn.query<RowDataPacket[]>(
         `SELECT availableQuantity FROM inventory WHERE productId = ? AND warehouseId = ? AND companyId = ?`,
@@ -144,14 +160,13 @@ async function runPOST(request: NextRequest) {
         ]
       );
 
-      // Project attribution: the warehouse is authoritative, explicit project is a fallback.
-      const [whProject] = await conn.query<RowDataPacket[]>('SELECT projectId FROM warehouses WHERE id = ? AND companyId = ?', [warehouseId, user.companyId]);
-      const issueProjectId = whProject[0]?.projectId ?? (String(body.projectId ?? '') || null);
-      if (issueProjectId) {
-        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [issueProjectId, user.companyId]);
-        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
-        await conn.query('UPDATE stock_issues SET projectId = ? WHERE id = ? AND companyId = ?', [issueProjectId, id, user.companyId]);
-      }
+      await applyInventoryClassificationColumns(conn, 'stock_issues', id, user.companyId, {
+        ...classification,
+        projectId: issueProjectId,
+      }, {
+        unitCostSnapshot: await getWeightedAvgCost(conn, user.companyId, productId),
+        binId,
+      });
 
       if (netOut > 0) {
         await postStockEvent(conn, {
@@ -160,10 +175,13 @@ async function runPOST(request: NextRequest) {
           warehouseId,
           bucket: 'AVAILABLE',
           qtyDelta: -netOut,
+          unitCost: await getWeightedAvgCost(conn, user.companyId, productId),
           sourceType: 'MIS',
           sourceId: id,
           actorId: user.id,
           actorName: user.name,
+          projectId: issueProjectId,
+          binId,
           idempotencyScope: `MIS:${id}:ISSUE`,
         });
       }

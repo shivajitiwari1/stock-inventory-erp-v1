@@ -1,4 +1,4 @@
-import {tenantHandler} from '@/lib/tenantHandler';
+﻿import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
+import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 const BUCKETS = ['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'] as const;
 const TYPES = ['ADJUSTMENT', 'SCRAP'] as const;
@@ -59,7 +60,7 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Provide 1-50 line items' }, { status: 400 });
     }
 
-    interface Line { productId: string; warehouseId: string; bucket: typeof BUCKETS[number]; qtyDelta: number }
+    interface Line { productId: string; warehouseId: string; bucket: typeof BUCKETS[number]; qtyDelta: number; binId: string | null }
     const lines: Line[] = [];
     for (const raw of rawItems) {
       const r = raw as Record<string, unknown>;
@@ -76,8 +77,15 @@ async function runPOST(request: NextRequest) {
       if (!Number.isFinite(qtyDelta) || qtyDelta === 0) {
         return NextResponse.json({ error: 'qtyDelta must be a non-zero number' }, { status: 400 });
       }
-      lines.push({ productId, warehouseId, bucket: bucket as Line['bucket'], qtyDelta });
+      lines.push({ productId, warehouseId, bucket: bucket as Line['bucket'], qtyDelta, binId: asId(r.binId) });
     }
+
+    const classification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId),
+      departmentId: asId(body.departmentId),
+      workLocationId: asId(body.workLocationId),
+      costCentreId: asId(body.costCentreId),
+    });
 
     const result = await withTransaction(async (conn) => {
       const adjustmentId = newId('adj');
@@ -87,6 +95,8 @@ async function runPOST(request: NextRequest) {
         fiscalYear: fiscalYearFor(),
         prefix: adjustmentType === 'SCRAP' ? 'SCR-' : 'ADJ-',
       });
+
+      const effectiveProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, classification.projectId);
 
       await conn.query(
         `INSERT INTO stock_adjustments (id, companyId, docNo, adjustmentType, reason, notes, status, createdBy, createdByName)
@@ -100,6 +110,7 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
+        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, effectiveProjectId);
 
         lineNo += 1;
         const itemId = newId('adji');
@@ -109,11 +120,14 @@ async function runPOST(request: NextRequest) {
           warehouseId: line.warehouseId,
           bucket: line.bucket,
           qtyDelta: line.qtyDelta,
+          unitCost: await getWeightedAvgCost(conn, user.companyId, line.productId),
           sourceType: adjustmentType,
           sourceId: adjustmentId,
           sourceLineId: itemId,
           actorId: user.id,
           actorName: user.name,
+          projectId: effectiveProjectId,
+          binId: line.binId,
           idempotencyScope: `ADJ:${adjustmentId}:${lineNo}`,
         });
         await conn.query(
@@ -122,6 +136,11 @@ async function runPOST(request: NextRequest) {
           [itemId, adjustmentId, line.productId, line.warehouseId, line.bucket, line.qtyDelta]
         );
       }
+
+      await applyInventoryClassificationColumns(conn, 'stock_adjustments', adjustmentId, user.companyId, {
+        ...classification,
+        projectId: effectiveProjectId,
+      });
 
       return { id: adjustmentId, docNo, lines: lines.length };
     });

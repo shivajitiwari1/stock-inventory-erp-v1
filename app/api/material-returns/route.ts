@@ -1,4 +1,4 @@
-import {tenantHandler} from '@/lib/tenantHandler';
+﻿import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
+import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 const CONDITION_BUCKETS: Record<string, 'AVAILABLE' | 'DAMAGED' | 'LOST'> = {
   USABLE: 'AVAILABLE',
@@ -16,7 +17,7 @@ const CONDITION_BUCKETS: Record<string, 'AVAILABLE' | 'DAMAGED' | 'LOST'> = {
 /**
  * Material Return Note (MRTN): material comes back from site/contractor into
  * the warehouse. When linked to a Stock Issue, returned quantities can never
- * exceed what was issued. Usable → AVAILABLE, Damaged → DAMAGED, Scrap → LOST.
+ * exceed what was issued. Usable �+' AVAILABLE, Damaged �+' DAMAGED, Scrap �+' LOST.
  */
 async function runGET(request: NextRequest) {
   try {
@@ -59,7 +60,7 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Provide 1-50 line items' }, { status: 400 });
     }
 
-    interface Line { productId: string; warehouseId: string; quantity: number; conditionState: string; remarks: string | null }
+    interface Line { productId: string; warehouseId: string; quantity: number; conditionState: string; remarks: string | null; binId: string | null }
     const lines: Line[] = [];
     for (const raw of rawItems) {
       const r = raw as Record<string, unknown>;
@@ -73,14 +74,22 @@ async function runPOST(request: NextRequest) {
       if (!CONDITION_BUCKETS[conditionState]) {
         return NextResponse.json({ error: 'conditionState must be USABLE, DAMAGED or SCRAP' }, { status: 400 });
       }
-      lines.push({ productId, warehouseId, quantity, conditionState, remarks: asString(r.remarks, 500) });
+      lines.push({ productId, warehouseId, quantity, conditionState, remarks: asString(r.remarks, 500), binId: asId(r.binId) });
     }
+
+    const requestedClassification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId),
+      departmentId: asId(body.departmentId),
+      workLocationId: asId(body.workLocationId),
+      costCentreId: asId(body.costCentreId),
+    });
 
     const result = await withTransaction(async (conn) => {
       let issue: RowDataPacket | undefined;
+      let inherited = requestedClassification;
       if (issueId) {
         const [issueRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, productId, quantity, returnedQty FROM stock_issues WHERE id = ? FOR UPDATE', [issueId]
+          'SELECT id, productId, quantity, returnedQty, warehouseId, projectId FROM stock_issues WHERE id = ? AND companyId = ? FOR UPDATE', [issueId, user.companyId]
         );
         issue = issueRows[0];
         if (!issue) throw Object.assign(new Error('Unknown stock issue'), { status: 400 });
@@ -92,12 +101,16 @@ async function runPOST(request: NextRequest) {
         if (returnTotal > eligible + 1e-9) {
           throw Object.assign(new Error(`Return exceeds eligible quantity (${eligible})`), { status: 409 });
         }
+        // Inherit project/warehouse context from issue when not explicitly provided.
+        if (!inherited.projectId && issue.projectId) inherited = { ...inherited, projectId: String(issue.projectId) };
       }
 
       const returnId = newId('mrtn');
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'MRTN', fiscalYear: fiscalYearFor(), prefix: 'MRTN-',
       });
+
+      const effectiveProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, inherited.projectId);
 
       await conn.query(
         `INSERT INTO material_returns (id, companyId, docNo, issueId, projectSite, returnedBy, receivedBy, returnDate, status, remarks, createdBy, createdByName)
@@ -112,14 +125,18 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
+        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, effectiveProjectId);
 
         lineNo += 1;
         const itemId = newId('mrtni');
         await postStockEvent(conn, {
           companyId: user.companyId, productId: line.productId, warehouseId: line.warehouseId,
           bucket: CONDITION_BUCKETS[line.conditionState], qtyDelta: line.quantity,
+          unitCost: await getWeightedAvgCost(conn, user.companyId, line.productId),
           sourceType: 'MRTN', sourceId: returnId, sourceLineId: itemId,
           actorId: user.id, actorName: user.name,
+          projectId: effectiveProjectId,
+          binId: line.binId,
           idempotencyScope: `MRTN:${returnId}:${lineNo}`,
         });
         await conn.query(
@@ -139,6 +156,11 @@ async function runPOST(request: NextRequest) {
           [nextReturned, nextStatus, new Date().toISOString(), issueId]
         );
       }
+
+      await applyInventoryClassificationColumns(conn, 'material_returns', returnId, user.companyId, {
+        ...inherited,
+        projectId: effectiveProjectId,
+      });
 
       return { id: returnId, docNo, lines: lines.length };
     });

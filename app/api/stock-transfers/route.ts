@@ -79,6 +79,7 @@ async function runPOST(request: NextRequest) {
          body.reason ?? null, body.remarks ?? null, user.id]
       );
 
+      try { await conn.query('UPDATE stock_transfers SET binId = ?, toBinId = ? WHERE id = ? AND companyId = ?', [body.binId ?? null, body.toBinId ?? null, id, user.companyId]); } catch {}
       const [row] = await conn.query<RowDataPacket[]>('SELECT * FROM stock_transfers WHERE id = ?', [id]);
       return row[0];
     });

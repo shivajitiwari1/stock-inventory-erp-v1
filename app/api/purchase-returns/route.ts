@@ -1,4 +1,4 @@
-import {tenantHandler} from '@/lib/tenantHandler';
+﻿import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asPositiveNumber, asNonNegativeNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
+import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 /**
  * Purchase Return: material physically goes back to the supplier.
@@ -47,7 +48,7 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Provide 1-100 line items' }, { status: 400 });
     }
 
-    interface Line { grnItemId: string | null; productId: string; warehouseId: string; quantity: number; rate: number | null }
+    interface Line { grnItemId: string | null; productId: string; warehouseId: string; quantity: number; rate: number | null; binId: string | null }
     const lines: Line[] = [];
     for (const raw of rawItems) {
       const r = raw as Record<string, unknown>;
@@ -57,17 +58,25 @@ async function runPOST(request: NextRequest) {
       if (!productId || !warehouseId || !quantity) {
         return NextResponse.json({ error: 'Each item needs productId, warehouseId and positive quantity' }, { status: 400 });
       }
-      lines.push({ grnItemId: asId(r.grnItemId), productId, warehouseId, quantity, rate: asNonNegativeNumber(r.rate) });
+      lines.push({ grnItemId: asId(r.grnItemId), productId, warehouseId, quantity, rate: asNonNegativeNumber(r.rate), binId: asId(r.binId) });
     }
+
+    const classification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId),
+      departmentId: asId(body.departmentId),
+      workLocationId: asId(body.workLocationId),
+      costCentreId: asId(body.costCentreId),
+    });
 
     const result = await withTransaction(async (conn) => {
       let supplierId: string | null = asId(body.supplierId);
       let supplierName: string | null = asString(body.supplierName, 255);
       let poId: string | null = asId(body.poId);
+      let inheritedProjectId = classification.projectId;
 
       if (grnId) {
         const [grnRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, poId, supplierId, supplierName, companyId FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE',
+          'SELECT id, poId, supplierId, supplierName, companyId, projectId FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE',
           [grnId, user.companyId]
         );
         const grn = grnRows[0];
@@ -75,7 +84,10 @@ async function runPOST(request: NextRequest) {
         poId = grn.poId;
         supplierId = grn.supplierId;
         supplierName = grn.supplierName;
+        if (!inheritedProjectId && grn.projectId) inheritedProjectId = String(grn.projectId);
       }
+
+      const effectiveProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, inheritedProjectId);
 
       const returnId = newId('prtn');
       const docNo = await allocateDocumentNumber(conn, {
@@ -94,6 +106,7 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
+        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, effectiveProjectId);
 
         if (line.grnItemId) {
           const [itemRows] = await conn.query<RowDataPacket[]>(
@@ -114,8 +127,11 @@ async function runPOST(request: NextRequest) {
         await postStockEvent(conn, {
           companyId: user.companyId, productId: line.productId, warehouseId: line.warehouseId,
           bucket: 'AVAILABLE', qtyDelta: -line.quantity,
+          unitCost: line.rate ?? await getWeightedAvgCost(conn, user.companyId, line.productId),
           sourceType: 'PURCHASE_RETURN', sourceId: returnId, sourceLineId: itemId,
           actorId: user.id, actorName: user.name,
+          projectId: effectiveProjectId,
+          binId: line.binId,
           idempotencyScope: `PRTN:${returnId}:${lineNo}`,
         });
         await conn.query(
@@ -125,6 +141,11 @@ async function runPOST(request: NextRequest) {
            productRows[0].unitType ?? 'PCS', line.quantity, line.rate]
         );
       }
+
+      await applyInventoryClassificationColumns(conn, 'purchase_returns', returnId, user.companyId, {
+        ...classification,
+        projectId: effectiveProjectId,
+      });
 
       return { id: returnId, docNo, lines: lines.length };
     });

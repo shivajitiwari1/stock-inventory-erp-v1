@@ -64,6 +64,8 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       if (!existing) throw Object.assign(new Error('Transfer not found'), { status: 404 });
 
       const now = new Date().toISOString();
+      const binId = typeof body.binId === 'string' ? body.binId : (existing.binId ?? null);
+      const toBinId = typeof body.toBinId === 'string' ? body.toBinId : (existing.toBinId ?? null);
 
       // ---- Explicit reversal -------------------------------------------------
       if (body.action === 'reverse') {
@@ -81,6 +83,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
           qty: Number(existing.quantity),
           ref: id,
           reverseSeq: `${now}-r`,
+          binId, toBinId,
         });
         await conn.query(
           `UPDATE stock_transfers
@@ -141,7 +144,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         if (state.outPosted === 0) {
           await postTransferDispatch(conn, {
             companyId: user.companyId, actorId: user.id, actorName: user.name,
-            productId, fromWhId, toWhId, qty, ref: id,
+            productId, fromWhId, toWhId, qty, ref: id, binId,
           });
         }
       }
@@ -167,7 +170,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
           // Ensure the dispatch leg is posted (legacy dispatched rows).
           await postTransferDispatch(conn, {
             companyId: user.companyId, actorId: user.id, actorName: user.name,
-            productId, fromWhId, toWhId, qty, ref: id,
+            productId, fromWhId, toWhId, qty, ref: id, binId,
           });
         }
         const [cntRows] = await conn.query<RowDataPacket[]>(
@@ -177,7 +180,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         const receiptSeq = Number(cntRows[0]?.n ?? 0) + 1;
         await postTransferReceipt(conn, {
           companyId: user.companyId, actorId: user.id, actorName: user.name,
-          productId, fromWhId, toWhId, qty: requested, ref: id, receiptSeq,
+          productId, fromWhId, toWhId, qty: requested, ref: id, receiptSeq, toBinId,
         });
         nextReceivedQty += requested;
         statusToWrite = nextReceivedQty >= qty ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
@@ -203,6 +206,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
               companyId: user.companyId, actorId: user.id, actorName: user.name,
               productId: existing.productId || productId,
               fromWhId, toWhId, qty, direction: 1, ref: id, nonce: `${now}-a`,
+              binId, toBinId,
             });
           }
           nextReceivedQty = qty;
@@ -249,6 +253,7 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
           productId: existing.productId || '',
           fromWhId: existing.fromWarehouseId, toWhId: existing.toWarehouseId,
           qty: Number(existing.quantity), ref: id, reverseSeq: `${Date.now()}-d`,
+          binId: existing.binId ?? null, toBinId: existing.toBinId ?? null,
         });
       }
 

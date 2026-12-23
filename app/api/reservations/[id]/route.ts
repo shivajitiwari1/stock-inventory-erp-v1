@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
-import { asString } from '@/lib/validation';
+import { asString, asId } from '@/lib/validation';
 import { postStockEvent } from '@/services/stockService';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -30,7 +30,11 @@ async function runGET(request: NextRequest, context: RouteContext) {
   }
 }
 
-/** Actions: { action: 'release' | 'cancel' }. Releases remaining reserved quantity back to available. */
+/** Actions: { action: 'release' | 'cancel' | 'fulfill', issueId? }.
+ *  - release/cancel: returns remaining reserved quantity back to AVAILABLE.
+ *  - fulfill: marks remaining reserved quantity as consumed by a linked stock issue
+ *    (RESERVED decremented only; AVAILABLE must already have been decremented by the issue).
+ */
 async function runPOST(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
@@ -38,15 +42,33 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const body = await request.json();
     const action = asString(body.action, 20);
-    if (!['release', 'cancel'].includes(action ?? '')) {
-      return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    if (!['release', 'cancel', 'fulfill'].includes(action ?? '')) {
+      return NextResponse.json({ error: 'Unknown action. Use release, cancel, or fulfill.' }, { status: 400 });
     }
+    const issueId = asId(body.issueId);
 
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>('SELECT * FROM stock_reservations WHERE id = ? AND companyId = ? FOR UPDATE', [id, user.companyId]);
       const doc = rows[0];
       if (!doc) throw Object.assign(new Error('Not found'), { status: 404 });
       if (doc.status !== 'ACTIVE') throw Object.assign(new Error('Reservation is not active'), { status: 409 });
+
+      // Opportunistic expiry guard: do not fulfill an expired reservation.
+      if (doc.expiresAt) {
+        const exp = new Date(String(doc.expiresAt));
+        if (!Number.isNaN(exp.getTime()) && exp.getTime() < Date.now() && action === 'fulfill') {
+          throw Object.assign(new Error('Reservation has expired and cannot be fulfilled'), { status: 409 });
+        }
+      }
+
+      if (action === 'fulfill') {
+        if (!issueId) throw Object.assign(new Error('issueId is required to fulfill a reservation'), { status: 400 });
+        const [issueRows] = await conn.query<RowDataPacket[]>(
+          'SELECT id, status FROM stock_issues WHERE id = ? AND companyId = ? LIMIT 1',
+          [issueId, user.companyId]
+        );
+        if (!issueRows[0]) throw Object.assign(new Error('Linked stock issue not found'), { status: 400 });
+      }
 
       const [items] = await conn.query<RowDataPacket[]>(
         'SELECT id, productId, warehouseId, quantity, releasedQty FROM stock_reservation_items WHERE reservationId = ? FOR UPDATE',
@@ -57,16 +79,29 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         if (remaining <= 0) continue;
         const common = {
           companyId: user.companyId, productId: item.productId, warehouseId: item.warehouseId,
-          sourceType: 'RESERVATION_RELEASE', sourceId: id, sourceLineId: item.id,
+          sourceType: action === 'fulfill' ? 'RESERVATION_FULFILL' : 'RESERVATION_RELEASE',
+          sourceId: id, sourceLineId: item.id,
           actorId: user.id, actorName: user.name,
+          projectId: doc.projectId ?? null,
         } as const;
-        await postStockEvent(conn, { ...common, bucket: 'RESERVED', qtyDelta: -remaining, idempotencyScope: `RSVR:${id}:${item.id}:R` });
-        await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: remaining, idempotencyScope: `RSVR:${id}:${item.id}:A` });
+
+        // Always release RESERVED bucket.
+        await postStockEvent(conn, { ...common, bucket: 'RESERVED', qtyDelta: -remaining, idempotencyScope: `RSV${action === 'fulfill' ? 'F' : 'R'}:${id}:${item.id}:R` });
+        if (action !== 'fulfill') {
+          // Release/cancel returns quantity to AVAILABLE.
+          await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: remaining, idempotencyScope: `RSVR:${id}:${item.id}:A` });
+        }
+        // fulfill: NO AVAILABLE increment (issue already decremented AVAILABLE).
+
         await conn.query('UPDATE stock_reservation_items SET releasedQty = quantity WHERE id = ?', [item.id]);
       }
 
-      const status = action === 'cancel' ? 'CANCELLED' : 'RELEASED';
-      await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ?', [status, id]);
+      const status = action === 'cancel' ? 'CANCELLED' : action === 'fulfill' ? 'FULFILLED' : 'RELEASED';
+      try {
+        await conn.query('UPDATE stock_reservations SET status = ?, fulfilledByIssueId = ? WHERE id = ?', [status, issueId ?? null, id]);
+      } catch {
+        await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ?', [status, id]);
+      }
       return { status };
     });
 
