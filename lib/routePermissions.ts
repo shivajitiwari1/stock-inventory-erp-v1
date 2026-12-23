@@ -71,6 +71,7 @@ export const API_AUTH_ONLY = [
   '/api/auth/change-password',
   '/api/company/modules',
   '/api/projects/context',
+  '/api/projects/requests',
 ];
 
 /** Page paths mapped to the permission that guards their data. */

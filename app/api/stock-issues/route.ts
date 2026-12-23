@@ -3,15 +3,49 @@ import { stockIssueNetOut } from '@/lib/issueQuantity';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
-import { getAuthUser } from '@/lib/rbac';
+import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
 import { postStockEvent } from '@/services/stockService';
 import { asString, asId, asNonNegativeNumber, asPositiveNumber } from '@/lib/validation';
 
 async function runGET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
-    const rows = await d1Query('SELECT * FROM stock_issues WHERE companyId = ? ORDER BY createdAt DESC', [user.companyId]);
-    return NextResponse.json(rows);
+    const sp = request.nextUrl.searchParams;
+    const { page, pageSize, offset } = parsePagination(sp);
+    const conditions: string[] = ['si.companyId = ?'];
+    const params: (string | number)[] = [user.companyId];
+
+    const status = asString(sp.get('status'), 20);
+    if (status) { conditions.push('si.status = ?'); params.push(status); }
+    const productId = asId(sp.get('productId'));
+    if (productId) { conditions.push('si.productId = ?'); params.push(productId); }
+    const warehouseId = asId(sp.get('warehouseId'));
+    if (warehouseId) { conditions.push('si.warehouseId = ?'); params.push(warehouseId); }
+    const search = asString(sp.get('search'), 100);
+    if (search) {
+      conditions.push('(si.productName LIKE ? OR si.contractorName LIKE ? OR si.id LIKE ?)');
+      const pattern = `%${search}%`;
+      params.push(pattern, pattern, pattern);
+    }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+    const [{ total }] = await d1Query<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM stock_issues si ${where}`, params
+    );
+    const rows = await d1Query(
+      `SELECT si.id, si.productId, si.productName, si.unit, si.warehouseId, si.contractorId,
+              si.contractorName, si.quantity, si.returnedQty, si.purpose, si.issuedBy, si.status,
+              si.notes, si.issueDate, si.createdAt, si.updatedAt,
+              p.name AS productNameLookup, p.sku, p.unitType,
+              w.name AS warehouseName
+       FROM stock_issues si
+       LEFT JOIN products p ON p.id = si.productId AND p.companyId = si.companyId
+       LEFT JOIN warehouses w ON w.id = si.warehouseId AND w.companyId = si.companyId
+       ${where}
+       ORDER BY si.createdAt DESC LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset]
+    );
+    return NextResponse.json({ rows, total, page, pageSize });
   } catch (error) {
     const status = (error as { status?: number })?.status;
     if (status) return NextResponse.json({ error: (error as Error).message }, { status });
@@ -85,14 +119,12 @@ async function runPOST(request: NextRequest) {
         }
       }
 
-      // Check available stock
+      // Check available stock using authoritative inventory balance (not ledger).
       const [stock] = await conn.query<RowDataPacket[]>(
-        `SELECT COALESCE(SUM(CASE WHEN bucket = 'AVAILABLE' THEN qtyDelta ELSE 0 END), 0) as available
-         FROM stock_ledger 
-         WHERE productId = ? AND warehouseId = ? AND companyId = ?`,
+        `SELECT availableQuantity FROM inventory WHERE productId = ? AND warehouseId = ? AND companyId = ?`,
         [productId, warehouseId, user.companyId]
       );
-      const availableQty = Number(stock[0]?.available ?? 0);
+      const availableQty = Number(stock[0]?.availableQuantity ?? 0);
       if (netOut > availableQty + 1e-9) {
         throw Object.assign(
           new Error(`Insufficient stock: available ${availableQty}, requested ${netOut}`), 
@@ -111,6 +143,15 @@ async function runPOST(request: NextRequest) {
           qty, returnedQty ?? 0, purpose, issuedBy, status, notes, issueDate, now, now
         ]
       );
+
+      // Project attribution: the warehouse is authoritative, explicit project is a fallback.
+      const [whProject] = await conn.query<RowDataPacket[]>('SELECT projectId FROM warehouses WHERE id = ? AND companyId = ?', [warehouseId, user.companyId]);
+      const issueProjectId = whProject[0]?.projectId ?? (String(body.projectId ?? '') || null);
+      if (issueProjectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [issueProjectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+        await conn.query('UPDATE stock_issues SET projectId = ? WHERE id = ? AND companyId = ?', [issueProjectId, id, user.companyId]);
+      }
 
       if (netOut > 0) {
         await postStockEvent(conn, {

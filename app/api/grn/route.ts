@@ -96,15 +96,12 @@ async function runPOST(request: NextRequest) {
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'GRN', fiscalYear: fiscalYearFor(), prefix: 'GRN-',
       });
-      // MRN and GRN share this one receipt transaction (no duplicate posting).
-      const mrnNo = await allocateDocumentNumber(conn, {
-        companyId: user.companyId, docType: 'MRN', fiscalYear: fiscalYearFor(), prefix: 'MRN-',
-      });
 
       let supplierId: string | null = asId(body.supplierId);
       let supplierName: string | null = asString(body.supplierName, 255);
+      let projectId: string | null = asId(body.projectId);
       if (poId) {
-        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, supplierId, supplierName, warehouseId, status FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
+        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, supplierId, supplierName, warehouseId, status, projectId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
         const po = poRows[0];
         if (!po) throw Object.assign(new Error('Unknown purchase order'), { status: 400 });
         if (!['ISSUED', 'PARTIAL_RECEIVED'].includes(po.status)) {
@@ -112,21 +109,34 @@ async function runPOST(request: NextRequest) {
         }
         supplierId = po.supplierId;
         supplierName = po.supplierName;
+        if (po.projectId) projectId = String(po.projectId);
+      }
+      if (projectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
       }
 
-      await conn.query(
+       await conn.query(
         `INSERT INTO grn_receipts
            (id, companyId, docNo, mrnNo, mrnDate, billDate, storeEntryNo, projectName, projectAddress,
             poId, supplierId, supplierName, warehouseId, projectSite,
             gateEntryNo, challanNo, billNo, vehicleNo, receivedBy, inspectedBy, receiptDate, status, createdBy, remarks)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
-        [grnId, user.companyId, docNo, mrnNo, asDateString(body.mrnDate), asDateString(body.billDate),
+        [grnId, user.companyId, docNo, null, asDateString(body.mrnDate), asDateString(body.billDate),
          asString(body.storeEntryNo, 50), asString(body.projectName, 150), asString(body.projectAddress, 1000),
          poId, supplierId, supplierName, warehouseId,
          asString(body.projectSite, 100), asString(body.gateEntryNo, 50), asString(body.challanNo, 50),
          asString(body.billNo, 50), asString(body.vehicleNo, 50), asString(body.receivedBy, 255),
          asString(body.inspectedBy, 255), asDateString(body.receiptDate), user.id, asString(body.remarks, 1000)]
       );
+      if (projectId) {
+        try {
+          await conn.query('UPDATE grn_receipts SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, grnId, user.companyId]);
+        } catch {
+          // projectId column may not exist on older tenant schemas without migration 0032.
+          // The projectSite free-text field is preserved as fallback.
+        }
+      }
 
       for (const item of items) {
         let orderedQty = 0;

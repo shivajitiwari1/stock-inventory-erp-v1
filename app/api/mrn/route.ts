@@ -45,7 +45,7 @@ async function runGET(request: NextRequest) {
         `SELECT m.*, 
                 (SELECT COUNT(*) FROM mrn_items i WHERE i.mrnId = m.id) AS itemCount,
                 (SELECT COUNT(*) FROM mrn_documents d WHERE d.mrnId = m.id) AS docCount,
-                (SELECT COUNT(*) FROM receipt_attachments a WHERE a.grnId = m.id AND a.companyId = m.companyId) AS attachmentCount
+                (SELECT COUNT(*) FROM mrn_documents d WHERE d.mrnId = m.id) AS attachmentCount
          FROM mrn_receipts m ${where} ORDER BY m.createdAt DESC LIMIT ? OFFSET ?`,
         [...params, pageSize, offset]
       );

@@ -70,24 +70,41 @@ async function runPOST(request: NextRequest) {
 
     const result = await withTransaction(async (conn) => {
       let supplierName = asString(body.supplierName, 255);
-      const supplierId = asId(body.supplierId);
+      let supplierId = asId(body.supplierId);
       if (supplierId) {
         const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
         if (!supRows[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
         supplierName = supRows[0].name;
       }
 
-      // Resolve the PO through the linked GRN so the invoice always references
-      // the correct approved PO (never an unrelated one).
+      // Resolve the PO and project through the linked GRN so the invoice always
+      // references the correct approved PO (never an unrelated one).
       let poId = asId(body.poId);
+      let projectId = asId(body.projectId);
       const grnId = asId(body.grnId);
+      let grnSupplierId: string | null = null;
+      let grnSupplierName: string | null = null;
       if (grnId) {
-        const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id, poId, supplierId FROM grn_receipts WHERE id = ? AND companyId = ?', [grnId, user.companyId]);
+        const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id, poId, supplierId, supplierName, projectId FROM grn_receipts WHERE id = ? AND companyId = ?', [grnId, user.companyId]);
         if (!grnRows[0]) throw Object.assign(new Error('Unknown GRN'), { status: 400 });
-        if (supplierId && grnRows[0].supplierId && String(grnRows[0].supplierId) !== supplierId) {
+        grnSupplierId = grnRows[0].supplierId ? String(grnRows[0].supplierId) : null;
+        grnSupplierName = grnRows[0].supplierName ? String(grnRows[0].supplierName) : null;
+        if (supplierId && grnSupplierId && String(grnSupplierId) !== supplierId) {
           throw Object.assign(new Error('The GRN belongs to a different supplier'), { status: 400 });
         }
+        // Auto-derive supplier from GRN when not explicitly provided.
+        if (!supplierId && grnSupplierId) {
+          supplierId = grnSupplierId;
+          supplierName = grnSupplierName;
+        }
         if (!poId && grnRows[0].poId) poId = String(grnRows[0].poId);
+        if (!projectId && grnRows[0].projectId) projectId = String(grnRows[0].projectId);
+      }
+      // If GRN has a supplier and invoice didn't specify one, it's now derived.
+      // If GRN has no supplier and invoice didn't specify one, supplierId remains null (non-PO invoice).
+      if (projectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
       }
 
       // Duplicate supplier invoice number (same company, not rejected).
@@ -134,11 +151,11 @@ async function runPOST(request: NextRequest) {
 
       await conn.query(
         `INSERT INTO supplier_invoices
-           (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId,
+           (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId, projectId,
             subtotal, taxAmount, totalAmount, status, remarks, createdBy, createdByName)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?)`,
         [invoiceId, user.companyId, docNo, supplierId, supplierName, invoiceNo,
-         invoiceDate, dueDate, poId, grnId,
+         invoiceDate, dueDate, poId, grnId, projectId,
          subtotal, taxAmount, totalAmount, asString(body.remarks, 500), user.id, user.name]
       );
 

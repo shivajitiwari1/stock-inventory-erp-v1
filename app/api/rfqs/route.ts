@@ -59,7 +59,7 @@ async function runPOST(request: NextRequest) {
       if (prId) {
         const [prRows] = await conn.query<RowDataPacket[]>('SELECT id FROM purchase_requisitions WHERE id = ? AND companyId = ?', [prId, user.companyId]);
         if (!prRows[0]) throw Object.assign(new Error('Unknown purchase requisition'), { status: 400 });
-        const [prItems] = await conn.query<RowDataPacket[]>('SELECT id, productId, approvedQty, requestedQty FROM purchase_requisition_items WHERE prId = ?', [prId]);
+        const [prItems] = await conn.query<RowDataPacket[]>('SELECT id, productId, approvedQty, requestedQty FROM purchase_requisition_items WHERE prId = ? AND companyId = ?', [prId, user.companyId]);
         // Quantity already requested from this PR on other non-cancelled RFQs
         // (linked lines, or same product for legacy lines created before linking).
         const [usedRows] = await conn.query<RowDataPacket[]>(

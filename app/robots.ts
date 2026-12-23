@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
-          '/api/', '/admin/', '/dashboard', '/login', '/superadmin', '/change-password',
+          '/api/', '/admin/', '/dashboard', '/login', '/superadmin', '/super-admin', '/change-password',
           '/products', '/inventory', '/warehouses', '/suppliers', '/contractors',
           '/stock-management', '/stock-issues', '/stock-transfers', '/supply-receipts',
           '/users', '/notifications', '/audit-logs', '/reports', '/alerts', '/dmr',

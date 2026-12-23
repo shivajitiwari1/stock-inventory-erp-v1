@@ -71,6 +71,11 @@ async function runPOST(request: NextRequest) {
 
     const result = await withTransaction(async (conn) => {
       const mreqId = newId('mreq');
+      const projectId = asId(body.projectId);
+      if (projectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+      }
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'MREQ', fiscalYear: fiscalYearFor(), prefix: 'MREQ-',
       });
@@ -85,6 +90,9 @@ async function runPOST(request: NextRequest) {
          asId(body.sourceWarehouseId), asDateString(body.requiredDate),
          asString(body.priority, 10) ?? 'NORMAL', asString(body.purpose, 1000)]
       );
+      if (projectId) {
+        await conn.query('UPDATE mreq_requests SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, mreqId, user.companyId]);
+      }
 
       for (const item of items) {
         const [productRows] = await conn.query<RowDataPacket[]>(

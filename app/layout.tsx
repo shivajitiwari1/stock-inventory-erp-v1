@@ -26,7 +26,7 @@ export const metadata: Metadata = {
  */
 const themeScript = `(function(){try{
 var p=location.pathname;
-var fixed=['/','/features','/industries','/pricing','/about','/support','/contact','/register','/demo','/legal','/forgot-password','/reset-password','/superadmin','/login'];
+var fixed=['/','/features','/industries','/pricing','/about','/support','/contact','/register','/demo','/legal','/forgot-password','/reset-password','/super-admin','/login'];
 var isFixed=fixed.some(function(x){return p===x||(x!=='/'&&p.indexOf(x+'/')===0)});
 var saved=localStorage.getItem('erp-theme-v2');
 var theme=saved==='light'||saved==='dark'?saved:'dark';

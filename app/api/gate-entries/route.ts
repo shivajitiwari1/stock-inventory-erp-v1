@@ -80,6 +80,16 @@ async function runPOST(request: NextRequest) {
          asString(body.materialSummary, 2000), asString(body.remarks, 1000), user.id, user.name]
       );
 
+      // Project attribution: inherit from the linked PO, else use the explicit project.
+      const resolvedProjectId = poId
+        ? (await conn.query<RowDataPacket[]>('SELECT projectId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]))[0][0]?.projectId ?? null
+        : asId(body.projectId);
+      if (resolvedProjectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [resolvedProjectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+        await conn.query('UPDATE gate_entries SET projectId = ? WHERE id = ? AND companyId = ?', [resolvedProjectId, id, user.companyId]);
+      }
+
       const [row] = await conn.query<RowDataPacket[]>('SELECT * FROM gate_entries WHERE id = ?', [id]);
       return row[0];
     });

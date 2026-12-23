@@ -93,8 +93,8 @@ async function runPOST(request: NextRequest) {
         resolvedRfqId = q.rfqId ? String(q.rfqId) : null;
 
         const [qItems] = await conn.query<RowDataPacket[]>(
-          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? ORDER BY id`,
-          [quotationId]
+          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? AND companyId = ? ORDER BY id`,
+          [quotationId, user.companyId]
         );
         if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
 
@@ -104,9 +104,9 @@ async function runPOST(request: NextRequest) {
            FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.poId
            WHERE po.companyId = ? AND po.status NOT IN ('CANCELLED', 'REJECTED')
              AND poi.quotationItemId IS NOT NULL
-             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ?)
+             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ? AND companyId = ?)
            GROUP BY poi.quotationItemId`,
-          [user.companyId, quotationId]
+          [user.companyId, quotationId, user.companyId]
         );
         const used = new Map(usedRows.map((r) => [String(r.quotationItemId), Number(r.used)]));
         const remaining = new Map(qItems.map((qi) => [String(qi.id), Number(qi.quantity) - (used.get(String(qi.id)) ?? 0)]));
@@ -146,6 +146,12 @@ async function runPOST(request: NextRequest) {
       const [supplier] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ? AND companyId = ?', [resolvedSupplierId, user.companyId]);
       if (!supplier[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
 
+      const projectId = asId(body.projectId);
+      if (projectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+      }
+
       const poId = newId('po');
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'PO', fiscalYear: fiscalYearFor(), prefix: 'PO-',
@@ -162,6 +168,9 @@ async function runPOST(request: NextRequest) {
          asString(body.paymentTerms, 255), asString(body.deliveryTerms, 255),
          user.id, asString(body.remarks, 1000)]
       );
+      if (projectId) {
+        await conn.query('UPDATE purchase_orders SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, poId, user.companyId]);
+      }
 
       for (const item of resolvedItems) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);

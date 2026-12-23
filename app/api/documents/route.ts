@@ -104,8 +104,9 @@ async function runDELETE(request: NextRequest) {
     const [ref4] = await d1Query<any>('SELECT d.id FROM mrn_documents d JOIN mrn_receipts m ON m.id=d.mrnId WHERE d.filePath=? AND m.companyId=? LIMIT 1', [row.storedPath, user.companyId]).catch(() => [null]);
     if (!ref1 && !ref2 && !ref3 && !ref4) await removeObject(String(row.storedPath)).catch(() => {});
     await d1Run(
-      `INSERT INTO audit_logs (id, companyId, userId, userName, action, module, details, ipAddress) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [`aud_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`, user.companyId, user.id, user.name, 'DELETE_ATTACHMENT', row.entityType, JSON.stringify({ attachmentId: id, entityType: row.entityType, entityId: row.entityId, fileName: row.fileName }), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown']
+      `INSERT INTO audit_logs (id, companyId, userId, userName, action, entityType, entityId, changes, ipAddress, timestamp)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [`aud_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`, user.companyId, user.id, user.name, 'DELETE_ATTACHMENT', row.entityType, row.entityId, JSON.stringify({ attachmentId: id, entityType: row.entityType, entityId: row.entityId, fileName: row.fileName }), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown']
     ).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch (err) { return handleApiError(err); }

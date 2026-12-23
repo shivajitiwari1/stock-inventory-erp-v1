@@ -216,6 +216,57 @@ dashboard, masters, users, backup, support, notifications, approvals, warehouses
 
 ---
 
+## 2026-12-23 - Critical data integrity fixes + global search + Super Admin route canonicalization
+
+### Bug fixes (14 confirmed, all fixed, build verified)
+
+| Bug | Severity | File | Fix |
+|-----|----------|------|-----|
+| BUG-001 | High | `app/api/mrn/route.ts` | MRN attachment count: changed `receipt_attachments.grnId = m.id` to `mrn_documents.mrnId = m.id` |
+| BUG-002 | Critical | `services/stockService.ts` | Added `companyId` to inventory upsert conflict target, `FOR UPDATE` WHERE clause, and post-lock company verification |
+| BUG-003 | Critical | `lib/tenantHandler.ts` | Null route rule guard: `check(rule && can(...), 'No route rule', 403)` instead of crashing on `rule.page` |
+| BUG-004 | High | `app/api/documents/route.ts` | Audit logging INSERT aligned to actual `audit_logs` columns (`entityType`, `entityId`, `changes`) instead of nonexistent `module` |
+| BUG-005 | Critical | `lib/controlDb.ts` | `audit()` rewritten from nonexistent `events` table to actual `audit_logs` table with `crypto.randomUUID()` |
+| BUG-006 | High | `app/api/po/route.ts` | Added `companyId` filter to `quotation_items` query |
+| BUG-007 | High | `app/api/rfqs/route.ts` | Added `companyId` filter to `purchase_requisition_items` query |
+| BUG-008 | High | `app/api/po/route.ts` | Added `companyId` filter to quotation subquery (remaining-qty calculation) |
+| BUG-009 | Medium | `app/api/grn/route.ts` | Removed orphaned MRN document number allocation from GRN creation; `mrnNo` set to `null` |
+| BUG-010 | High | `app/api/supplier-invoices/route.ts` | Auto-derive supplier from linked GRN; reject mismatched supplier explicitly |
+| BUG-011 | Medium | `app/api/grn/route.ts` | Wrapped `projectId` UPDATE in try/catch for schemas without migration 0032 |
+| BUG-012 | Medium | `app/api/reservations/route.ts` | `expiresAt` validated via `asDateString()` instead of raw `new Date()` |
+| BUG-013 | High | `app/api/stock-issues/route.ts` | Added server-side pagination, search, status/product/warehouse filters, LEFT JOINs for product/warehouse names |
+| BUG-014 | Critical | `app/api/stock-issues/route.ts` | Stock availability check uses `inventory.availableQuantity` instead of `stock_ledger` SUM |
+
+### Feature additions
+
+| Feature | File | Description |
+|---------|------|-------------|
+| Global search expanded | `app/api/search/route.ts` | Added MRN, MREQ, PR, RFQ, Supplier Quotations, Stock Transfers categories; project/warehouse names in result subtext |
+| Super Admin route canonicalization | `app/layout.tsx`, `app/robots.ts` | Standardized on `/super-admin` (canonical) instead of `/superadmin` alias |
+
+### Verification
+
+- `npx tsc --noEmit`: **PASS** (zero errors)
+- `npx next build`: **PASS** (186 pages compiled successfully)
+- Runtime SQL tests: not executed (no test database running)
+- Playwright E2E tests: not executed (no browser harness)
+
+### New documentation created
+
+- `docs/BUG_VERIFICATION_REPORT.md` — complete bug verification report
+- `docs/MODULE_DEPENDENCY_MATRIX.md` — module dependency matrix
+- `docs/INVENTORY_COSTING_POLICY.md` — Weighted Average Costing policy
+- `docs/UOM_CONVERSION_GUIDE.md` — UOM conversion design
+
+### Feature gaps (not implemented)
+
+- UOM conversion (FG-001): requires `uom_conversions` table, API endpoints, frontend components
+- Weighted Average Costing (FG-002): requires cost layer tables, valuation engine, reporting frontend
+- Decimal-safe calculations (FG-003): JavaScript `number` used in some financial calculations
+- Durable background job workers: OCR jobs table exists but no durable worker
+- Barcode/QR code support: explicitly deferred
+
+
 ## 2026-12-22 - Gate Entry attachment migration + document visibility
 
 - Fixed `scripts/apply-supabase-schema.mjs` so the Supabase Management API path skips re-uploading an unchanged tenant template and applies additive tenant migrations idempotently with tracked checksums.

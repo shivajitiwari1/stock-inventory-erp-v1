@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
-import { asString, asId, asPositiveNumber } from '@/lib/validation';
+import { asString, asId, asPositiveNumber, asDateString } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
 
@@ -70,11 +70,20 @@ async function runPOST(request: NextRequest) {
       await conn.query(
         `INSERT INTO stock_reservations (id, companyId, docNo, referenceType, referenceId, referenceNo, projectSite, expiresAt, status, remarks, createdBy, createdByName)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
-        [reservationId, user.companyId, docNo, asString(body.referenceType, 30), asId(body.referenceId),
-         asString(body.referenceNo, 100), asString(body.projectSite, 100),
-         body.expiresAt ? new Date(String(body.expiresAt)) : null,
-         asString(body.remarks, 500), user.id, user.name]
+         [reservationId, user.companyId, docNo, asString(body.referenceType, 30), asId(body.referenceId),
+          asString(body.referenceNo, 100), asString(body.projectSite, 100),
+          body.expiresAt ? asDateString(body.expiresAt) : null,
+          asString(body.remarks, 500), user.id, user.name]
       );
+
+      // Project attribution: explicit project first, else the first line's warehouse.
+      const [whProject] = await conn.query<RowDataPacket[]>('SELECT projectId FROM warehouses WHERE id = ? AND companyId = ?', [lines[0]?.warehouseId ?? '', user.companyId]);
+      const reservationProjectId = (String(body.projectId ?? '') || whProject[0]?.projectId || null) as string | null;
+      if (reservationProjectId) {
+        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [reservationProjectId, user.companyId]);
+        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+        await conn.query('UPDATE stock_reservations SET projectId = ? WHERE id = ? AND companyId = ?', [reservationProjectId, reservationId, user.companyId]);
+      }
 
       let lineNo = 0;
       for (const line of lines) {

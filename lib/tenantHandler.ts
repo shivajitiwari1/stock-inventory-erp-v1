@@ -73,7 +73,7 @@ async function authorize(r:NextRequest,c:Context){
   }
  }
  // /api/documents enforces entity-specific RBAC internally (supports multiple modules).
- if(!p.startsWith('/api/documents')) check(can(c.user,rule.page,action))
+  if(!p.startsWith('/api/documents')) check(rule&&can(c.user,rule.page,action),'No route rule for this path',403)
  if(p==='/api/analytics/dmr')check(c.modules.includes('dmr'))
  if(p.includes('/attachments')){
   // attachments are gated by the owning module's route rule (not hardcoded)

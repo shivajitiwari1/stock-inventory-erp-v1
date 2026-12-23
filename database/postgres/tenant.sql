@@ -1727,3 +1727,31 @@ ALTER TABLE "uoms" ADD CONSTRAINT "fk_uoms_fk_uom_company" FOREIGN KEY ("company
 ALTER TABLE "user_sessions" ADD CONSTRAINT "fk_user_sessions_fk_session_user" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "users" ADD CONSTRAINT "fk_users_fk_users_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "warehouses" ADD CONSTRAINT "fk_warehouses_fk_warehouses_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- Project references on operational documents (see database/tenant/0032).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'purchase_orders', 'grn_receipts', 'supplier_invoices', 'mreq_requests',
+    'purchase_requisitions', 'gate_entries', 'stock_issues', 'reservations', 'supply_receipts'
+  ]
+  LOOP
+    IF to_regclass(t) IS NULL THEN CONTINUE; END IF;
+    EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS "projectId" extensions.citext', t);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I ("projectId")', 'idx_' || t || '_project', t);
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_' || t || '_project') THEN
+      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY ("projectId") REFERENCES projects(id) ON DELETE SET NULL', t, 'fk_' || t || '_project');
+    END IF;
+  END LOOP;
+END $$;
+
+-- Project reference on stock reservations (see database/tenant/0033).
+ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
+CREATE INDEX IF NOT EXISTS "idx_stock_reservations_project" ON "stock_reservations" ("projectId");
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_reservations_project') THEN
+    ALTER TABLE "stock_reservations" ADD CONSTRAINT "fk_stock_reservations_project"
+      FOREIGN KEY ("projectId") REFERENCES "projects" ("id") ON DELETE SET NULL;
+  END IF;
+END $$;

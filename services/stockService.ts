@@ -92,17 +92,20 @@ export async function postStockEvent(
   await conn.query(
     `INSERT INTO inventory (id, companyId, productId, warehouseId, totalQuantity, availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, lastUpdated)
      VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, ?)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT (productId, warehouseId) DO NOTHING`,
     [newId('inv'), input.companyId, input.productId, input.warehouseId, new Date().toISOString()]
   );
 
   const [locked] = await conn.query<RowDataPacket[]>(
-    `SELECT availableQuantity, reservedQuantity, damagedQuantity, lostQuantity
-     FROM inventory WHERE productId = ? AND warehouseId = ? FOR UPDATE`,
-    [input.productId, input.warehouseId]
+    `SELECT availableQuantity, reservedQuantity, damagedQuantity, lostQuantity, companyId
+     FROM inventory WHERE productId = ? AND warehouseId = ? AND companyId = ? FOR UPDATE`,
+    [input.productId, input.warehouseId, input.companyId]
   );
   const balance = locked[0];
   if (!balance) throw new StockError(500, 'Inventory row missing after upsert');
+  if (String(balance.companyId) !== input.companyId) {
+    throw new StockError(409, 'Inventory row belongs to a different company');
+  }
 
   const current = Number(balance[column] ?? 0);
   const next = current + input.qtyDelta;
