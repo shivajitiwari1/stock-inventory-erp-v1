@@ -161,9 +161,52 @@ labour_bills migration and made no labour_bills edits.
   warehouse-to-warehouse through the central engine, which already routes to the unallocated bin
   when a warehouse tracks bins; true bin-to-bin moves are covered by the existing
   `/api/bin-transfers` endpoint. Adding a bin to transfers would need schema + UI and is deferred.
-- **Reservation `fulfill` action**: does not exist in this branch (only `release` / `cancel`).
-  Fulfilling would need a persisted link to the consuming issue (`fulfilledByIssueId`), which is a
-  new schema change; deferred rather than adding unverified behavior.
 - **Weighted-average costing**: not implemented in the product (`docs/INVENTORY_COSTING_POLICY.md`,
   FG-002), so no report invents a consumption cost - the reports show quantities and real document
   values (PO committed, GRN received, payable) and say so.
+
+## 7. Post-merge audit fixes (what changed and why)
+
+- **`unitCostSnapshot` was removed** from `app/api/stock-issues/route.ts`: no such column exists on
+  stock_issues and the failed UPDATE aborted the transaction. Posting-time cost is stored on
+  `stock_ledger.unitCost` by `postStockEvent` instead. Do not add a `unitCostSnapshot` column; if a
+  document-level snapshot is ever wanted, add it to the migration range first.
+- **`applyInventoryClassificationColumns` now fails loudly** (`lib/inventoryClassification.ts`):
+  a swallowed UPDATE error inside a PostgreSQL transaction makes the later COMMIT discard every
+  earlier stock posting while the API still returns success. Never re-introduce a catch there.
+- **`getWeightedAvgCost`** no longer queries non-existent inventory columns. It uses costed
+  stock_ledger receipts when present and the product master price otherwise, returning `null`
+  (= Unknown) when no real cost exists.
+- **Reservation `fulfill`** now exists in `app/api/reservations/[id]/route.ts`, verifies the linked
+  issue actually consumed the reserved product/warehouse/quantity, and releases the hold back to
+  AVAILABLE (otherwise a fulfilled unit is deducted twice). The issue link is NOT persisted:
+  `stock_reservations.fulfilledByIssueId` does not exist. If the link must be stored, add
+  `"fulfilledByIssueId" extensions.citext` to stock_reservations in the migration range.
+
+## 8. Shared service issue (services/stockService.ts - Agent 1 owned)
+
+`postStockEvent` idempotency: on PostgreSQL a duplicate `idempotency_keys` insert aborts the
+transaction, and the `SELECT payloadHash` in its catch block then fails with `25P02` (current
+transaction is aborted). Recommended fix (shared file, not edited by Agent 2):
+
+```ts
+const inserted = await conn.query(
+  'INSERT INTO idempotency_keys (id, scopeKey, payloadHash, status) VALUES (?, ?, ?, ?) ON CONFLICT ("scopeKey") DO NOTHING',
+  [newId('idem'), input.idempotencyScope, payloadHash, 'DONE'],
+);
+if (inserted.affectedRows === 0) {
+  const [existing] = await conn.query('SELECT payloadHash FROM idempotency_keys WHERE scopeKey = ?', [input.idempotencyScope]);
+  if (existing[0]?.payloadHash !== payloadHash) throw new StockError(409, 'Idempotency key reused with a different payload');
+  return { duplicate: true, ledgerId: '' };
+}
+```
+
+## 9. Verification evidence (Agent 2 probe, 2026-12-23)
+
+Local production server (`next start -p 3100`) + tenant admin login + the Supabase SQL API:
+55/55 checks passed, covering all 5 consumption groupings, all 4 `/api/consumption/reports` types,
+all 4 `/api/reports/*` endpoints, stock issue/return/reservation/adjustment/DMR/purchase return/
+quality inspection/transfer creation, classification persistence and inheritance, bin-level stock
+posting, and a zero-drift check on the existing warehouse balance. QA test rows were removed
+afterwards (all counts verified zero).
+

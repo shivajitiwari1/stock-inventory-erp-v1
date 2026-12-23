@@ -72,11 +72,11 @@ async function runPOST(request: NextRequest) {
       let supplierId: string | null = asId(body.supplierId);
       let supplierName: string | null = asString(body.supplierName, 255);
       let poId: string | null = asId(body.poId);
-      let inheritedProjectId = classification.projectId;
+      let inherited = classification;
 
       if (grnId) {
         const [grnRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, poId, supplierId, supplierName, companyId, projectId FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE',
+          'SELECT id, poId, supplierId, supplierName, companyId, projectId, departmentId, workLocationId, costCentreId FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE',
           [grnId, user.companyId]
         );
         const grn = grnRows[0];
@@ -84,10 +84,14 @@ async function runPOST(request: NextRequest) {
         poId = grn.poId;
         supplierId = grn.supplierId;
         supplierName = grn.supplierName;
-        if (!inheritedProjectId && grn.projectId) inheritedProjectId = String(grn.projectId);
+        // Inherit the GRN classification for every field not explicitly provided.
+        for (const field of ['projectId', 'departmentId', 'workLocationId', 'costCentreId'] as const) {
+          const value = grn[field];
+          if (!inherited[field] && value) inherited = { ...inherited, [field]: String(value) };
+        }
       }
 
-      const effectiveProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, inheritedProjectId);
+      const effectiveProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, inherited.projectId);
 
       const returnId = newId('prtn');
       const docNo = await allocateDocumentNumber(conn, {
@@ -143,7 +147,7 @@ async function runPOST(request: NextRequest) {
       }
 
       await applyInventoryClassificationColumns(conn, 'purchase_returns', returnId, user.companyId, {
-        ...classification,
+        ...inherited,
         projectId: effectiveProjectId,
       });
 

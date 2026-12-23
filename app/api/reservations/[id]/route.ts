@@ -5,6 +5,7 @@ import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString, asId } from '@/lib/validation';
 import { postStockEvent } from '@/services/stockService';
+import { stockIssueNetOut } from '@/lib/issueQuantity';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -53,6 +54,11 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if (!doc) throw Object.assign(new Error('Not found'), { status: 404 });
       if (doc.status !== 'ACTIVE') throw Object.assign(new Error('Reservation is not active'), { status: 409 });
 
+      const [items] = await conn.query<RowDataPacket[]>(
+        'SELECT id, productId, warehouseId, quantity, releasedQty FROM stock_reservation_items WHERE reservationId = ? FOR UPDATE',
+        [id]
+      );
+
       // Opportunistic expiry guard: do not fulfill an expired reservation.
       if (doc.expiresAt) {
         const exp = new Date(String(doc.expiresAt));
@@ -64,16 +70,25 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if (action === 'fulfill') {
         if (!issueId) throw Object.assign(new Error('issueId is required to fulfill a reservation'), { status: 400 });
         const [issueRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, status FROM stock_issues WHERE id = ? AND companyId = ? LIMIT 1',
+          'SELECT id, productId, warehouseId, quantity, returnedQty, status FROM stock_issues WHERE id = ? AND companyId = ? LIMIT 1',
           [issueId, user.companyId]
         );
-        if (!issueRows[0]) throw Object.assign(new Error('Linked stock issue not found'), { status: 400 });
+        const issue = issueRows[0];
+        if (!issue) throw Object.assign(new Error('Linked stock issue not found'), { status: 400 });
+        // The issue must actually have consumed what the reservation holds:
+        // same product/warehouse and enough net issued quantity.
+        const openItems = items.filter((it) => Number(it.quantity) - Number(it.releasedQty) > 0);
+        if (!openItems.length) throw Object.assign(new Error('Reservation has nothing left to fulfill'), { status: 409 });
+        if (openItems.some((it) => String(it.productId) !== String(issue.productId) || String(it.warehouseId) !== String(issue.warehouseId))) {
+          throw Object.assign(new Error('Linked issue does not match the reserved product / warehouse'), { status: 400 });
+        }
+        const reservedQty = openItems.reduce((s, it) => s + Number(it.quantity) - Number(it.releasedQty), 0);
+        const consumedQty = stockIssueNetOut(String(issue.status), Number(issue.quantity), Number(issue.returnedQty ?? 0));
+        if (consumedQty + 1e-9 < reservedQty) {
+          throw Object.assign(new Error(`Linked issue has not consumed the reserved quantity (issued ${consumedQty}, reserved ${reservedQty})`), { status: 409 });
+        }
       }
 
-      const [items] = await conn.query<RowDataPacket[]>(
-        'SELECT id, productId, warehouseId, quantity, releasedQty FROM stock_reservation_items WHERE reservationId = ? FOR UPDATE',
-        [id]
-      );
       for (const item of items) {
         const remaining = Number(item.quantity) - Number(item.releasedQty);
         if (remaining <= 0) continue;
@@ -85,23 +100,19 @@ async function runPOST(request: NextRequest, context: RouteContext) {
           projectId: doc.projectId ?? null,
         } as const;
 
-        // Always release RESERVED bucket.
+        // Release the hold. For fulfill the issue already took the physical
+        // stock out of AVAILABLE, so the earmark returns to AVAILABLE too;
+        // otherwise one unit would be deducted twice (hold + issue).
         await postStockEvent(conn, { ...common, bucket: 'RESERVED', qtyDelta: -remaining, idempotencyScope: `RSV${action === 'fulfill' ? 'F' : 'R'}:${id}:${item.id}:R` });
-        if (action !== 'fulfill') {
-          // Release/cancel returns quantity to AVAILABLE.
-          await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: remaining, idempotencyScope: `RSVR:${id}:${item.id}:A` });
-        }
-        // fulfill: NO AVAILABLE increment (issue already decremented AVAILABLE).
+        await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: remaining, idempotencyScope: `RSV${action === 'fulfill' ? 'F' : 'R'}:${id}:${item.id}:A` });
 
         await conn.query('UPDATE stock_reservation_items SET releasedQty = quantity WHERE id = ?', [item.id]);
       }
 
       const status = action === 'cancel' ? 'CANCELLED' : action === 'fulfill' ? 'FULFILLED' : 'RELEASED';
-      try {
-        await conn.query('UPDATE stock_reservations SET status = ?, fulfilledByIssueId = ? WHERE id = ?', [status, issueId ?? null, id]);
-      } catch {
-        await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ?', [status, id]);
-      }
+      // fulfilledByIssueId is not a column in this schema; the issue link is
+      // verified above and the fulfillment is recorded in the audit trail.
+      await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ?', [status, id]);
       return { status };
     });
 

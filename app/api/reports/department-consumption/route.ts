@@ -25,50 +25,35 @@ async function runGET(request: NextRequest) {
     if (dateFrom) { where += ` AND l.createdAt >= ?`; params.push(dateFrom); }
     if (dateTo) { where += ` AND l.createdAt <= ?`; params.push(dateTo + ' 23:59:59'); }
 
-    // departmentId may not exist on source tables yet; query will still run once migration adds columns.
-    // We use a safe raw query with try/catch fallback.
-    let rows: Record<string, unknown>[] = [];
-    try {
-      rows = await d1Query(
-        `SELECT
-            COALESCE(NULLIF(CAST(si.departmentId AS TEXT), ''), NULLIF(CAST(mr.departmentId AS TEXT), ''), 'UNCLASSIFIED') AS departmentId,
-            COALESCE(d.name, 'Unclassified') AS departmentName,
-            COUNT(*) AS lineCount,
-            SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE 0 END) AS issuedQty,
-            SUM(CASE WHEN l.qtyDelta > 0 THEN l.qtyDelta ELSE 0 END) AS returnedQty,
-            SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE -l.qtyDelta END) AS netQty,
-            SUM(l.qtyDelta * COALESCE(l.unitCost, 0) * -1) AS netCost
-         FROM stock_ledger l
-         LEFT JOIN stock_issues si ON si.id = l.sourceId AND l.sourceType = 'MIS' AND si.companyId = l.companyId
-         LEFT JOIN material_returns mr ON mr.id = l.sourceId AND l.sourceType = 'MRTN' AND mr.companyId = l.companyId
-         LEFT JOIN departments d ON d.id = COALESCE(si.departmentId, mr.departmentId) AND d.companyId = l.companyId
-         ${where}
-         GROUP BY COALESCE(NULLIF(CAST(si.departmentId AS TEXT), ''), NULLIF(CAST(mr.departmentId AS TEXT), ''), 'UNCLASSIFIED'), COALESCE(d.name, 'Unclassified')
-         ORDER BY netCost DESC`,
-        params
-      );
-    } catch {
-      // Fallback when classification columns are not yet migrated: group by project only.
-      rows = await d1Query(
-        `SELECT
-            'UNCLASSIFIED' AS departmentId,
-            'Unclassified (classification columns pending migration)' AS departmentName,
-            COUNT(*) AS lineCount,
-            SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE 0 END) AS issuedQty,
-            SUM(CASE WHEN l.qtyDelta > 0 THEN l.qtyDelta ELSE 0 END) AS returnedQty,
-            SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE -l.qtyDelta END) AS netQty,
-            SUM(l.qtyDelta * COALESCE(l.unitCost, 0) * -1) AS netCost
-         FROM stock_ledger l
-         ${where.replace(/ OR si\.projectId = \? OR mr\.projectId = \?/g, '').replace(/si\.projectId|mr\.projectId/g, 'l.projectId')}
-         GROUP BY 1,2`,
-        projectId ? [user.companyId, projectId, ...(dateFrom ? [dateFrom] : []), ...(dateTo ? [dateTo + ' 23:59:59'] : [])] : [user.companyId, ...(dateFrom ? [dateFrom] : []), ...(dateTo ? [dateTo + ' 23:59:59'] : [])]
-      );
-    }
+    // Classification columns are ensured by tenant migrations 0063-0067.
+    const rows = await d1Query(
+      `SELECT
+          COALESCE(NULLIF(CAST(si.departmentId AS TEXT), ''), NULLIF(CAST(mr.departmentId AS TEXT), ''), 'UNCLASSIFIED') AS departmentId,
+          COALESCE(d.name, 'Unclassified') AS departmentName,
+          COUNT(*) AS lineCount,
+          SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE 0 END) AS issuedQty,
+          SUM(CASE WHEN l.qtyDelta > 0 THEN l.qtyDelta ELSE 0 END) AS returnedQty,
+          SUM(CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE -l.qtyDelta END) AS netQty,
+          SUM(CASE WHEN l.unitCost IS NOT NULL THEN l.qtyDelta * l.unitCost * -1
+                   ELSE (CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE -l.qtyDelta END) * COALESCE(pr.price, 0) END) AS netCost,
+          SUM(CASE WHEN l.unitCost IS NULL AND COALESCE(pr.price, 0) <= 0
+                   THEN (CASE WHEN l.qtyDelta < 0 THEN ABS(l.qtyDelta) ELSE -l.qtyDelta END)
+                   ELSE 0 END) AS unknownCostQty
+       FROM stock_ledger l
+       LEFT JOIN products pr ON pr.id = l.productId AND pr.companyId = l.companyId
+       LEFT JOIN stock_issues si ON si.id = l.sourceId AND l.sourceType = 'MIS' AND si.companyId = l.companyId
+       LEFT JOIN material_returns mr ON mr.id = l.sourceId AND l.sourceType = 'MRTN' AND mr.companyId = l.companyId
+       LEFT JOIN departments d ON d.id = COALESCE(si.departmentId, mr.departmentId) AND d.companyId = l.companyId
+       ${where}
+       GROUP BY COALESCE(NULLIF(CAST(si.departmentId AS TEXT), ''), NULLIF(CAST(mr.departmentId AS TEXT), ''), 'UNCLASSIFIED'), COALESCE(d.name, 'Unclassified')
+       ORDER BY netCost DESC`,
+      params
+    );
 
     return NextResponse.json({
       report: 'department-wise-consumption',
       basis: 'actual_posted',
-      note: 'Net consumption = MIS issues minus MRTN returns, valued at posting-time unitCost. Classification requires Agent 1 migration for departmentId columns.',
+      note: 'Net consumption = MIS issues minus MRTN returns, valued at posting-time unitCost when present, else product master price. unknownCostQty is quantity with no known cost (Unknown, not zero).',
       filters: { projectId: projectId || null, dateFrom: dateFrom || null, dateTo: dateTo || null },
       rows,
     });

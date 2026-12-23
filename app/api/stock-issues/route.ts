@@ -74,7 +74,7 @@ async function runPOST(request: NextRequest) {
     const returnedQty = asNonNegativeNumber(body.returnedQty ?? 0);
     const status = asString(body.status || 'Issued', 20);
     const contractorId = body.contractorId ? asId(body.contractorId) : null;
-    const contractorName = asString(body.contractorName, 255);
+    let contractorName = asString(body.contractorName, 255);
     const unit = asString(body.unit, 50);
     // The UI posts the Gate Pass field as `gatePass`; it is stored in `purpose`.
     const purpose = asString(body.gatePass ?? body.purpose, 500);
@@ -130,6 +130,11 @@ async function runPOST(request: NextRequest) {
         if (!contractor.length) {
           throw Object.assign(new Error('Contractor not found'), { status: 404 });
         }
+        // contractorName is NOT NULL: fall back to the master name.
+        if (!contractorName) contractorName = String(contractor[0].name ?? '');
+      }
+      if (!contractorName) {
+        throw Object.assign(new Error('contractorName is required'), { status: 400 });
       }
 
       // Project attribution: validate warehouse ownership and resolve effective project.
@@ -164,7 +169,8 @@ async function runPOST(request: NextRequest) {
         ...classification,
         projectId: issueProjectId,
       }, {
-        unitCostSnapshot: await getWeightedAvgCost(conn, user.companyId, productId),
+        // No unitCostSnapshot column exists; posting-time cost is recorded on
+        // the stock ledger row by postStockEvent below.
         binId,
       });
 

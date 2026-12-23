@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { validateAndComputeDmr, DMR_EDITABLE_STATUSES } from '@/lib/dmrManual';
 import { resolveDmrMasters, assertNoDuplicateDmrReceipt, writeDmrAudit, fetchDmrProductLookup } from '@/lib/dmrEntriesDb';
 import { validateInventoryClassification, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
+import { asId } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
 import { removeObject } from '@/lib/storage';
@@ -62,7 +63,35 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const { errors, computed } = validateAndComputeDmr(body, productLookup);
     if (!computed) return NextResponse.json({ error: 'Validation failed', fieldErrors: errors }, { status: 400 });
 
-    const classification = await validateInventoryClassification(user.companyId, { projectId: body.projectId as string | null, departmentId: body.departmentId as string | null, workLocationId: body.workLocationId as string | null, costCentreId: body.costCentreId as string | null });
+    // Classification: explicit values win; missing fields are inherited from
+    // the linked GRN, then its PO.
+    let inheritedClassification: Record<string, unknown> | null = null;
+    const linkedGrnId = asId(body.grnId);
+    const linkedPoId = asId(body.poId);
+    if (linkedGrnId) {
+      const [grnClass] = await d1Query(
+        'SELECT projectId, departmentId, workLocationId, costCentreId FROM grn_receipts WHERE id = ? AND companyId = ?',
+        [linkedGrnId, user.companyId],
+      ).catch(() => []);
+      if (grnClass) inheritedClassification = grnClass as Record<string, unknown>;
+    }
+    if (!inheritedClassification && linkedPoId) {
+      const [poClass] = await d1Query(
+        'SELECT projectId, departmentId, workLocationId, costCentreId FROM purchase_orders WHERE id = ? AND companyId = ?',
+        [linkedPoId, user.companyId],
+      ).catch(() => []);
+      if (poClass) inheritedClassification = poClass as Record<string, unknown>;
+    }
+    const inherit = (field: 'projectId' | 'departmentId' | 'workLocationId' | 'costCentreId') => {
+      const value = inheritedClassification?.[field];
+      return value ? String(value) : null;
+    };
+    const classification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId) ?? inherit('projectId'),
+      departmentId: asId(body.departmentId) ?? inherit('departmentId'),
+      workLocationId: asId(body.workLocationId) ?? inherit('workLocationId'),
+      costCentreId: asId(body.costCentreId) ?? inherit('costCentreId'),
+    });
     const masterErrors = await resolveDmrMasters(user.companyId, computed);
     const dupErrors = Object.keys(masterErrors).length ? {} : await assertNoDuplicateDmrReceipt(user.companyId, computed, id);
     const allErrors = { ...masterErrors, ...dupErrors };

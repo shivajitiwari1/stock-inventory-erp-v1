@@ -83,36 +83,38 @@ export async function resolveEffectiveProjectId(
   return explicitProjectId ?? warehouseProjectId ?? null;
 }
 
-/** Weighted average cost for a product (company-scoped) based on on-hand inventory value. */
+/** Weighted average cost for a product (company-scoped) from REAL recorded costs.
+ *  - Posting-time unit costs recorded on stock ledger receipts, when present.
+ *  - Otherwise the product master price.
+ *  Returns null when no real cost is known - callers must treat that as Unknown, never zero. */
 export async function getWeightedAvgCost(
   conn: PoolConnection,
   companyId: string,
   productId: string
 ): Promise<number | null> {
-  // Prefer inventory avg/cost columns when present; fall back to product cost.
-  try {
-    const [invRows] = await conn.query<RowDataPacket[]>(
-      `SELECT SUM(COALESCE(availableQuantity,0)+COALESCE(reservedQuantity,0)+COALESCE(damagedQuantity,0)) AS qty,
-              SUM((COALESCE(availableQuantity,0)+COALESCE(reservedQuantity,0)+COALESCE(damagedQuantity,0)) * COALESCE(unitCost, 0)) AS value
-         FROM inventory WHERE companyId = ? AND productId = ? AND COALESCE(unitCost,0) > 0`,
-      [companyId, productId]
-    );
-    const qty = Number(invRows[0]?.qty ?? 0);
-    const value = Number(invRows[0]?.value ?? 0);
-    if (qty > 0 && value > 0) return value / qty;
-  } catch { /* column may not exist */ }
-  try {
-    const [prodRows] = await conn.query<RowDataPacket[]>(
-      'SELECT costPrice, unitCost, price FROM products WHERE id = ? AND companyId = ? LIMIT 1',
-      [productId, companyId]
-    );
-    const p = prodRows[0] as Record<string, unknown> | undefined;
-    const cost = Number(p?.costPrice ?? p?.unitCost ?? p?.price ?? 0);
-    if (Number.isFinite(cost) && cost > 0) return cost;
-  } catch { /* ignore */ }
-  return null;
+  // Costed receipts already recorded in the ledger (unitCost is only set when known).
+  const [ledgerRows] = await conn.query<RowDataPacket[]>(
+    `SELECT SUM(qtyDelta) AS qty, SUM(qtyDelta * unitCost) AS value
+       FROM stock_ledger
+      WHERE companyId = ? AND productId = ? AND qtyDelta > 0 AND unitCost IS NOT NULL`,
+    [companyId, productId]
+  );
+  const qty = Number(ledgerRows[0]?.qty ?? 0);
+  const value = Number(ledgerRows[0]?.value ?? 0);
+  if (qty > 0 && value > 0) return value / qty;
+
+  // Fallback: the product master price (a real, current master value).
+  const [prodRows] = await conn.query<RowDataPacket[]>(
+    'SELECT price FROM products WHERE id = ? AND companyId = ? LIMIT 1',
+    [productId, companyId]
+  );
+  const price = Number(prodRows[0]?.price ?? 0);
+  return Number.isFinite(price) && price > 0 ? price : null;
 }
 
+/** Update classification columns on a document.
+ *  Fails loudly: swallowing the error would abort the surrounding PostgreSQL
+ *  transaction and the COMMIT would silently discard all earlier postings. */
 export async function applyInventoryClassificationColumns(
   conn: PoolConnection,
   table: string,
@@ -125,9 +127,5 @@ export async function applyInventoryClassificationColumns(
   if (entries.length === 0) return;
   const sets = entries.map(([k]) => `${k} = ?`).join(', ');
   const params = [...entries.map(([, v]) => v ?? null), id, companyId];
-  try {
-    await conn.query(`UPDATE ${table} SET ${sets} WHERE id = ? AND companyId = ?`, params);
-  } catch {
-    // Older schemas may not have these columns yet; documented in required migrations.
-  }
+  await conn.query(`UPDATE ${table} SET ${sets} WHERE id = ? AND companyId = ?`, params);
 }

@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asNonNegativeNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
+import { validateInventoryClassification, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 /**
  * Quality Inspection against a GRN. Records inspection partitions only -
@@ -52,8 +53,26 @@ async function runPOST(request: NextRequest) {
     }
 
     const result = await withTransaction(async (conn) => {
-      const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ?', [grnId, user.companyId]);
+      const [grnRows] = await conn.query<RowDataPacket[]>(
+        'SELECT id, projectId, departmentId, workLocationId, costCentreId FROM grn_receipts WHERE id = ? AND companyId = ?',
+        [grnId, user.companyId]
+      );
       if (!grnRows[0]) throw Object.assign(new Error('Unknown GRN'), { status: 400 });
+      const grn = grnRows[0] as Record<string, unknown>;
+
+      // Explicit classification is validated; missing fields are inherited from the GRN.
+      const explicit = await validateInventoryClassification(user.companyId, {
+        projectId: asId(body.projectId),
+        departmentId: asId(body.departmentId),
+        workLocationId: asId(body.workLocationId),
+        costCentreId: asId(body.costCentreId),
+      });
+      const classification = {
+        projectId: explicit.projectId ?? (grn.projectId ? String(grn.projectId) : null),
+        departmentId: explicit.departmentId ?? (grn.departmentId ? String(grn.departmentId) : null),
+        workLocationId: explicit.workLocationId ?? (grn.workLocationId ? String(grn.workLocationId) : null),
+        costCentreId: explicit.costCentreId ?? (grn.costCentreId ? String(grn.costCentreId) : null),
+      };
 
       interface Line { grnItemId: string; productId: string; sampleQty: number | null; acceptedQty: number; rejectedQty: number; damagedQty: number; result: string | null; remarks: string | null }
       const lines: Line[] = [];
@@ -89,6 +108,7 @@ async function runPOST(request: NextRequest) {
          VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, NOW(), ?, ?, ?)`,
         [inspectionId, user.companyId, docNo, grnId, user.id, user.name, asString(body.remarks, 500), user.id, user.name]
       );
+      await applyInventoryClassificationColumns(conn, 'quality_inspections', inspectionId, user.companyId, classification);
       for (const line of lines) {
         await conn.query(
           `INSERT INTO quality_inspection_items (id, inspectionId, grnItemId, productId, sampleQty, acceptedQty, rejectedQty, damagedQty, result, remarks)

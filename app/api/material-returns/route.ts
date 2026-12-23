@@ -89,7 +89,7 @@ async function runPOST(request: NextRequest) {
       let inherited = requestedClassification;
       if (issueId) {
         const [issueRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, productId, quantity, returnedQty, warehouseId, projectId FROM stock_issues WHERE id = ? AND companyId = ? FOR UPDATE', [issueId, user.companyId]
+          'SELECT id, productId, quantity, returnedQty, warehouseId, projectId, departmentId, workLocationId, costCentreId FROM stock_issues WHERE id = ? AND companyId = ? FOR UPDATE', [issueId, user.companyId]
         );
         issue = issueRows[0];
         if (!issue) throw Object.assign(new Error('Unknown stock issue'), { status: 400 });
@@ -101,8 +101,11 @@ async function runPOST(request: NextRequest) {
         if (returnTotal > eligible + 1e-9) {
           throw Object.assign(new Error(`Return exceeds eligible quantity (${eligible})`), { status: 409 });
         }
-        // Inherit project/warehouse context from issue when not explicitly provided.
-        if (!inherited.projectId && issue.projectId) inherited = { ...inherited, projectId: String(issue.projectId) };
+        // Inherit the issue's classification for every field not explicitly provided.
+        for (const field of ['projectId', 'departmentId', 'workLocationId', 'costCentreId'] as const) {
+          const value = issue[field];
+          if (!inherited[field] && value) inherited = { ...inherited, [field]: String(value) };
+        }
       }
 
       const returnId = newId('mrtn');
