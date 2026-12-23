@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
+import { validateClassification, inheritClassification } from '@/lib/classification';
 
 async function runGET(request: NextRequest) {
   try {
@@ -71,26 +72,39 @@ async function runPOST(request: NextRequest) {
 
     const result = await withTransaction(async (conn) => {
       const prId = newId('pr');
-      const projectId = asId(body.projectId);
-      if (projectId) {
-        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
-        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
-      }
+      const q = async (sql: string, params: unknown[]) => {
+        const [rows] = await conn.query<RowDataPacket[]>(sql, params);
+        return rows as Record<string, unknown>[];
+      };
+      // Inherit classification from the linked MREQ when the PR was raised from one
+      // (explicit values on the PR always win).
+      const linkedMreqId = items.find((i) => i.mreqId)?.mreqId;
+      const parent = linkedMreqId
+        ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId, sourceWarehouseId FROM mreq_requests WHERE id = ? AND companyId = ?', [linkedMreqId, user.companyId]))[0]
+        : null;
+      const merged = inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId', 'warehouseId'], {
+        projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
+        warehouseId: body.sourceWarehouseId,
+      });
+      const classification = await validateClassification(q, user.companyId, merged);
+      const nameOf = async (table: string, id: string | null | undefined) =>
+        id ? String((await q(`SELECT name FROM ${table} WHERE id = ? AND companyId = ?`, [id, user.companyId]))[0]?.name ?? '') : '';
+      const projectName = await nameOf('projects', classification.projectId ?? undefined);
+      const departmentName = await nameOf('departments', classification.departmentId ?? undefined);
+
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'PR', fiscalYear: fiscalYearFor(), prefix: 'PR-',
       });
 
       await conn.query(
         `INSERT INTO purchase_requisitions
-           (id, companyId, docNo, requestedBy, requestedByName, projectSite, department, requiredDate, priority, purpose, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')`,
+           (id, companyId, docNo, requestedBy, requestedByName, projectSite, department, requiredDate, priority, purpose, status, projectId, departmentId, workLocationId, costCentreId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?)`,
         [prId, user.companyId, docNo, user.id, user.name,
-         asString(body.projectSite, 100), asString(body.department, 100), asDateString(body.requiredDate),
-         asString(body.priority, 10) ?? 'NORMAL', asString(body.purpose, 1000)]
+         projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100), asDateString(body.requiredDate),
+         asString(body.priority, 10) ?? 'NORMAL', asString(body.purpose, 1000),
+         classification.projectId ?? null, classification.departmentId ?? null, classification.workLocationId ?? null, classification.costCentreId ?? null]
       );
-      if (projectId) {
-        await conn.query('UPDATE purchase_requisitions SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, prId, user.companyId]);
-      }
 
       for (const item of items) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);

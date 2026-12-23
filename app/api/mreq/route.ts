@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
+import { validateClassification } from '@/lib/classification';
 
 /** List material requisitions (scoped, paginated). */
 async function runGET(request: NextRequest) {
@@ -71,11 +72,25 @@ async function runPOST(request: NextRequest) {
 
     const result = await withTransaction(async (conn) => {
       const mreqId = newId('mreq');
-      const projectId = asId(body.projectId);
-      if (projectId) {
-        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
-        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
-      }
+      const q = async (sql: string, params: unknown[]) => {
+        const [rows] = await conn.query<RowDataPacket[]>(sql, params);
+        return rows as Record<string, unknown>[];
+      };
+      // Shared classification: every id is validated against this company, and
+      // project/department consistency is enforced server-side.
+      const classification = await validateClassification(q, user.companyId, {
+        projectId: body.projectId,
+        departmentId: body.departmentId,
+        workLocationId: body.workLocationId,
+        costCentreId: body.costCentreId,
+        warehouseId: body.sourceWarehouseId,
+      });
+      const nameOf = async (table: string, id: string | null | undefined) =>
+        id ? String((await q(`SELECT name FROM ${table} WHERE id = ? AND companyId = ?`, [id, user.companyId]))[0]?.name ?? '') : '';
+      const projectName = await nameOf('projects', classification.projectId ?? undefined);
+      const departmentName = await nameOf('departments', classification.departmentId ?? undefined);
+      const costCentreName = await nameOf('cost_centres', classification.costCentreId ?? undefined);
+
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'MREQ', fiscalYear: fiscalYearFor(), prefix: 'MREQ-',
       });
@@ -83,16 +98,14 @@ async function runPOST(request: NextRequest) {
       await conn.query(
         `INSERT INTO mreq_requests
            (id, companyId, docNo, requestorId, requestorName, projectSite, department, costCentre,
-            sourceWarehouseId, requiredDate, priority, purpose, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')`,
+            sourceWarehouseId, requiredDate, priority, purpose, status, projectId, departmentId, workLocationId, costCentreId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?)`,
         [mreqId, user.companyId, docNo, user.id, user.name,
-         asString(body.projectSite, 100), asString(body.department, 100), asString(body.costCentre, 100),
-         asId(body.sourceWarehouseId), asDateString(body.requiredDate),
-         asString(body.priority, 10) ?? 'NORMAL', asString(body.purpose, 1000)]
+         projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100), costCentreName || asString(body.costCentre, 100),
+         classification.warehouseId ?? asId(body.sourceWarehouseId), asDateString(body.requiredDate),
+         asString(body.priority, 10) ?? 'NORMAL', asString(body.purpose, 1000),
+         classification.projectId ?? null, classification.departmentId ?? null, classification.workLocationId ?? null, classification.costCentreId ?? null]
       );
-      if (projectId) {
-        await conn.query('UPDATE mreq_requests SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, mreqId, user.companyId]);
-      }
 
       for (const item of items) {
         const [productRows] = await conn.query<RowDataPacket[]>(

@@ -55,7 +55,8 @@ export default function PoPage() {
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [warehouses, setWarehouses] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
-  const [form, setForm] = useState({ supplierId: '', warehouseId: '', projectSite: '', orderDate: '', expectedDate: '', paymentTerms: '', deliveryTerms: '', remarks: '' });
+  const [lookups, setLookups] = useState<{ projects: { id: string; name: string }[]; departments: Record<string, unknown>[]; workLocations: Record<string, unknown>[]; costCentres: Record<string, unknown>[]; taxes: Record<string, unknown>[]; terms: Record<string, unknown>[] }>({ projects: [], departments: [], workLocations: [], costCentres: [], taxes: [], terms: [] });
+  const [form, setForm] = useState({ supplierId: '', warehouseId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '', taxProfileId: '', paymentTermsId: '', orderDate: '', expectedDate: '', deliveryTerms: '', remarks: '' });
   const [lines, setLines] = useState<Array<{ productId: string; orderedQty: string; rate: string; taxPercent: string }>>([{ productId: '', orderedQty: '', rate: '', taxPercent: '18' }]);
   const [saving, setSaving] = useState(false);
 
@@ -87,6 +88,20 @@ export default function PoPage() {
     Promise.all([fetchLookup<Option>('/api/suppliers', controller.signal), fetchLookup<Option>('/api/warehouses', controller.signal), fetchLookup<Option>('/api/products', controller.signal)])
       .then(([suppliers, warehouses, products]) => { if (!controller.signal.aborted) { setSuppliers(suppliers); setWarehouses(warehouses); setProducts(products); setLookupState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setLookupState('error'); });
+    // Classification / tax / payment-term sources (best effort).
+    Promise.allSettled([
+      fetch('/api/projects/context', { signal: controller.signal }).then(r => r.ok ? r.json() : {}),
+      fetch('/api/masters/departments', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/work-locations', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/cost_centres', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/tax-rates', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/payment-terms', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+    ]).then(([proj, dept, loc, cc, taxes, terms]) => {
+      if (controller.signal.aborted) return;
+      const list = (v: PromiseSettledResult<unknown>) => v.status === 'fulfilled' && Array.isArray(v.value) ? v.value as Record<string, unknown>[] : [];
+      const projData = proj.status === 'fulfilled' ? (proj.value as { projects?: { id: string; name: string }[] }) : {};
+      setLookups({ projects: Array.isArray(projData.projects) ? projData.projects : [], departments: list(dept), workLocations: list(loc), costCentres: list(cc), taxes: list(taxes), terms: list(terms) });
+    });
     return () => controller.abort();
   }, [showCreate, lookupRetry]);
 
@@ -245,10 +260,34 @@ export default function PoPage() {
                   <option value="">Warehouse (optional)</option>
                   {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
-                <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
                 <input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={input} />
                 <input type="date" value={form.expectedDate} onChange={(e) => setForm({ ...form, expectedDate: e.target.value })} className={input} />
-                <input placeholder="Payment terms" value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className={input} />
+                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input} aria-label="Project">
+                  <option value="">Project…</option>
+                  {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, costCentreId: '' })} className={input} aria-label="Department">
+                  <option value="">Department…</option>
+                  {lookups.departments.filter((d) => !form.projectId || !d.projectId || d.projectId === form.projectId).map((d) => <option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}
+                </select>
+                <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} className={input} aria-label="Work Location">
+                  <option value="">Work location…</option>
+                  {lookups.workLocations.filter((l) => !form.projectId || l.projectId === form.projectId).map((l) => <option key={String(l.id)} value={String(l.id)}>{String(l.name)}</option>)}
+                </select>
+                <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} className={input} aria-label="Cost Centre">
+                  <option value="">Cost centre…</option>
+                  {lookups.costCentres
+                    .filter((cc) => (!form.projectId || !cc.projectId || cc.projectId === form.projectId) && (!form.departmentId || !cc.departmentId || cc.departmentId === form.departmentId))
+                    .map((cc) => <option key={String(cc.id)} value={String(cc.id)}>{String(cc.name)}</option>)}
+                </select>
+                <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} className={input} aria-label="Tax Configuration">
+                  <option value="">Tax configuration…</option>
+                  {lookups.taxes.map((t) => <option key={String(t.id)} value={String(t.id)}>{String(t.name)} ({String(t.ratePercent)}%)</option>)}
+                </select>
+                <select value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} className={input} aria-label="Payment Terms">
+                  <option value="">Payment terms…</option>
+                  {lookups.terms.map((t) => <option key={String(t.id)} value={String(t.id)}>{String(t.name)} ({String(t.days ?? 0)} days)</option>)}
+                </select>
               </div>
               <div className="space-y-2">
                 <div className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">

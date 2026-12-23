@@ -40,7 +40,8 @@ export default function PrPage() {
   const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lookupRetry, setLookupRetry] = useState(0);
   const [products, setProducts] = useState<Product[]>([]);
-  const [form, setForm] = useState({ projectSite: '', department: '', requiredDate: '', priority: 'NORMAL', purpose: '' });
+  const [lookups, setLookups] = useState<{ projects: { id: string; name: string }[]; departments: Record<string, unknown>[]; workLocations: Record<string, unknown>[]; costCentres: Record<string, unknown>[] }>({ projects: [], departments: [], workLocations: [], costCentres: [] });
+  const [form, setForm] = useState({ projectId: '', departmentId: '', workLocationId: '', costCentreId: '', requiredDate: '', priority: 'NORMAL', purpose: '' });
   const [lines, setLines] = useState<Array<{ productId: string; requestedQty: string; estimatedRate: string }>>([{ productId: '', requestedQty: '', estimatedRate: '' }]);
   const [saving, setSaving] = useState(false);
 
@@ -71,6 +72,17 @@ export default function PrPage() {
     fetchLookup<Product>('/api/products', controller.signal)
       .then(products => { if (!controller.signal.aborted) { setProducts(products); setLookupState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setLookupState('error'); });
+    Promise.allSettled([
+      fetch('/api/projects/context', { signal: controller.signal }).then(r => r.ok ? r.json() : {}),
+      fetch('/api/masters/departments', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/work-locations', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/cost_centres', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+    ]).then(([proj, dept, loc, cc]) => {
+      if (controller.signal.aborted) return;
+      const list = (v: PromiseSettledResult<unknown>) => v.status === 'fulfilled' && Array.isArray(v.value) ? v.value as Record<string, unknown>[] : [];
+      const projData = proj.status === 'fulfilled' ? (proj.value as { projects?: { id: string; name: string }[] }) : {};
+      setLookups({ projects: Array.isArray(projData.projects) ? projData.projects : [], departments: list(dept), workLocations: list(loc), costCentres: list(cc) });
+    });
     return () => controller.abort();
   }, [showCreate, lookupRetry]);
 
@@ -192,8 +204,24 @@ export default function PrPage() {
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
               <div className="grid grid-cols-2 gap-3">
-                <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
-                <input placeholder="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
+                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input}>
+                  <option value="">Select project…</option>
+                  {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, costCentreId: '' })} className={input}>
+                  <option value="">Select department…</option>
+                  {lookups.departments.filter((d) => !form.projectId || !d.projectId || d.projectId === form.projectId).map((d) => <option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}
+                </select>
+                <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} className={input}>
+                  <option value="">Select work location…</option>
+                  {lookups.workLocations.filter((l) => !form.projectId || l.projectId === form.projectId).map((l) => <option key={String(l.id)} value={String(l.id)}>{String(l.name)}</option>)}
+                </select>
+                <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} className={input}>
+                  <option value="">Select cost centre…</option>
+                  {lookups.costCentres
+                    .filter((cc) => (!form.projectId || !cc.projectId || cc.projectId === form.projectId) && (!form.departmentId || !cc.departmentId || cc.departmentId === form.departmentId))
+                    .map((cc) => <option key={String(cc.id)} value={String(cc.id)}>{String(cc.name)}</option>)}
+                </select>
                 <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
                 <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
                   <option value="NORMAL">Normal</option>

@@ -6,6 +6,8 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber, asNonNegativeNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
+import { validateClassification, inheritClassification } from '@/lib/classification';
+import { paymentTermSnapshot } from '@/lib/paymentTerms';
 
 async function runGET(request: NextRequest) {
   try {
@@ -76,7 +78,7 @@ async function runPOST(request: NextRequest) {
     const result = await withTransaction(async (conn) => {
       let resolvedSupplierId = supplierId;
       let resolvedSupplierName: string | null = null;
-      let resolvedRfqId: string | null = null;
+      let resolvedRfqId: string | null = asId(body.rfqId);
       let resolvedItems = items;
       if (quotationId) {
         const [qRows] = await conn.query<RowDataPacket[]>(
@@ -146,10 +148,42 @@ async function runPOST(request: NextRequest) {
       const [supplier] = await conn.query<RowDataPacket[]>('SELECT id, name FROM suppliers WHERE id = ? AND companyId = ?', [resolvedSupplierId, user.companyId]);
       if (!supplier[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
 
-      const projectId = asId(body.projectId);
-      if (projectId) {
-        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
-        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
+      const q = async (sql: string, params: unknown[]) => {
+        const [rows] = await conn.query<RowDataPacket[]>(sql, params);
+        return rows as Record<string, unknown>[];
+      };
+      // Inherit classification from the source RFQ (explicit PO values win).
+      const parent = resolvedRfqId
+        ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId FROM rfqs WHERE id = ? AND companyId = ?', [resolvedRfqId, user.companyId]))[0]
+        : null;
+      if (resolvedRfqId && !parent) throw Object.assign(new Error('Unknown RFQ for this company'), { status: 400 });
+      const classification = await validateClassification(q, user.companyId, inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], {
+        projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
+        warehouseId: body.warehouseId,
+      }));
+      const nameOf = async (table: string, id: string | null | undefined) =>
+        id ? String((await q(`SELECT name FROM ${table} WHERE id = ? AND companyId = ?`, [id, user.companyId]))[0]?.name ?? '') : '';
+      const projectName = await nameOf('projects', classification.projectId ?? undefined);
+      const departmentName = await nameOf('departments', classification.departmentId ?? undefined);
+
+      // Tax profile snapshot (configuration, never an assumption).
+      let taxSnapshot: string | null = null;
+      if (body.taxProfileId) {
+        const [rate] = await q('SELECT * FROM tax_rates WHERE id = ? AND companyId = ?', [String(body.taxProfileId), user.companyId]);
+        if (!rate) throw Object.assign(new Error('Unknown tax profile for this company'), { status: 400 });
+        taxSnapshot = JSON.stringify({ taxRateId: rate.id, code: rate.code, name: rate.name, ratePercent: rate.ratePercent, cgstPercent: rate.cgstPercent, sgstPercent: rate.sgstPercent, igstPercent: rate.igstPercent, taxCategory: rate.taxCategory, effectiveFrom: rate.effectiveFrom, effectiveTo: rate.effectiveTo, capturedAt: new Date().toISOString() });
+      }
+      // Payment terms snapshot so later master edits never change the PO obligation.
+      let paymentTermsId: string | null = null;
+      let termSnapshot: string | null = null;
+      let paymentTermsText = asString(body.paymentTerms, 255);
+      if (body.paymentTermsId) {
+        const [term] = await q('SELECT * FROM payment_terms WHERE id = ? AND companyId = ?', [String(body.paymentTermsId), user.companyId]);
+        if (!term) throw Object.assign(new Error('Unknown payment term for this company'), { status: 400 });
+        paymentTermsId = String(term.id);
+        paymentTermsText = paymentTermsText || String(term.name ?? '');
+        const basis = asDateString(body.orderDate) ?? new Date().toISOString().slice(0, 10);
+        termSnapshot = JSON.stringify(paymentTermSnapshot(term as never, basis));
       }
 
       const poId = newId('po');
@@ -160,17 +194,17 @@ async function runPOST(request: NextRequest) {
       await conn.query(
         `INSERT INTO purchase_orders
            (id, companyId, docNo, supplierId, supplierName, rfqId, quotationId, warehouseId, projectSite, department,
-            orderDate, expectedDate, paymentTerms, deliveryTerms, status, createdBy, remarks)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
+            orderDate, expectedDate, paymentTerms, deliveryTerms, status, createdBy, remarks,
+            projectId, departmentId, workLocationId, costCentreId, taxProfileId, paymentTermsId, taxSnapshot, paymentTermSnapshot)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name, resolvedRfqId, quotationId,
-         asId(body.warehouseId), asString(body.projectSite, 100), asString(body.department, 100),
+         classification.warehouseId ?? asId(body.warehouseId), projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100),
          asDateString(body.orderDate), asDateString(body.expectedDate),
-         asString(body.paymentTerms, 255), asString(body.deliveryTerms, 255),
-         user.id, asString(body.remarks, 1000)]
+         paymentTermsText, asString(body.deliveryTerms, 255),
+         user.id, asString(body.remarks, 1000),
+         classification.projectId ?? null, classification.departmentId ?? null, classification.workLocationId ?? null, classification.costCentreId ?? null,
+         body.taxProfileId ? String(body.taxProfileId) : null, paymentTermsId, taxSnapshot, termSnapshot]
       );
-      if (projectId) {
-        await conn.query('UPDATE purchase_orders SET projectId = ? WHERE id = ? AND companyId = ?', [projectId, poId, user.companyId]);
-      }
 
       for (const item of resolvedItems) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);

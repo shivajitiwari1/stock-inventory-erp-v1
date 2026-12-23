@@ -38,7 +38,8 @@ export default function MreqPage() {
   const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lookupRetry, setLookupRetry] = useState(0);
   const [products, setProducts] = useState<Product[]>([]);
-  const [form, setForm] = useState({ projectSite: '', department: '', purpose: '', requiredDate: '' });
+  const [lookups, setLookups] = useState<{ projects: { id: string; name: string }[]; departments: Record<string, unknown>[]; workLocations: Record<string, unknown>[]; costCentres: Record<string, unknown>[]; warehouses: Record<string, unknown>[] }>({ projects: [], departments: [], workLocations: [], costCentres: [], warehouses: [] });
+  const [form, setForm] = useState({ projectId: '', departmentId: '', workLocationId: '', costCentreId: '', sourceWarehouseId: '', purpose: '', requiredDate: '' });
   const [lines, setLines] = useState<Array<{ productId: string; requestedQty: string }>>([{ productId: '', requestedQty: '' }]);
   const [saving, setSaving] = useState(false);
 
@@ -69,6 +70,19 @@ export default function MreqPage() {
     fetchLookup<Product>('/api/products', controller.signal)
       .then(products => { if (!controller.signal.aborted) { setProducts(products); setLookupState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setLookupState('error'); });
+    // Dependent-dropdown sources (best effort: a missing master must not block requisition entry).
+    Promise.allSettled([
+      fetch('/api/projects/context', { signal: controller.signal }).then(r => r.ok ? r.json() : {}),
+      fetch('/api/masters/departments', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/work-locations', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/masters/cost_centres', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+      fetch('/api/warehouses', { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+    ]).then(([proj, dept, loc, cc, wh]) => {
+      if (controller.signal.aborted) return;
+      const list = (v: PromiseSettledResult<unknown>) => v.status === 'fulfilled' && Array.isArray(v.value) ? v.value as Record<string, unknown>[] : [];
+      const projData = proj.status === 'fulfilled' ? (proj.value as { projects?: { id: string; name: string }[] }) : {};
+      setLookups({ projects: Array.isArray(projData.projects) ? projData.projects : [], departments: list(dept), workLocations: list(loc), costCentres: list(cc), warehouses: list(wh) });
+    });
     return () => controller.abort();
   }, [showCreate, lookupRetry]);
 
@@ -107,7 +121,7 @@ export default function MreqPage() {
       setMessage(`Created ${data.docNo}`);
       setShowCreate(false);
       setLines([{ productId: '', requestedQty: '' }]);
-      setForm({ projectSite: '', department: '', purpose: '', requiredDate: '' });
+      setForm({ projectId: '', departmentId: '', workLocationId: '', costCentreId: '', sourceWarehouseId: '', purpose: '', requiredDate: '' });
       fetchRows();
     } finally { setSaving(false); }
   };
@@ -192,16 +206,42 @@ export default function MreqPage() {
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
               <div className="grid grid-cols-2 gap-3">
-                <label className="erp-field"><span>Project / Site</span>
-                  <input placeholder="Project / Site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
+                <label className="erp-field"><span>Project</span>
+                  <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '', sourceWarehouseId: '' })} className={input}>
+                    <option value="">Select project…</option>
+                    {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
                 </label>
                 <label className="erp-field"><span>Department</span>
-                  <input placeholder="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={input} />
+                  <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, costCentreId: '' })} className={input}>
+                    <option value="">Select department…</option>
+                    {lookups.departments.filter((d) => !form.projectId || !d.projectId || d.projectId === form.projectId).map((d) => <option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}
+                  </select>
+                </label>
+                <label className="erp-field"><span>Work Location</span>
+                  <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} className={input}>
+                    <option value="">Select work location…</option>
+                    {lookups.workLocations.filter((l) => !form.projectId || l.projectId === form.projectId).map((l) => <option key={String(l.id)} value={String(l.id)}>{String(l.name)}</option>)}
+                  </select>
+                </label>
+                <label className="erp-field"><span>Cost Centre</span>
+                  <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} className={input}>
+                    <option value="">Select cost centre…</option>
+                    {lookups.costCentres
+                      .filter((cc) => (!form.projectId || !cc.projectId || cc.projectId === form.projectId) && (!form.departmentId || !cc.departmentId || cc.departmentId === form.departmentId))
+                      .map((cc) => <option key={String(cc.id)} value={String(cc.id)}>{String(cc.name)}</option>)}
+                  </select>
+                </label>
+                <label className="erp-field"><span>Source Warehouse</span>
+                  <select value={form.sourceWarehouseId} onChange={(e) => setForm({ ...form, sourceWarehouseId: e.target.value })} className={input}>
+                    <option value="">Select warehouse…</option>
+                    {lookups.warehouses.filter((w) => !form.projectId || !w.projectId || w.projectId === form.projectId).map((w) => <option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}
+                  </select>
                 </label>
                 <label className="erp-field"><span>Required Date</span>
                   <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
                 </label>
-                <label className="erp-field"><span>Purpose</span>
+                <label className="erp-field col-span-2"><span>Purpose</span>
                   <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={input} />
                 </label>
               </div>

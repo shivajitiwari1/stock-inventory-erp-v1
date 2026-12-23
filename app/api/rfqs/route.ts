@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
+import { validateClassification, inheritClassification } from '@/lib/classification';
 
 async function runGET(request: NextRequest) {
   try {
@@ -59,7 +60,7 @@ async function runPOST(request: NextRequest) {
       if (prId) {
         const [prRows] = await conn.query<RowDataPacket[]>('SELECT id FROM purchase_requisitions WHERE id = ? AND companyId = ?', [prId, user.companyId]);
         if (!prRows[0]) throw Object.assign(new Error('Unknown purchase requisition'), { status: 400 });
-        const [prItems] = await conn.query<RowDataPacket[]>('SELECT id, productId, approvedQty, requestedQty FROM purchase_requisition_items WHERE prId = ? AND companyId = ?', [prId, user.companyId]);
+        const [prItems] = await conn.query<RowDataPacket[]>('SELECT id, productId, approvedQty, requestedQty FROM purchase_requisition_items WHERE prId = ?', [prId]);
         // Quantity already requested from this PR on other non-cancelled RFQs
         // (linked lines, or same product for legacy lines created before linking).
         const [usedRows] = await conn.query<RowDataPacket[]>(
@@ -101,14 +102,26 @@ async function runPOST(request: NextRequest) {
       if (lines.length > 100) throw Object.assign(new Error('At most 100 lines'), { status: 400 });
 
       const rfqId = newId('rfq');
+      // Inherit classification from the linked PR (explicit RFQ values win).
+      const q = async (sql: string, params: unknown[]) => {
+        const [rows] = await conn.query<RowDataPacket[]>(sql, params);
+        return rows as Record<string, unknown>[];
+      };
+      const parent = prId
+        ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId FROM purchase_requisitions WHERE id = ? AND companyId = ?', [prId, user.companyId]))[0]
+        : null;
+      const classification = await validateClassification(q, user.companyId, inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], {
+        projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
+      }));
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'RFQ', fiscalYear: fiscalYearFor(), prefix: 'RFQ-',
       });
       await conn.query(
-        `INSERT INTO rfqs (id, companyId, docNo, prId, title, requiredDate, dueDate, terms, status, createdBy, createdByName)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
+        `INSERT INTO rfqs (id, companyId, docNo, prId, title, requiredDate, dueDate, terms, status, createdBy, createdByName, projectId, departmentId, workLocationId, costCentreId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?)`,
         [rfqId, user.companyId, docNo, prId, asString(body.title, 200), asDateString(body.requiredDate),
-         asDateString(body.dueDate), asString(body.terms, 2000), user.id, user.name]
+         asDateString(body.dueDate), asString(body.terms, 2000), user.id, user.name,
+         classification.projectId ?? null, classification.departmentId ?? null, classification.workLocationId ?? null, classification.costCentreId ?? null]
       );
 
       for (const line of lines) {
