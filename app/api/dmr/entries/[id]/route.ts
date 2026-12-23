@@ -5,6 +5,7 @@ import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { validateAndComputeDmr, DMR_EDITABLE_STATUSES } from '@/lib/dmrManual';
 import { resolveDmrMasters, assertNoDuplicateDmrReceipt, writeDmrAudit, fetchDmrProductLookup } from '@/lib/dmrEntriesDb';
+import { validateInventoryClassification, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
 import { removeObject } from '@/lib/storage';
@@ -61,6 +62,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const { errors, computed } = validateAndComputeDmr(body, productLookup);
     if (!computed) return NextResponse.json({ error: 'Validation failed', fieldErrors: errors }, { status: 400 });
 
+    const classification = await validateInventoryClassification(user.companyId, { projectId: body.projectId as string | null, departmentId: body.departmentId as string | null, workLocationId: body.workLocationId as string | null, costCentreId: body.costCentreId as string | null });
     const masterErrors = await resolveDmrMasters(user.companyId, computed);
     const dupErrors = Object.keys(masterErrors).length ? {} : await assertNoDuplicateDmrReceipt(user.companyId, computed, id);
     const allErrors = { ...masterErrors, ...dupErrors };
@@ -106,6 +108,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         );
       }
 
+      await applyInventoryClassificationColumns(conn, 'dmr_entries', id, user.companyId, { ...classification, projectId: h.projectId ?? classification.projectId });
       await writeDmrAudit(conn, {
         companyId: user.companyId, action: 'UPDATE', entityId: id, userId: user.id, userName: user.name,
         details: `DMR ${existing.docNo} updated`, ip,

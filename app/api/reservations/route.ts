@@ -1,4 +1,4 @@
-import {tenantHandler} from '@/lib/tenantHandler';
+﻿import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -6,6 +6,7 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asPositiveNumber, asDateString } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
+import { validateInventoryClassification, resolveEffectiveProjectId, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 /**
  * Stock reservations: moves quantity from AVAILABLE to RESERVED (no physical
@@ -48,7 +49,7 @@ async function runPOST(request: NextRequest) {
       return NextResponse.json({ error: 'Provide 1-50 line items' }, { status: 400 });
     }
 
-    interface Line { productId: string; warehouseId: string; quantity: number }
+    interface Line { productId: string; warehouseId: string; quantity: number; binId: string | null }
     const lines: Line[] = [];
     for (const raw of rawItems) {
       const r = raw as Record<string, unknown>;
@@ -58,14 +59,26 @@ async function runPOST(request: NextRequest) {
       if (!productId || !warehouseId || !quantity) {
         return NextResponse.json({ error: 'Each item needs productId, warehouseId and positive quantity' }, { status: 400 });
       }
-      lines.push({ productId, warehouseId, quantity });
+      lines.push({ productId, warehouseId, quantity, binId: asId(r.binId) });
     }
+
+    const classification = await validateInventoryClassification(user.companyId, {
+      projectId: asId(body.projectId),
+      departmentId: asId(body.departmentId),
+      workLocationId: asId(body.workLocationId),
+      costCentreId: asId(body.costCentreId),
+    });
 
     const result = await withTransaction(async (conn) => {
       const reservationId = newId('rsv');
       const docNo = await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'RSV', fiscalYear: fiscalYearFor(), prefix: 'RSV-',
       });
+
+      // Project attribution: explicit project first, else the first line's warehouse.
+      const [whProject] = await conn.query<RowDataPacket[]>('SELECT projectId FROM warehouses WHERE id = ? AND companyId = ?', [lines[0]?.warehouseId ?? '', user.companyId]);
+      const requestedProjectId = classification.projectId ?? (whProject[0]?.projectId ? String(whProject[0].projectId) : null);
+      const reservationProjectId = await resolveEffectiveProjectId(conn, user.companyId, lines[0].warehouseId, requestedProjectId);
 
       await conn.query(
         `INSERT INTO stock_reservations (id, companyId, docNo, referenceType, referenceId, referenceNo, projectSite, expiresAt, status, remarks, createdBy, createdByName)
@@ -76,14 +89,15 @@ async function runPOST(request: NextRequest) {
           asString(body.remarks, 500), user.id, user.name]
       );
 
-      // Project attribution: explicit project first, else the first line's warehouse.
-      const [whProject] = await conn.query<RowDataPacket[]>('SELECT projectId FROM warehouses WHERE id = ? AND companyId = ?', [lines[0]?.warehouseId ?? '', user.companyId]);
-      const reservationProjectId = (String(body.projectId ?? '') || whProject[0]?.projectId || null) as string | null;
       if (reservationProjectId) {
-        const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [reservationProjectId, user.companyId]);
-        if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });
-        await conn.query('UPDATE stock_reservations SET projectId = ? WHERE id = ? AND companyId = ?', [reservationProjectId, reservationId, user.companyId]);
+        try {
+          await conn.query('UPDATE stock_reservations SET projectId = ? WHERE id = ? AND companyId = ?', [reservationProjectId, reservationId, user.companyId]);
+        } catch { /* older schemas */ }
       }
+      await applyInventoryClassificationColumns(conn, 'stock_reservations', reservationId, user.companyId, {
+        ...classification,
+        projectId: reservationProjectId,
+      });
 
       let lineNo = 0;
       for (const line of lines) {
@@ -91,6 +105,7 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
+        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, reservationProjectId);
 
         lineNo += 1;
         const itemId = newId('rsvi');
@@ -98,6 +113,8 @@ async function runPOST(request: NextRequest) {
           companyId: user.companyId, productId: line.productId, warehouseId: line.warehouseId,
           sourceType: 'RESERVATION', sourceId: reservationId, sourceLineId: itemId,
           actorId: user.id, actorName: user.name,
+          projectId: reservationProjectId,
+          binId: line.binId,
         } as const;
         await postStockEvent(conn, { ...common, bucket: 'AVAILABLE', qtyDelta: -line.quantity, idempotencyScope: `RSV:${reservationId}:${lineNo}:A` });
         await postStockEvent(conn, { ...common, bucket: 'RESERVED', qtyDelta: line.quantity, idempotencyScope: `RSV:${reservationId}:${lineNo}:R` });

@@ -11,6 +11,8 @@ export type TransferRef = {
   qty: number;
   ref: string;
   nonce?: string;
+  binId?: string | null;      // source bin (dispatch)
+  toBinId?: string | null;    // destination bin (receipt)
 };
 
 /**
@@ -35,11 +37,11 @@ export async function applyInventory(
   const n = opts.nonce ?? '1';
 
   if (direction === 1) {
-    await postStockEvent(conn, { ...common, warehouseId: fromWhId, bucket: 'AVAILABLE', qtyDelta: -qty, sourceType: 'STN-OUT', idempotencyScope: `STN:${ref}:OUT:${n}` });
-    await postStockEvent(conn, { ...common, warehouseId: toWhId, bucket: 'AVAILABLE', qtyDelta: qty, sourceType: 'STN-IN', idempotencyScope: `STN:${ref}:IN:${n}` });
+    await postStockEvent(conn, { ...common, warehouseId: fromWhId, bucket: 'AVAILABLE', qtyDelta: -qty, sourceType: 'STN-OUT', binId: opts.binId ?? null, idempotencyScope: `STN:${ref}:OUT:${n}` });
+    await postStockEvent(conn, { ...common, warehouseId: toWhId, bucket: 'AVAILABLE', qtyDelta: qty, sourceType: 'STN-IN', binId: opts.toBinId ?? null, idempotencyScope: `STN:${ref}:IN:${n}` });
   } else {
-    await postStockEvent(conn, { ...common, warehouseId: toWhId, bucket: 'AVAILABLE', qtyDelta: -qty, sourceType: 'STN-REV-OUT', idempotencyScope: `STN:${ref}:REV-OUT:${n}` });
-    await postStockEvent(conn, { ...common, warehouseId: fromWhId, bucket: 'AVAILABLE', qtyDelta: qty, sourceType: 'STN-REV-IN', idempotencyScope: `STN:${ref}:REV-IN:${n}` });
+    await postStockEvent(conn, { ...common, warehouseId: toWhId, bucket: 'AVAILABLE', qtyDelta: -qty, sourceType: 'STN-REV-OUT', binId: opts.toBinId ?? null, idempotencyScope: `STN:${ref}:REV-OUT:${n}` });
+    await postStockEvent(conn, { ...common, warehouseId: fromWhId, bucket: 'AVAILABLE', qtyDelta: qty, sourceType: 'STN-REV-IN', binId: opts.binId ?? null, idempotencyScope: `STN:${ref}:REV-IN:${n}` });
   }
 }
 
@@ -83,6 +85,7 @@ export async function postTransferDispatch(
     qtyDelta: -qty,
     sourceType: 'STN-OUT',
     sourceId: ref,
+    binId: opts.binId ?? null,
     idempotencyScope: `STN:${ref}:OUT:DISPATCH`,
     actorId: opts.actorId ?? null,
     actorName: opts.actorName ?? null,
@@ -104,6 +107,7 @@ export async function postTransferReceipt(
     qtyDelta: qty,
     sourceType: 'STN-IN',
     sourceId: ref,
+    binId: opts.toBinId ?? null,
     idempotencyScope: `STN:${ref}:IN:${receiptSeq}`,
     actorId: opts.actorId ?? null,
     actorName: opts.actorName ?? null,
@@ -136,6 +140,7 @@ export async function reverseTransferPosting(
       bucket: 'AVAILABLE',
       qtyDelta: -state.inPosted,
       sourceType: 'STN-REV-OUT',
+      binId: opts.toBinId ?? null,
       idempotencyScope: `STN:${ref}:REV-OUT:${reverseSeq}`,
     });
     reversedIn = state.inPosted;
@@ -151,6 +156,7 @@ export async function reverseTransferPosting(
       bucket: 'AVAILABLE',
       qtyDelta: toSource,
       sourceType: 'STN-REV-IN',
+      binId: opts.binId ?? null,
       idempotencyScope: `STN:${ref}:REV-IN:${reverseSeq}`,
     });
   }
