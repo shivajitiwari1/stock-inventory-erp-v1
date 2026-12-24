@@ -76,7 +76,6 @@ const dataPages = [
   "app/admin/sequences/page.tsx",
   "app/audit-logs/page.tsx",
   "app/quotation-comparison/page.tsx",
-  "app/upload-receipt/page.tsx",
   "app/approval-config/page.tsx"
 ];
 for (const path of dataPages) {
@@ -98,4 +97,10 @@ test('a failed list response releases the loader and provides a retry instead of
   }
   assert.match(read('components/PageLoader.tsx'), /role="alert"/);
   assert.match(read('components/PageLoader.tsx'), /window.location.reload\(\)/);
+});
+
+test('removed physical receipt route preserves safe GRN redirect and shows page loader', () => {
+  const source = read('app/upload-receipt/page.tsx');
+  assert.match(source, /router\.replace\('\/grn'\)/);
+  assert.match(source, /return <PageLoader/);
 });

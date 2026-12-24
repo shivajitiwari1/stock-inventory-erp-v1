@@ -5,7 +5,11 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-const asModule=src=>import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(src,{mode:'transform'})).toString('base64'));
+const moduleURL=src=>'data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(src,{mode:'transform'})).toString('base64');
+const asModule=src=>import(moduleURL(src));
+const realModulesURL=moduleURL(read('lib/modules.ts')
+ .replace("'./menu'",JSON.stringify(moduleURL(read('lib/menu.ts'))))
+ .replace("'./routePermissions'",JSON.stringify(moduleURL(read('lib/routePermissions.ts')))));
 const mock={calls:[],rows:[]};
 globalThis[Symbol.for('erp.read.auth.test')]=mock;
 const raw='a'.repeat(64),digest=createHash('sha256').update(raw).digest('hex');
@@ -20,7 +24,7 @@ const impl=read('lib/session.ts')
  const check=(condition,message='Forbidden',status=403)=>{if(!condition)throw Object.assign(Error(message),{status})};
  const assertTenantMarker=(id,ns,m)=>{if(m?.tenant!==id||m?.namespace!==ns||Number(m?.schemaVersion)!==23)throw Error('Tenant unavailable')};
  `)
- .replace("import {effective} from './modules'",read('lib/modules.ts').replaceAll('export ',''));
+ .replace("import {effective,effectiveSubmodules} from './modules'", 'import {effective,effectiveSubmodules} from '+JSON.stringify(realModulesURL));
 const {tenantActor,readTenantSessionSQL,readTenantMemberSQL,csrf}=await asModule(impl);
 const {rewrite}=await asModule(read('lib/sql/rewrite.ts').replace("import catalog from './catalog.json';","const catalog="+read('lib/sql/catalog.json')+';'));
 const auth=(x={})=>({session_actor:'user-a',session_version:5,needs_touch:false,id:'co-a',namespace:'tenant_a',name:'A',code:'A',status:'ACTIVE',plan:'starter',subscription:'ACTIVE',epoch:2,terms:JSON.stringify({modulesJson:'["mreq","po","grn","suppliers","pr"]'}),module_overrides:'[]',disabled_policies:'[]',...x});

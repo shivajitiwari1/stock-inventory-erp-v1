@@ -609,7 +609,7 @@ export default function DmrRegisterPage() {
     ? <p className="text-[11px] text-red-600 mt-1">{fieldErrors[key]}</p>
     : null;
 
-  if (initialLoading && tab === 'entries') return <PageLoader />;
+  if (initialLoading) return <PageLoader />;
 
   return (
     <div className="space-y-4">

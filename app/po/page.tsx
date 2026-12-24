@@ -45,7 +45,7 @@ export default function PoPage() {
   const [loading, setLoading] = useState(true);
   const initialLoading = useInitialPageLoading(loading);
   const [pageLoadError, setPageLoadError] = useState(false);
-  const [sortKey, setSortKey] = useState('');
+  const [sortKey, setSortKey] = useState<keyof PoRow | 'invoice' | ''>('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [detail, setDetail] = useState<PoDetail | null>(null);
   const [message, setMessage] = useState('');
@@ -77,8 +77,7 @@ export default function PoPage() {
 
   useEffect(() => {
     // Initial list and non-search navigation start immediately.
-    if (!search.trim()) { void fetchRows(); return; }
-    const t = setTimeout(fetchRows, 250);
+    const t = setTimeout(fetchRows, search.trim() ? 250 : 0);
     return () => clearTimeout(t);
   }, [fetchRows, search]);
 
@@ -145,7 +144,7 @@ export default function PoPage() {
 
   const pages = Math.max(1, Math.ceil(total / 20));
 
-  const toggleSort = (key: string) => {
+  const toggleSort = (key: keyof PoRow | 'invoice') => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
     else { setSortKey(key); setSortDir('asc'); }
   };
@@ -153,7 +152,7 @@ export default function PoPage() {
     if (!sortKey) return rows;
     const key = sortKey === 'invoice' ? 'docNo' : sortKey;
     return [...rows].sort((a, b) => {
-      const av = (a as any)[key], bv = (b as any)[key];
+      const av = a[key], bv = b[key];
       const an = Number(av), bn = Number(bv);
       const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
       const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });

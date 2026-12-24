@@ -21,7 +21,7 @@ const sessionSource = read('lib/session.ts')
     const tenantDB=()=>{throw Error('Unexpected tenant database call')};const pool=tenantDB;const assertTenantMarker=tenantDB;
     const check=(condition,message='Forbidden',status=403)=>{if(!condition)throw Object.assign(Error(message),{status})};
   `)
-  .replace("import {effective} from './modules'", 'const effective=(included,overrides,blocked)=>included.filter(x=>overrides[x]!==false&&!blocked.includes(x))');
+  .replace("import {effective,effectiveSubmodules} from './modules'", 'const effective=(included,overrides,blocked)=>included.filter(x=>overrides[x]!==false&&!blocked.includes(x));const effectiveSubmodules=()=>[]');
 const { session, entitlements } = await asModule(sessionSource);
 const raw = 'a'.repeat(64);
 const digest = createHash('sha256').update(raw).digest('hex');

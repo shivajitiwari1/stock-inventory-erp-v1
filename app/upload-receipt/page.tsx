@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import PageLoader from '@/components/PageLoader';
 
 /**
  * Standalone Upload Physical Receipt was removed from navigation.
@@ -11,9 +12,5 @@ import { useRouter } from 'next/navigation';
 export default function UploadReceiptPage() {
   const router = useRouter();
   useEffect(() => { router.replace('/grn'); }, [router]);
-  return (
-    <div className="p-6 text-sm text-gray-600 dark:text-slate-400">
-      Upload Physical Receipt has moved. Redirecting to GRN...
-    </div>
-  );
+  return <PageLoader />;
 }
