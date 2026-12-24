@@ -80,10 +80,12 @@ async function runPOST(request: NextRequest) {
       let issue: RowDataPacket | undefined;
       if (issueId) {
         const [issueRows] = await conn.query<RowDataPacket[]>(
-          'SELECT id, productId, quantity, returnedQty FROM stock_issues WHERE id = ? FOR UPDATE', [issueId]
+          'SELECT id, productId, quantity, returnedQty, status FROM stock_issues WHERE id = ? AND companyId = ? FOR UPDATE', [issueId, user.companyId]
         );
         issue = issueRows[0];
         if (!issue) throw Object.assign(new Error('Unknown stock issue'), { status: 400 });
+        if (!['Issued', 'Partially Returned'].includes(String(issue.status))) throw Object.assign(new Error('Linked material issue is not eligible for return'), { status: 409 });
+        if (lines.some(line => !Number.isInteger(line.quantity))) throw Object.assign(new Error('A return linked to this material issue requires whole-number quantities'), { status: 400 });
         const returnTotal = lines.reduce((s, l) => l.productId === issue!.productId ? s + l.quantity : s, 0);
         if (lines.some((l) => l.productId !== issue!.productId)) {
           throw Object.assign(new Error('Return lines must match the linked issue product'), { status: 400 });
@@ -135,8 +137,8 @@ async function runPOST(request: NextRequest) {
         const nextReturned = Number(issue.returnedQty ?? 0) + returnTotal;
         const nextStatus = nextReturned + 1e-9 >= Number(issue.quantity) ? 'Fully Returned' : 'Partially Returned';
         await conn.query(
-          'UPDATE stock_issues SET returnedQty = ?, status = ?, updatedAt = ? WHERE id = ?',
-          [nextReturned, nextStatus, new Date().toISOString(), issueId]
+          'UPDATE stock_issues SET returnedQty = ?, status = ?, updatedAt = ? WHERE id = ? AND companyId = ?',
+          [nextReturned, nextStatus, new Date().toISOString(), issueId, user.companyId]
         );
       }
 

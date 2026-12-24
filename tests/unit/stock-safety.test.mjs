@@ -68,3 +68,34 @@ test('legacy stock-management screen links to authorized adjustment and displays
  assert.doesNotMatch(src,/method: 'PUT'/);
  assert.match(src,/Number\(item.availableQuantity/);
 });
+
+test('posted material issues cannot be edited or deleted via legacy routes', async()=>{
+ const api=load('app/api/stock-issues/[id]/route.ts');
+ for(const action of [api.PUT,api.DELETE]){
+  const res=await action({},context);
+  assert.equal(res.status,405);
+  assert.match(await res.text(),/Material Return/);
+ }
+});
+test('new material issues require project and date, whole quantities and no pre-existing return', async()=>{
+ const api=load('app/api/stock-issues/route.ts',{
+  '@/services/stockService':{postStockEvent:async()=>{throw Error('Unexpected write')}},
+  '@/lib/validation':{
+   asId:v=>typeof v==='string'&&v?v:null,asString:v=>typeof v==='string'&&v?v:null,
+   asPositiveNumber:v=>Number(v)>0?Number(v):null,asNonNegativeNumber:v=>Number(v)>=0?Number(v):null,
+   asDateString:v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null
+  },
+ });
+ const base={productId:'p1',warehouseId:'w1',projectId:'pr1',contractorId:'c1',quantity:2,issueDate:'2026-12-24'};
+ for(const changes of [{projectId:null},{issueDate:null},{quantity:1.5},{status:'Fully Returned'},{returnedQty:1}]){
+  const res=await api.POST({json:async()=>({...base,...changes})});
+  assert.equal(res.status,400);
+ }
+});
+test('material issue list consumes pagination and shows warehouse and project',()=>{
+ const page=read('app/stock-issues/page.tsx');
+ assert.match(page,/Array\.isArray\(data\.rows\)/);
+ assert.match(page,/Project Name/);
+ assert.match(page,/Warehouse/);
+ assert.doesNotMatch(page,/method:\s*['"]DELETE|method:\s*['"]PUT/);
+});

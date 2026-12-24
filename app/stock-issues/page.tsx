@@ -1,462 +1,136 @@
 'use client';
-import PageLoader from '@/components/PageLoader';
 
+import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 import { useEffect, useState } from 'react';
-import { FiPlus, FiEdit, FiTrash2, FiSearch, FiFilter, FiX, FiLoader } from 'react-icons/fi';
+import Link from 'next/link';
+import { FiPlus, FiSearch, FiX } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
 interface StockIssue {
-  id: string;
-  productId: string;
-  productName: string;
-  quantity: number;
-  returnedQty?: number;
-  unit: string;
-  warehouseId: string;
-  contractorId: string;
-  contractorName: string;
-  issueDate: string;
-  status: string;
-  purpose: string | null;
-  notes: string | null;
-  createdAt: string;
+  id: string; productId: string; productName: string; quantity: number | string;
+  returnedQty?: number | string; unit: string; warehouseId: string; warehouseName?: string;
+  projectId?: string; projectName?: string; contractorName: string; issueDate: string;
+  status: string; purpose: string | null; notes: string | null;
 }
-
-interface Product { id: string; name: string; unitType?: string; price?: number; }
-interface Contractor { id: string; name: string; role: string; }
-interface Warehouse { id: string; name: string; status?: string; }
-
-const STATUSES = ['Issued', 'Partially Returned', 'Fully Returned', 'Completed', 'Damaged', 'Lost'] as const;
-
-const statusBadge = (status: string) => {
-  const map: Record<string, string> = {
-    'Issued': 'bg-green-100 text-green-700',
-    'Partially Returned': 'bg-yellow-100 text-yellow-700',
-    'Fully Returned': 'bg-blue-100 text-blue-700',
-    'Completed': 'bg-purple-600 text-white',
-    'Damaged': 'bg-red-100 text-red-700',
-    'Lost': 'bg-red-600 text-white',
-  };
-  return map[status] || 'bg-gray-100 text-gray-600';
-};
-
-const CACHE_KEY = 'erp-stock-issues-v2';
-
-function writeCache<T>(list: T[]) {
-  try { void list; } catch {}
-}
+interface Product { id: string; name: string; unitType?: string }
+interface Contractor { id: string; name: string; role: string; status?: string }
+interface Warehouse { id: string; name: string; status?: string; projectId?: string; shared?: number | string | boolean }
+interface Project { id: string; name: string; status: string }
+const STATUSES = ['Issued', 'Partially Returned', 'Fully Returned', 'Completed', 'Damaged', 'Lost'];
+const input = 'w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 px-3 py-2.5 text-sm';
+const label = 'block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1';
+const primary = 'bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-semibold';
+const pagesize = 20;
+const emptyForm = () => ({productId:'', projectId:'', warehouseId:'', contractorId:'', quantity:'', issueDate:new Date().toISOString().slice(0,10), gatePass:'', notes:''});
 
 export default function StockIssuesPage() {
-  const [issues, setIssues] = useState<StockIssue[]>([]);
+  const {canDo, user} = useAuth();
+  const [rows, setRows] = useState<StockIssue[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [loading, setLoading] = useState(true);
+  const initialLoading = useInitialPageLoading(loading);
+  const [error, setError] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [mastersLoading, setMastersLoading] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [contractors, setContractors] = useState<Contractor[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editing, setEditing] = useState<StockIssue | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sortKey, setSortKey] = useState('');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const { canDo } = useAuth();
-
-  const handleSort = (key: string) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir('asc'); }
-  };
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [form, setForm] = useState(emptyForm);
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const allowedReturn = user?.modules?.includes('mrtn') && canDo('stock-issues','add') && canDo('stock-issues','post');
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/stock-issues').then(r => r.json()),
-      fetch('/api/products').then(r => r.json()),
-      fetch('/api/contractors').then(r => r.json()),
-      fetch('/api/warehouses').then(r => r.json()),
-    ]).then(([iss, prods, cons, whs]) => {
-      const list = Array.isArray(iss) ? iss : [];
-      setIssues(list);
-      writeCache(list);
-      setProducts(Array.isArray(prods) ? prods : []);
-      setContractors(Array.isArray(cons) ? cons : []);
-      setWarehouses(Array.isArray(whs) ? whs : []);
-    }).catch(err => console.error('Failed to load data:', err))
-      .finally(() => setLoading(false));
-  }, []);
+    const ac = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true); setError(false);
+      try {
+        const params = new URLSearchParams({page:String(page), pageSize:String(pagesize),search,status});
+        const res = await fetch('/api/stock-issues?'+params,{signal:ac.signal});
+        if (!res.ok) throw new Error('Unable to load material issues');
+        const data = await res.json();
+        if (!Array.isArray(data.rows)) throw new Error('Unexpected response');
+        if (!ac.signal.aborted) {setRows(data.rows);setTotal(Number(data.total ?? 0));}
+      } catch {if (!ac.signal.aborted) setError(true);}
+      finally {if (!ac.signal.aborted) setLoading(false);}
+    },search ? 250 : 0);
+    return () => {clearTimeout(timer);ac.abort();};
+  },[page,search,status,refresh]);
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this stock issue record?')) return;
-    setError(null);
-    setDeletingId(id);
-    const previous = issues;
-    const updated = issues.filter(i => i.id !== id);
-    setIssues(updated);
-    writeCache(updated);
+  async function openCreate() {
+    setForm(emptyForm());setOpen(true);setMastersLoading(true);setSaveError('');
     try {
-      const res = await fetch(`/api/stock-issues/${id}`, { method: 'DELETE' });
-      if (!res.ok && res.status !== 404) throw new Error(`${res.status}`);
-    } catch {
-      setIssues(previous);
-      writeCache(previous);
-      setError('Failed to delete. Please try again.');
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const filtered = issues
-    .filter(i => {
-      const matchSearch = (i.productName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (i.contractorName || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = statusFilter ? i.status === statusFilter : true;
-      return matchSearch && matchStatus;
-    })
-    .sort((a, b) => {
-      if (!sortKey) return 0;
-      const av = (a as any)[sortKey], bv = (b as any)[sortKey];
-      const an = Number(av), bn = Number(bv);
-      const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
-      const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-
-  if (loading) return <PageLoader />;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="erp-page-title">Stock Issues</h1>
-          <p className="mt-2 text-gray-600 dark:text-slate-400">Track materials issued to contractors and workers on site.</p>
-        </div>
-        {canDo('stock-issues', 'add') && (
-          <button
-            onClick={() => { setEditing(null); setShowModal(true); }}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center space-x-2 shrink-0"
-          >
-            <FiPlus className="w-4 h-4" />
-            <span>Issue Stock</span>
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
-            <FiX className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-md p-6">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <FiSearch className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Search by item or contractor..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-            />
-          </div>
-          <div className="relative">
-            <FiFilter className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
-            <select
-              value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-            >
-              <option value="">All Statuses</option>
-              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl bg-white dark:bg-slate-800 shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-            <thead className="bg-gray-50 dark:bg-slate-700">
-              <tr>
-                <th onClick={() => handleSort('id')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">MI No. {sortKey === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('productName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Item {sortKey === 'productName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('quantity')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Qty {sortKey === 'quantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('contractorName')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden sm:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Contractor / Worker {sortKey === 'contractorName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('purpose')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Gate Pass {sortKey === 'purpose' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('issueDate')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide hidden md:table-cell cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Issue Date {sortKey === 'issueDate' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('status')} className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-slate-600">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide sticky right-0 bg-gray-50 dark:bg-slate-700 z-10">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
-              {filtered.length === 0 && (
-                <tr><td colSpan={8} className="px-6 py-10 text-center text-gray-400">No stock issues found.</td></tr>
-              )}
-              {filtered.map(issue => (
-                <tr key={issue.id} className="group hover:bg-gray-50 dark:hover:bg-slate-700">
-                  <td className="px-6 py-4 text-xs font-mono text-gray-500 dark:text-slate-400 hidden sm:table-cell">{issue.id}</td>
-                  <td className="px-6 py-4">
-                    <div className="text-sm font-medium text-gray-900 dark:text-slate-100">{issue.productName}</div>
-                    {issue.notes && (
-                      <div className="text-xs text-gray-400 mt-0.5">GST: {issue.notes}</div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400">{issue.quantity} {issue.unit}</td>
-                  <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400 hidden sm:table-cell">{issue.contractorName}</td>
-                  <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400 hidden md:table-cell">{issue.purpose || '—'}</td>
-                  <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400 hidden md:table-cell">
-                    {new Date(issue.issueDate).toLocaleDateString('en-IN')}
-                  </td>
-                  <td className="px-6 py-4 text-sm">
-                    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusBadge(issue.status)}`}>{issue.status}</span>
-                  </td>
-                  <td className="px-6 py-4 text-sm space-x-2 sticky right-0 bg-white dark:bg-slate-800 group-hover:bg-gray-50 dark:group-hover:bg-slate-700 z-10">
-                    {canDo('stock-issues', 'edit') && (
-                      <button onClick={() => { setEditing(issue); setShowModal(true); }} className="text-blue-600 hover:text-blue-800 inline-block">
-                        <FiEdit className="w-4 h-4" />
-                      </button>
-                    )}
-                    {canDo('stock-issues', 'delete') && (
-                      <button
-                        onClick={() => handleDelete(issue.id)}
-                        disabled={!!deletingId}
-                        className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed inline-block"
-                      >
-                        {deletingId === issue.id
-                          ? <FiLoader className="w-4 h-4 animate-spin" />
-                          : <FiTrash2 className="w-4 h-4" />}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {showModal && (
-        <StockIssueModal
-          issue={editing}
-          products={products}
-          contractors={contractors}
-          warehouses={warehouses}
-          onClose={() => { setShowModal(false); setEditing(null); }}
-          onSave={saved => {
-            setIssues(prev => {
-              const updated = editing
-                ? prev.map(i => i.id === saved.id ? saved : i)
-                : [...prev, saved];
-              writeCache(updated);
-              return updated;
-            });
-            setShowModal(false);
-            setEditing(null);
-          }}
-        />
-      )}
+      const responses = await Promise.all(['/api/products','/api/contractors','/api/warehouses','/api/projects/context'].map(path=>fetch(path)));
+      if(responses.some(r=>!r.ok)) throw new Error('Could not load master data');
+      const [p,c,w,pr]=await Promise.all(responses.map(r=>r.json()));
+      if(!Array.isArray(p)||!Array.isArray(c)||!Array.isArray(w)||!Array.isArray(pr.projects)) throw new Error('Invalid master data response');
+      setProducts(p);setContractors(c);setWarehouses(w);
+      const active:Project[]=pr.projects.filter((x:Project)=>x.status==='ACTIVE');
+      setProjects(active);
+      if(active.length===1) setForm(f=>({...f,projectId:active[0].id}));
+    } catch {setSaveError('Unable to load master data. Close and try again.');}
+    finally {setMastersLoading(false);}
+  }
+  async function save(e:React.FormEvent) {
+    e.preventDefault();setSaving(true);setSaveError('');
+    try {
+      const res=await fetch('/api/stock-issues',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,quantity:Number(form.quantity)})});
+      const data=await res.json();
+      if(!res.ok){setSaveError(data.error || 'Could not post material issue');return;}
+      setOpen(false);setSearch('');setStatus('');setPage(1);setRefresh(n=>n+1);
+    } catch {setSaveError('Network error. Please try again.');}
+    finally {setSaving(false);}
+  }
+  const pages=Math.max(1,Math.ceil(total/pagesize));
+  if(initialLoading) return <PageLoader />;
+  if(error) return <PageLoadError />;
+  return <div className="space-y-5">
+    <div className="flex flex-wrap gap-3 items-center justify-between">
+      <div><h1 className="erp-page-title">Material Issues (MIS)</h1><p className="text-sm text-gray-500 dark:text-slate-400">Posted issues are permanent stock records. Record returns through Material Return Notes.</p></div>
+      {canDo('stock-issues','add') && canDo('stock-issues','post') && <button className={primary+' flex items-center gap-2'} onClick={openCreate}><FiPlus/> Issue Material</button>}
     </div>
-  );
-}
-
-function StockIssueModal({ issue, products, contractors, warehouses, onClose, onSave }: {
-  issue: StockIssue | null;
-  products: Product[];
-  contractors: Contractor[];
-  warehouses: Warehouse[];
-  onClose: () => void;
-  onSave: (i: StockIssue) => void;
-}) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [form, setForm] = useState({
-    productId: issue?.productId || '',
-    productName: issue?.productName || '',
-    quantity: issue?.quantity?.toString() || '',
-    returnedQty: issue?.returnedQty?.toString() || '',
-    unit: issue?.unit || '',
-    warehouseId: issue?.warehouseId || '',
-    contractorId: issue?.contractorId || '',
-    contractorName: issue?.contractorName || '',
-    issueDate: issue?.issueDate?.slice(0, 10) || today,
-    status: issue?.status || 'Issued',
-    gstNumber: issue?.notes || '',
-    gatePass: issue?.purpose || '',
-  });
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  const [unitPrice, setUnitPrice] = useState<number>(0);
-
-  const totalPrice = unitPrice > 0 && form.quantity ? unitPrice * Number(form.quantity) : 0;
-
-  const setProduct = (id: string) => {
-    const p = products.find(p => p.id === id);
-    setUnitPrice(p?.price || 0);
-    setForm(f => ({ ...f, productId: id, productName: p?.name || '', unit: p?.unitType || f.unit }));
-  };
-
-  const setContractor = (id: string) => {
-    const c = contractors.find(c => c.id === id);
-    setForm(f => ({ ...f, contractorId: id, contractorName: c?.name || '' }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaveError('');
-    setSaving(true);
-    try {
-      const url = issue ? `/api/stock-issues/${issue.id}` : '/api/stock-issues';
-      const method = issue ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          quantity: Number(form.quantity),
-          returnedQty: Number(form.returnedQty) || 0,
-          notes: form.gstNumber || null,
-          gatePass: form.gatePass || null,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setSaveError(err.error || 'Failed to save. Please try again.');
-        return;
-      }
-      onSave(await res.json());
-    } catch {
-      setSaveError('Network error. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const inputCls = "w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 text-sm";
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{issue ? 'Edit' : 'Issue'} Stock</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
-            <FiX className="w-5 h-5" />
-          </button>
-        </div>
-
-        {saveError && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm">{saveError}</div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-
-          {/* MI Number — read-only for edits, auto-generated label for new */}
-          <div className="bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600 rounded-lg px-4 py-2.5 flex items-center justify-between">
-            <span className="text-sm text-gray-500 dark:text-slate-400 font-medium">MI Number</span>
-            <span className="text-sm font-mono font-semibold text-gray-700 dark:text-slate-200">
-              {issue ? issue.id : 'Auto-generated on save'}
-            </span>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Item *</label>
-            <select value={form.productId} onChange={e => setProduct(e.target.value)} required className={inputCls}>
-              <option value="">Select Item</option>
-              {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </div>
-
-          {totalPrice > 0 && (
-            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg px-4 py-2.5 flex items-center justify-between">
-              <span className="text-sm text-blue-700 dark:text-blue-300 font-medium">Total Price</span>
-              <span className="text-base font-bold text-blue-800 dark:text-blue-200">₹{totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Warehouse *</label>
-            <select value={form.warehouseId} onChange={e => setForm({ ...form, warehouseId: e.target.value })} required className={inputCls}>
-              <option value="">Select Warehouse</option>
-              {warehouses.filter(w => w.status !== 'ARCHIVED').map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Quantity *</label>
-              <input type="number" min="1" value={form.quantity}
-                onChange={e => setForm({ ...form, quantity: e.target.value })}
-                required className={inputCls} placeholder="e.g. 10" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Unit</label>
-              <input type="text" value={form.unit}
-                onChange={e => setForm({ ...form, unit: e.target.value })}
-                className={inputCls} placeholder="e.g. Bags" />
-            </div>
-          </div>
-
-          {form.status === 'Partially Returned' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                Returned Quantity *
-                <span className="ml-1 text-xs text-gray-400 font-normal">(items returned to stock)</span>
-              </label>
-              <input type="number" min="1" max={form.quantity || undefined} value={form.returnedQty}
-                onChange={e => setForm({ ...form, returnedQty: e.target.value })}
-                required className={inputCls} placeholder="e.g. 3" />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Contractor / Worker *</label>
-            <select value={form.contractorId} onChange={e => setContractor(e.target.value)} required className={inputCls}>
-              <option value="">Select Contractor / Worker</option>
-              {contractors.map(c => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Issue Date *</label>
-            <input type="date" value={form.issueDate}
-              onChange={e => setForm({ ...form, issueDate: e.target.value })}
-              required className={inputCls} />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">GST Number <span className="text-gray-400 text-xs font-normal">(optional)</span></label>
-              <input type="text" value={form.gstNumber}
-                onChange={e => setForm({ ...form, gstNumber: e.target.value.toUpperCase() })}
-                className={inputCls} placeholder="e.g. 27AAPFU0939F1ZV" maxLength={15} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Gate Pass <span className="text-gray-400 text-xs font-normal">(optional)</span></label>
-              <input type="text" value={form.gatePass}
-                onChange={e => setForm({ ...form, gatePass: e.target.value })}
-                className={inputCls} placeholder="e.g. GP-2026-001" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status *</label>
-            <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} className={inputCls}>
-              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-
-          <div className="flex space-x-3 pt-2">
-            <button type="submit" disabled={saving}
-              className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {saving ? 'Saving...' : issue ? 'Update' : 'Issue Stock'}
-            </button>
-            <button type="button" onClick={onClose}
-              className="flex-1 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600">
-              Cancel
-            </button>
-          </div>
-        </form>
+    <div className="flex flex-wrap gap-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-4">
+      <div className="relative flex-1 min-w-[200px]"><FiSearch className="absolute left-3 top-3 text-gray-400"/><input aria-label="Search material issues" className={input+' pl-9'} value={search} placeholder="Search item, issue number or contractor…" onChange={e=>{setPage(1);setSearch(e.target.value);}}/></div>
+      <select aria-label="Issue status" className={input+' sm:w-52'} value={status} onChange={e=>{setPage(1);setStatus(e.target.value);}}><option value="">All statuses</option>{STATUSES.map(s=><option key={s}>{s}</option>)}</select>
+    </div>
+    <div className="rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 overflow-hidden">
+      <div className="overflow-x-auto"><table className="w-full text-sm text-left">
+        <thead className="bg-gray-50 dark:bg-slate-700 text-xs text-gray-600 dark:text-slate-300"><tr>{['Issue Number','Project Name','Warehouse','Material','Issued Quantity','Returned Quantity','Contractor / Worker','Issue Date','Status','Gate Pass'].map(h=><th key={h} className="px-4 py-3 whitespace-nowrap">{h}</th>)}</tr></thead>
+        <tbody className="divide-y divide-gray-100 dark:divide-slate-700 text-gray-800 dark:text-slate-200">
+          {loading?<tr><td colSpan={10} className="p-8 text-center">Loading material issues…</td></tr>:!rows.length?<tr><td colSpan={10} className="p-8 text-center">No material issues found.</td></tr>:rows.map(r=><tr key={r.id}>
+            <td className="px-4 py-3 font-mono text-xs">{r.id}</td><td className="px-4 py-3">{r.projectName||'Unassigned'}</td><td className="px-4 py-3">{r.warehouseName||r.warehouseId}</td><td className="px-4 py-3 font-medium">{r.productName}</td><td className="px-4 py-3">{r.quantity} {r.unit}</td><td className="px-4 py-3">{r.returnedQty??0} {r.unit}</td><td className="px-4 py-3">{r.contractorName}</td><td className="px-4 py-3">{r.issueDate?.slice(0,10)||'—'}</td><td className="px-4 py-3">{r.status}</td><td className="px-4 py-3">{r.purpose||'—'}</td>
+          </tr>)}
+        </tbody>
+      </table></div>
+      <div className="flex items-center justify-between flex-wrap gap-3 border-t border-gray-200 dark:border-slate-700 p-3 text-sm text-gray-600 dark:text-slate-300">
+        <span>Page {page} of {pages} · {total} records</span><div className="flex gap-2">
+        {allowedReturn&&<Link href="/material-return" className="px-3 py-1.5 text-blue-500 font-semibold">Material Returns</Link>}
+        <button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)} className="px-3 py-1.5 rounded border border-gray-300 dark:border-slate-600 disabled:opacity-40">Previous</button>
+        <button disabled={page>=pages||loading} onClick={()=>setPage(p=>p+1)} className="px-3 py-1.5 rounded border border-gray-300 dark:border-slate-600 disabled:opacity-40">Next</button></div>
       </div>
     </div>
-  );
+    {open&&<div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mis-title">
+      <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-5"><h2 id="mis-title" className="text-xl font-semibold text-gray-900 dark:text-slate-100">New Material Issue</h2><button aria-label="Close" onClick={()=>setOpen(false)} disabled={saving}><FiX/></button></div>
+        {saveError&&<p role="alert" className="mb-4 p-3 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded">{saveError}</p>}
+        {mastersLoading?<p className="p-6 text-center">Loading master data…</p>:<form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div><label htmlFor="mis-project" className={label}>Project Name *</label><select id="mis-project" required className={input} value={form.projectId} onChange={e=>setForm(f=>({...f,projectId:e.target.value,warehouseId:''}))}><option value="">Select project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <div><label htmlFor="mis-warehouse" className={label}>Warehouse *</label><select id="mis-warehouse" required className={input} value={form.warehouseId} onChange={e=>setForm(f=>({...f,warehouseId:e.target.value}))}><option value="">Select project warehouse</option>{warehouses.filter(w=>w.status==='ACTIVE'&&w.projectId===form.projectId&&Number(w.shared??0)!==1).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+          <div><label htmlFor="mis-product" className={label}>Material *</label><select id="mis-product" required className={input} value={form.productId} onChange={e=>setForm(f=>({...f,productId:e.target.value}))}><option value="">Select material</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <div><label htmlFor="mis-quantity" className={label}>Issue Quantity ({products.find(p=>p.id===form.productId)?.unitType||'unit'}) *</label><input id="mis-quantity" type="number" min="1" step="1" required className={input} value={form.quantity} onChange={e=>setForm(f=>({...f,quantity:e.target.value}))}/></div>
+          <div><label htmlFor="mis-contractor" className={label}>Contractor / Worker *</label><select id="mis-contractor" required className={input} value={form.contractorId} onChange={e=>setForm(f=>({...f,contractorId:e.target.value}))}><option value="">Select contractor</option>{contractors.filter(c=>!c.status||c.status==='ACTIVE').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+          <div><label htmlFor="mis-date" className={label}>Issue Date *</label><input id="mis-date" type="date" required className={input} value={form.issueDate} onChange={e=>setForm(f=>({...f,issueDate:e.target.value}))}/></div>
+          <div><label htmlFor="mis-pass" className={label}>Gate Pass Number (optional)</label><input id="mis-pass" className={input} value={form.gatePass} onChange={e=>setForm(f=>({...f,gatePass:e.target.value}))}/></div>
+          <div><label htmlFor="mis-remarks" className={label}>Remarks (optional)</label><input id="mis-remarks" className={input} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))}/></div>
+          <p className="sm:col-span-2 text-sm text-gray-500 dark:text-slate-400">Posting immediately deducts available stock. This issue form supports whole-number quantities and project-assigned warehouses. Use a Material Return Note for returned material.</p>
+          <div className="sm:col-span-2 flex justify-end gap-3"><button type="button" disabled={saving} onClick={()=>setOpen(false)} className="px-4 py-2 rounded border border-gray-300 dark:border-slate-600">Cancel</button><button type="submit" disabled={saving} className={primary}>{saving?'Posting…':'Post Material Issue'}</button></div>
+        </form>}
+      </div>
+    </div>}
+  </div>;
 }
