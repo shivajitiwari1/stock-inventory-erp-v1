@@ -8,7 +8,7 @@ import { useAuth } from '@/components/AuthContext';
 
 interface PoRow {
   id: string; docNo: string; supplierName: string; status: string; createdAt: string;
-  itemCount: number; orderedTotal: string; receivedTotal: string; projectSite: string | null;
+  itemCount: number; orderedTotal: string; receivedTotal: string; projectSite: string | null; projectName?: string | null; warehouseName?: string | null;
 }
 interface PoItem {
   id: string; productName: string; unit: string; orderedQty: string; rate: string; taxPercent: string;
@@ -197,6 +197,8 @@ export default function PoPage() {
               <tr>
                 <th onClick={() => toggleSort('docNo')} aria-sort={sortKey === 'docNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">PO No<span className="sort-ind" aria-hidden="true">{sortKey === 'docNo' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('supplierName')} aria-sort={sortKey === 'supplierName' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Supplier<span className="sort-ind" aria-hidden="true">{sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
+                <th className="px-4 py-2.5">Project Name</th>
+                <th className="px-4 py-2.5">Warehouse Name</th>
                 <th onClick={() => toggleSort('orderedTotal')} aria-sort={sortKey === 'orderedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-center">Ordered<span className="sort-ind" aria-hidden="true">{sortKey === 'orderedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('receivedTotal')} aria-sort={sortKey === 'receivedTotal' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5 text-center">Received<span className="sort-ind" aria-hidden="true">{sortKey === 'receivedTotal' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
                 <th onClick={() => toggleSort('status')} aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className="sortable px-4 py-2.5">Status<span className="sort-ind" aria-hidden="true">{sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span></th>
@@ -205,12 +207,14 @@ export default function PoPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No purchase orders yet</td></tr>
+              {loading ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">No purchase orders yet</td></tr>
                 : sortedRows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.projectName || r.projectSite || 'Not assigned'}</td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.warehouseName || 'Not assigned'}</td>
                     <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{Number(r.orderedTotal)}</td>
                     <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{Number(r.receivedTotal)}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[r.status] ?? STATUS_STYLES.DRAFT}`}>{r.status.replace(/_/g, ' ')}</span></td>
@@ -243,7 +247,7 @@ export default function PoPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Purchase Order</h2>
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
@@ -260,8 +264,8 @@ export default function PoPage() {
                   <option value="">Warehouse (optional)</option>
                   {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
-                <input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={input} />
-                <input type="date" value={form.expectedDate} onChange={(e) => setForm({ ...form, expectedDate: e.target.value })} className={input} />
+                <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Order Date<input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={input} /></label>
+                <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Expected Delivery Date<input type="date" value={form.expectedDate} onChange={(e) => setForm({ ...form, expectedDate: e.target.value })} className={input} /></label>
                 <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input} aria-label="Project">
                   <option value="">Project…</option>
                   {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

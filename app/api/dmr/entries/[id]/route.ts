@@ -8,6 +8,7 @@ import { resolveDmrMasters, assertNoDuplicateDmrReceipt, writeDmrAudit, fetchDmr
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
 import { removeObject } from '@/lib/storage';
+import { isDmrMaker } from '@/lib/dmrApproval';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -196,6 +197,9 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       const entry = rows[0] as Record<string, unknown> | undefined;
       if (!entry) throw Object.assign(new Error('Not found'), { status: 404 });
       const status = String(entry.status);
+      if ((action === 'approve' || action === 'reject') && isDmrMaker(entry, user.id)) {
+        throw Object.assign(new Error('Maker-checker: another authorized user must approve or reject this entry'), { status: 403 });
+      }
 
       if (action === 'submit') {
         if (!DMR_EDITABLE_STATUSES.has(status)) throw Object.assign(new Error(`Entry in status ${status} cannot be submitted`), { status: 409 });

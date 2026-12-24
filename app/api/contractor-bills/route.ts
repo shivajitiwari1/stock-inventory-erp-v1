@@ -10,12 +10,12 @@ async function runGET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     const rows = await d1Query<Record<string, unknown>>(
-      `SELECT b.*, w."woNo" AS woNo, p.name AS projectName
+      `SELECT b.*, w.woNo AS woNo, p.name AS projectName
          FROM contractor_bills b
-         LEFT JOIN work_orders w ON w.id = b."woId"
-         LEFT JOIN projects p ON p.id = b."projectId"
-        WHERE b."companyId" = ?
-        ORDER BY b."billDate" DESC, b."createdAt" DESC`,
+         LEFT JOIN work_orders w ON w.id = b.woId AND w.companyId = b.companyId
+         LEFT JOIN projects p ON p.id = b.projectId AND p.companyId = b.companyId
+        WHERE b.companyId = ?
+        ORDER BY b.billDate DESC, b.createdAt DESC`,
       [user.companyId]
     );
     return NextResponse.json(rows);

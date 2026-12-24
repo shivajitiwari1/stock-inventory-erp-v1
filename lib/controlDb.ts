@@ -95,7 +95,7 @@ export function context() {
   return ctx
 }
 export function audit(actor: string, action: string, companyId: string | null = null, reason = '', details: unknown = {}, outcome = 'OK', db: Pool | Connection = pool()) {
-  return query('insert into audit_logs(id,action,entityType,entityId,userId,userName,changes,timestamp,ipAddress,details,companyId) values(?,?,?,?,?,?,?,utc_timestamp(),?,?,?)', [crypto.randomUUID(), action, 'platform', null, actor, null, reason.slice(0, 500), null, JSON.stringify(details), companyId], db)
+  return query('insert into events(requestId,actor,action,companyId,reason,details,outcome) values(?,?,?,?,?,?,?)', [crypto.randomUUID(), actor, action, companyId, reason.slice(0, 500), JSON.stringify(details), outcome], db)
 }
 export class Rejection extends Error { constructor(public status: number, message: string) { super(message) } }
 export function check(condition: unknown, message = 'Forbidden', status = 403): asserts condition {

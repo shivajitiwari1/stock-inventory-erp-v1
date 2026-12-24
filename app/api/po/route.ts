@@ -23,19 +23,20 @@ async function runGET(request: NextRequest) {
     if (status) { conditions.push('p.status = ?'); params.push(status); }
     const search = asString(sp.get('search'), 100);
     if (search) {
-      conditions.push('(p.docNo LIKE ? OR p.supplierName LIKE ? OR p.projectSite LIKE ?)');
+      conditions.push('(p.docNo LIKE ? OR p.supplierName LIKE ? OR p.projectSite LIKE ? OR pr.name LIKE ? OR w.name LIKE ?)');
       const pattern = `%${search}%`;
-      params.push(pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern, pattern);
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
+    const joins = 'LEFT JOIN projects pr ON pr.id = p.projectId AND pr.companyId = p.companyId LEFT JOIN warehouses w ON w.id = p.warehouseId AND w.companyId = p.companyId';
     const [[{ total }], rows] = await Promise.all([
-      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM purchase_orders p ${where}`, params),
+      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM purchase_orders p ${joins} ${where}`, params),
       d1Query(
-      `SELECT p.*, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.poId = p.id) AS itemCount,
+      `SELECT p.*, COALESCE(pr.name,p.projectSite) AS projectName, w.name AS warehouseName, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.poId = p.id) AS itemCount,
               (SELECT COALESCE(SUM(i.orderedQty),0) FROM purchase_order_items i WHERE i.poId = p.id) AS orderedTotal,
               (SELECT COALESCE(SUM(i.receivedQty),0) FROM purchase_order_items i WHERE i.poId = p.id) AS receivedTotal
-       FROM purchase_orders p ${where} ORDER BY p.createdAt DESC LIMIT ? OFFSET ?`,
+       FROM purchase_orders p ${joins} ${where} ORDER BY p.createdAt DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
     ),
     ]);
@@ -82,7 +83,7 @@ async function runPOST(request: NextRequest) {
       let resolvedItems = items;
       if (quotationId) {
         const [qRows] = await conn.query<RowDataPacket[]>(
-          `SELECT id, supplierId, supplierName, status, rfqId FROM supplier_quotations WHERE id = ? AND companyId = ?`,
+          `SELECT id, supplierId, supplierName, status, rfqId FROM supplier_quotations WHERE id = ? AND companyId = ? FOR UPDATE`,
           [quotationId, user.companyId]
         );
         const q = qRows[0];
@@ -95,7 +96,7 @@ async function runPOST(request: NextRequest) {
         resolvedRfqId = q.rfqId ? String(q.rfqId) : null;
 
         const [qItems] = await conn.query<RowDataPacket[]>(
-          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? AND companyId = ? ORDER BY id`,
+          `SELECT qi.id, qi.productId, qi.quantity, qi.rate, qi.taxPercent FROM quotation_items qi JOIN supplier_quotations q ON q.id = qi.quotationId WHERE q.id = ? AND q.companyId = ? ORDER BY qi.id`,
           [quotationId, user.companyId]
         );
         if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
@@ -106,7 +107,7 @@ async function runPOST(request: NextRequest) {
            FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.poId
            WHERE po.companyId = ? AND po.status NOT IN ('CANCELLED', 'REJECTED')
              AND poi.quotationItemId IS NOT NULL
-             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ? AND companyId = ?)
+             AND poi.quotationItemId IN (SELECT qi.id FROM quotation_items qi JOIN supplier_quotations q ON q.id = qi.quotationId WHERE q.id = ? AND q.companyId = ?)
            GROUP BY poi.quotationItemId`,
           [user.companyId, quotationId, user.companyId]
         );
