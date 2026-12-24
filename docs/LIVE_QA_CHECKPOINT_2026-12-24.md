@@ -80,3 +80,12 @@ At owner's direction, fast-forwarded `main` from `7aae53d2` to `482749f37b1ebc57
 - Full multi-company browser E2E, independent approver workflow, OCR processing/upload and payment posting, all reports/exports, all legacy classifications, responsive design, and full security/performance acceptance remain pending. Runtime-check the second main deployment before declaring the new rules verified.
 
 - Next.js full production build: PASS (202 generated static pages; exit 0).
+
+## Round 4 — second main deployment runtime results
+
+- Production code commit `3994c085ba4a2f58e78facc15fe340ab9c7499eb`: Vercel deployment success, production environment and main branch observed.
+- 15/15 live targeted checks matched expected status. Missing warehouse and project: 400. Unassigned warehouse: 400. Correctly classified new test PO-00016: 201, Main Project / Main Warehouse, one line, verified persisted and submitted. Maker's self-approval: 403, resulting status stayed SUBMITTED.
+- Duplicate GRN PO-line and unlinked GRN PO-line attempts: 400 before receipt creation. No extra stock posted by these negative tests.
+- Independent maker/checker chain attempt: 6 checks, five successful prerequisite reads/login; temporary STAFF test user creation rejected with 409 Plan limit reached. No temporary user created; did not bypass subscription limits, change the plan, reset existing credentials, or approve own PO. End-to-end positive receipt, invoice approval and payment posting therefore still untested in this round.
+- Legacy test data repairs confirmed: Main Warehouse assigned via API, PO-00006 cancelled via standard workflow. Historical Pune Central Warehouse ownership blocked by stock/ledger history, no changes. Existing rejected/mismatched invoice records remain as negative test cases, not falsely marked matched.
+- No hard deletion, direct DB correction, real money transfer, or secret disclosure during these tests. Full browser/Super Admin positive acceptance, independent approval chain, and historical project migration remain open.
