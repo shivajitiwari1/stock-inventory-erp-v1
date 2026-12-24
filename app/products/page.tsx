@@ -5,9 +5,6 @@ import { useEffect, useState } from 'react';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiX, FiLoader, FiPackage, FiLayers } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/form';
-import { Card, CardContent, CardHeader, Badge } from '@/components/ui/card';
-import { Modal } from '@/components/ui/modal';
 import { EmptyState } from '@/components/ui/empty-state';
 
 interface Product {
@@ -26,12 +23,15 @@ interface Product {
   updatedAt: string;
 }
 
+type Inventory = { productId: string; availableQuantity: number | string };
+type Option = { id: string; name: string; status?: string; projectName?: string };
+
 export default function ProductsPage() {
   const { canDo } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
-  const [inventory, setInventory] = useState<any[]>([]);
-  const [warehouses, setWarehouses] = useState<any[]>([]);
-  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [warehouses, setWarehouses] = useState<Option[]>([]);
+  const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -54,6 +54,7 @@ export default function ProductsPage() {
         fetch('/api/warehouses'),
         fetch('/api/suppliers'),
       ]);
+      if ([prodRes, invRes, whRes, suppRes].some(r => !r.ok)) throw new Error('Failed to load product data');
       const [prodData, invData, whData, suppData] = await Promise.all([
         prodRes.json(), invRes.json(), whRes.json(), suppRes.json(),
       ]);
@@ -76,8 +77,8 @@ export default function ProductsPage() {
   }, []);
 
   const getStockStatus = (product: Product) => {
-    const rows = inventory.filter((i: any) => i.productId === product.id);
-    const available = rows.reduce((s: number, i: any) => s + (i.availableQuantity || 0), 0);
+    const rows = inventory.filter((i) => i.productId === product.id);
+    const available = rows.reduce((s, i) => s + Number(i.availableQuantity ?? 0), 0);
     if (available === 0) return 'out';
     if (product.minQuantity > 0 && available <= product.minQuantity) return 'low';
     return 'healthy';
@@ -86,7 +87,7 @@ export default function ProductsPage() {
   const stockRank: Record<string, number> = { out: 0, low: 1, healthy: 2 };
   const getSortValue = (product: Product, key: string): unknown => {
     if (key === 'stock') return stockRank[getStockStatus(product)] ?? 9;
-    return (product as any)[key];
+    return product[key as keyof Product];
   };
 
   const filteredProducts = products
@@ -111,10 +112,13 @@ export default function ProductsPage() {
     setProducts(updated);
     try {
       const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(`${res.status}`);
-    } catch {
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to delete product.');
+      }
+    } catch (error) {
       setProducts(previous);
-      setError('Failed to delete. Please try again.');
+      setError(error instanceof Error ? error.message : 'Failed to delete. Please try again.');
     } finally {
       setDeletingId(null);
     }
@@ -270,11 +274,10 @@ export default function ProductsPage() {
       </div>
 
       {(showAddModal || editingProduct) && (
-        <Modal open={showAddModal || editingProduct !== null} onClose={() => { setShowAddModal(false); setEditingProduct(null); }} title={editingProduct ? 'Edit Product' : 'Add Product'} size="lg">
           <ProductModal
             product={editingProduct}
-            warehouses={warehouses.filter((w: any) => w.status !== 'ARCHIVED')}
-            suppliers={suppliers.filter((s: any) => s.status !== 'INACTIVE')}
+            warehouses={warehouses.filter(w => w.status === 'ACTIVE')}
+            suppliers={suppliers.filter(s => s.status !== 'INACTIVE')}
             onClose={() => { setShowAddModal(false); setEditingProduct(null); }}
             onSave={saved => {
               const isNew = !editingProduct;
@@ -289,7 +292,6 @@ export default function ProductsPage() {
               setEditingProduct(null);
             }}
           />
-        </Modal>
       )}
     </div>
   );
@@ -297,8 +299,8 @@ export default function ProductsPage() {
 
 function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
   product?: Product | null;
-  warehouses: any[];
-  suppliers: any[];
+  warehouses: Option[];
+  suppliers: Option[];
   onClose: () => void;
   onSave: (p: Product) => void;
 }) {
@@ -317,13 +319,13 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
   const [saving, setSaving] = useState(false);
 
   const setSupplier = (id: string) => {
-    const s = suppliers.find((s: any) => s.id === id);
+    const s = suppliers.find(s => s.id === id);
     setFormData(f => ({ ...f, supplierId: id, supplierName: s?.name || '' }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const openingQuantity = parseInt(formData.openingQuantity) || 0;
+    const openingQuantity = Number(formData.openingQuantity || 0);
     if (!product && openingQuantity > 0 && !warehouseId) {
       window.alert('Please select a warehouse before entering an opening quantity.');
       return;
@@ -344,9 +346,10 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
         }),
       });
       if (response.ok) onSave(await response.json());
-      else setErrorModal('Failed to save product. Please try again.');
+      else { const data = await response.json().catch(() => ({})); setErrorModal(data.error || 'Failed to save product. Please try again.'); }
     } catch (error) {
       console.error('Failed to save product:', error);
+      setErrorModal('Failed to save product. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -383,7 +386,7 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Supplier</label>
               <select value={formData.supplierId} onChange={e => setSupplier(e.target.value)} className={inputCls}>
                 <option value="">Select Supplier (optional)</option>
-                {suppliers.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
 
@@ -428,12 +431,12 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
                   <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Warehouse</label>
                   <select value={warehouseId} onChange={e => setWarehouseId(e.target.value)} className={inputCls}>
                     <option value="">All Warehouses</option>
-                    {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.projectName ? `${w.projectName} — ${w.name}` : w.name}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Quantity (Opening Stock)</label>
-                  <input type="number" min="0" value={formData.openingQuantity}
+                  <input type="number" min="0" step="0.0001" value={formData.openingQuantity}
                     onChange={e => setFormData({ ...formData, openingQuantity: e.target.value })}
                     className={inputCls} placeholder="e.g. 100" />
                   <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">Initial stock for the selected warehouse.</p>
@@ -444,7 +447,7 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
             {product && (
               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2.5 text-xs text-blue-700 dark:text-blue-300">
                 Quantity is not editable here. To update stock, go to{' '}
-                <a href="/inventory" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Inventory</a>
+                <a href="/stock-adjustment" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Adjustment</a>
                 {' '}or manage movements in{' '}
                 <a href="/stock-management" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Management</a>.
               </div>

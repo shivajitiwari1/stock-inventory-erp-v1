@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const read = p => fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+function load(path, overrides = {}) {
+  const code=ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const module={exports:{}};
+  const deps={
+    '@/lib/tenantHandler':{tenantHandler:f=>f},
+    'next/server':{NextResponse:Response},
+    '@/lib/rbac':{getAuthUser:async()=>({companyId:'company-1'})},
+    '@/lib/d1':{d1Query:async()=>{throw Error('Unexpected read')},d1Run:async()=>{throw Error('Unexpected write')},withTransaction:async()=>{throw Error('Unexpected transaction')}},
+    ...overrides
+  };
+  new Function('require','module','exports',code)(name=>{assert.ok(name in deps,'Missing dependency: '+name);return deps[name]},module,module.exports);
+  return module.exports;
+}
+const context={params:Promise.resolve({id:'p1'})};
+test('inventory projection cannot be created, edited or deleted directly',async()=>{
+ const collection=load('app/api/inventory/route.ts');
+ const row=load('app/api/inventory/[id]/route.ts');
+ for(const method of [collection.POST,row.PUT,row.DELETE]){
+  const res=await method({},context);
+  assert.equal(res.status,405);
+  assert.match(await res.text(),/read-only/);
+ }
+});
+function fakeProductDelete({exists=true,stock=false,history=false,fkError=false}={}){
+ const statements=[];
+ const conn={query:async(sql,params)=>{
+  statements.push({sql,params});
+  if(sql.startsWith('SELECT id FROM products')) return [exists?[{id:'p1'}]:[]];
+  if(sql.startsWith('SELECT id FROM inventory')) return [stock?[{id:'inv'}]:[]];
+  if(sql.startsWith('SELECT 1 FROM')) return [history?[{exists:1}]:[]];
+  if(sql.startsWith('DELETE FROM products')&&fkError)throw Object.assign(Error('FK'),{code:'23503'});
+  if(sql.startsWith('DELETE')) return [{affectedRows:1}];
+  throw Error('Unexpected SQL');
+ }};
+ const {DELETE}=load('app/api/products/[id]/route.ts',{'@/lib/d1':{withTransaction:fn=>fn(conn)}});
+ return {statements,run:()=>DELETE({},context)};
+}
+test('product deletion rejects stock, history and unknown tenant product before any writes',async()=>{
+ for(const [options,status] of [[{exists:false},404],[{stock:true},409],[{history:true},409]]){
+  const {statements,run}=fakeProductDelete(options);
+  assert.equal((await run()).status,status);
+  assert.ok(statements.every(x=>!x.sql.startsWith('DELETE')));
+  assert.deepEqual(statements[0].params,['p1','company-1']);
+ }
+});
+test('only unused product and zero balance rows may be removed; stock history is never deleted',async()=>{
+ const {statements,run}=fakeProductDelete();
+ assert.equal((await run()).status,200);
+ const writes=statements.filter(x=>x.sql.startsWith('DELETE'));
+ assert.equal(writes.length,2);
+ assert.deepEqual(writes.map(x=>x.sql),[
+ 'DELETE FROM inventory WHERE productId = ? AND companyId = ?',
+ 'DELETE FROM products WHERE id = ? AND companyId = ?']);
+ assert.ok(writes.every(x=>x.params.join(',')==='p1,company-1'));
+ const history=statements.find(x=>x.sql.startsWith('SELECT 1 FROM'));
+ for(const name of ['stock_ledger','stock_movements','purchase_order_items','supplier_invoice_items','grn_items','stock_reservation_items'])assert.ok(history.sql.includes('FROM '+name));
+ assert.equal((await fakeProductDelete({fkError:true}).run()).status,409);
+});
+test('legacy stock-management screen links to authorized adjustment and displays project',()=>{
+ const src=read('app/stock-management/page.tsx');
+ assert.match(src,/href="\/stock-adjustment"/);
+ assert.match(src,/Project Name/);
+ assert.doesNotMatch(src,/method: 'PUT'/);
+ assert.match(src,/Number\(item.availableQuantity/);
+});
