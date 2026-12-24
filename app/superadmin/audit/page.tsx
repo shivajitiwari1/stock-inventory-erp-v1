@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 export default function AuditPage(){
   const [rows,setRows]=useState<any[]>([]); const [err,setErr]=useState('');

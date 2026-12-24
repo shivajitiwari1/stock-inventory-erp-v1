@@ -38,18 +38,20 @@ async function runPUT(request: NextRequest, context: RouteContext) {
 
       if (action === 'approve') {
         if (String(bill.status) !== 'SUBMITTED') throw Object.assign(new Error('Only submitted bills can be approved'), { status: 409 });
+        if (String(bill.createdBy ?? '') === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
         if (bill.payableId) throw Object.assign(new Error('Bill already has a payable'), { status: 409 });
         const payableId = `pay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const now = new Date().toISOString();
         await conn.query(
-          `INSERT INTO payables (id, companyId, sourceType, sourceId, sourceNo, partyType, partyId, partyName, projectId,
+          `INSERT INTO payables (id, companyId, sourceType, sourceId, sourceNo, partyType, partyId, partyName, projectId, departmentId,
                                  billDate, billAmount, taxAmount, retentionAmount, advanceRecovery, deductions, approvedAmount, netPayable, paidAmount,
-                                 dueDate, scheduledDate, approvalStatus, holdFlag, cancelledFlag, createdBy, createdAt, updatedAt)
-           VALUES (?, ?, 'CONTRACTOR_BILL', ?, ?, 'CONTRACTOR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, 'PENDING', 0, 0, ?, ?, ?)`,
+                                 dueDate, scheduledDate, paymentTermId, paymentTermSnapshot, approvalStatus, holdFlag, cancelledFlag, createdBy, createdAt, updatedAt)
+           VALUES (?, ?, 'CONTRACTOR_BILL', ?, ?, 'CONTRACTOR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, 'PENDING', 0, 0, ?, ?, ?)`,
           [payableId, user.companyId, id, String(bill.billNo), bill.contractorId ?? null, String(bill.contractorName ?? ''),
-           bill.projectId ?? null, String(bill.billDate), Number(bill.grossAmount ?? 0), Number(bill.taxAmount ?? 0),
+           bill.projectId ?? null, bill.departmentId ?? null, String(bill.billDate), Number(bill.grossAmount ?? 0), Number(bill.taxAmount ?? 0),
            Number(bill.retentionAmount ?? 0), Number(bill.advanceRecovery ?? 0), Number(bill.deductions ?? 0),
-           Number(bill.netPayable ?? 0), Number(bill.netPayable ?? 0), user.id, now, now]
+           Number(bill.netPayable ?? 0), Number(bill.netPayable ?? 0), bill.dueDate ?? null, bill.paymentTermsId ?? null, bill.paymentTermSnapshot ?? null,
+           user.id, now, now]
         );
         await conn.query(`UPDATE contractor_bills SET status = 'APPROVED', approvedBy = ?, approvedAt = ?, payableId = ?, updatedAt = ? WHERE id = ?`, [user.id, now, payableId, now, id]);
         return { status: 'APPROVED', payableId };

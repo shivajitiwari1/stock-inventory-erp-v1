@@ -20,7 +20,7 @@ const impl=read('lib/session.ts')
  const check=(condition,message='Forbidden',status=403)=>{if(!condition)throw Object.assign(Error(message),{status})};
  const assertTenantMarker=(id,ns,m)=>{if(m?.tenant!==id||m?.namespace!==ns||Number(m?.schemaVersion)!==23)throw Error('Tenant unavailable')};
  `)
- .replace("import {effective} from './modules'",read('lib/modules.ts').replaceAll('export ',''));
+ .replace("import {effective,effectiveSubmodules} from './modules'","const effective=(included,overrides,blocked)=>included.filter(x=>overrides[x]!==false&&!blocked.includes(x)); const effectiveSubmodules=()=>[];");
 const {tenantActor,readTenantSessionSQL,readTenantMemberSQL,csrf}=await asModule(impl);
 const {rewrite}=await asModule(read('lib/sql/rewrite.ts').replace("import catalog from './catalog.json';","const catalog="+read('lib/sql/catalog.json')+';'));
 const auth=(x={})=>({session_actor:'user-a',session_version:5,needs_touch:false,id:'co-a',namespace:'tenant_a',name:'A',code:'A',status:'ACTIVE',plan:'starter',subscription:'ACTIVE',epoch:2,terms:JSON.stringify({modulesJson:'["mreq","po","grn","suppliers","pr"]'}),module_overrides:'[]',disabled_policies:'[]',...x});

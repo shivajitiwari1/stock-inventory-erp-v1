@@ -21,7 +21,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>(
-        'SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE id = ? AND companyId = ? FOR UPDATE',
+        'SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus, sourceType, sourceId FROM payables WHERE id = ? AND companyId = ? FOR UPDATE',
         [id, user.companyId]
       );
       const bill = rows[0];
@@ -40,6 +40,10 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         [paymentId, user.companyId, id, amount, mode, body.reference ?? null, paidOn, body.notes ?? null, user.id, new Date().toISOString()]
       );
       await conn.query('UPDATE payables SET paidAmount = ?, updatedAt = ? WHERE id = ? AND companyId = ?', [applied.paidAmount, new Date().toISOString(), id, user.companyId]);
+      // Keep the source document in step when its payable is fully settled.
+      if (String(bill.sourceType ?? '') === 'SUPPLIER_INVOICE' && bill.sourceId && Number(applied.outstanding) <= 0) {
+        await conn.query(`UPDATE supplier_invoices SET status = 'PAID' WHERE id = ? AND companyId = ? AND status = 'APPROVED'`, [String(bill.sourceId), user.companyId]);
+      }
       return { paymentId, ...applied };
     });
 

@@ -28,7 +28,7 @@ async function runGET(request: NextRequest) {
       `SELECT cc.id, cc.name, cc.code, cc.projectId, cc.departmentId, cc.budgetAmount, cc.status
        FROM cost_centres cc ${ccWhere} ORDER BY cc.name ASC`,
       ccParams
-    ).catch(() => [] as Record<string, unknown>[]);
+    );
 
     // Actuals from the ledger: recorded unit cost first, product price as fallback;
     // quantity with no known cost is reported separately as Unknown, never as zero.

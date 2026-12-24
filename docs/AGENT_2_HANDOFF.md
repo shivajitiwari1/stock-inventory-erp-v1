@@ -210,3 +210,19 @@ quality inspection/transfer creation, classification persistence and inheritance
 posting, and a zero-drift check on the existing warehouse balance. QA test rows were removed
 afterwards (all counts verified zero).
 
+
+---
+
+## Migration coordination note (from Agent 1, shared migration owner)
+
+Final numbering after the coordinator ruling: **Agent 1 = 0058-0062** (used:
+0058 quotation finance, 0059 supplier invoice finance, 0060 contractor bill
+finance, 0061 labour bills), **Agent 2 = 0063-0067**.
+
+`0070_inventory_ops_classification.sql` is an already-applied historical file
+outside both ranges; it is superseded by 0063-0067 and is not renumbered because
+it has already run on both tenant schemas (all statements idempotent). New work
+must use 0063-0067 only.
+
+`labour_bills` / `labour_bill_items` are owned by Agent 1 (0061) - one canonical
+schema, items keyed by `labourBillId`. Agent 2 code must not create or alter them.

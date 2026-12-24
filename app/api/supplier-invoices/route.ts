@@ -1,4 +1,4 @@
-﻿import {tenantHandler} from '@/lib/tenantHandler';
+import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -6,8 +6,9 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asDateString, asPositiveNumber, asNonNegativeNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { newId } from '@/services/stockService';
-import { roundMoney, addMoney, mulMoney, percent as moneyPercent } from '@/lib/money';
-import { gstSplit, supplyTypeFor, taxSnapshot as gstTaxSnapshot, gstinState } from '@/lib/gst';
+import { roundMoney, mulQtyRate } from '@/lib/money';
+import { gstSplit, supplyTypeFor, taxSnapshot as gstTaxSnapshot, isRateApplicable } from '@/lib/gst';
+import { isUnionTerritory } from '@/lib/finance';
 import { dueDateFor, paymentTermSnapshot } from '@/lib/paymentTerms';
 
 const round2 = (n: number) => Number(roundMoney(n));
@@ -79,11 +80,11 @@ async function runPOST(request: NextRequest) {
       let supplierGstin: string | null = asString(body.supplierGstin, 30);
       let supplierState: string | null = asString(body.supplierState, 100);
       if (supplierId) {
-        const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name, gstin, state, stateCode FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
+        const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name, gstNo, state FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
         if (!supRows[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
         supplierName = supRows[0].name;
-        supplierGstin = supplierGstin || (supRows[0].gstin ? String(supRows[0].gstin) : null);
-        supplierState = supplierState || (supRows[0].state ? String(supRows[0].state) : (supRows[0].stateCode ? String(supRows[0].stateCode) : null));
+        supplierGstin = supplierGstin || (supRows[0].gstNo ? String(supRows[0].gstNo) : null);
+        supplierState = supplierState || (supRows[0].state ? String(supRows[0].state) : null);
       }
 
       // Resolve the PO and project through the linked GRN so the invoice always
@@ -152,17 +153,17 @@ async function runPOST(request: NextRequest) {
       // Company GST context for IGST/CGST/SGST determination.
       let companyGstin: string | null = null;
       let companyState: string | null = null;
-      try {
-        const [coRows] = await conn.query<RowDataPacket[]>('SELECT gstin, state, stateCode FROM companies WHERE id = ? LIMIT 1', [user.companyId]);
-        if (coRows[0]) {
-          companyGstin = coRows[0].gstin ? String(coRows[0].gstin) : null;
-          companyState = coRows[0].state ? String(coRows[0].state) : (coRows[0].stateCode ? String(coRows[0].stateCode) : null);
-        }
-      } catch { /* company columns may not exist in all schemas */ }
+      const [coRows] = await conn.query<RowDataPacket[]>('SELECT gstin, state FROM companies WHERE id = ? LIMIT 1', [user.companyId]);
+      if (coRows[0]) {
+        companyGstin = coRows[0].gstin ? String(coRows[0].gstin) : null;
+        companyState = coRows[0].state ? String(coRows[0].state) : null;
+      }
       companyGstin = asString(body.companyGstin, 30) || companyGstin;
       companyState = asString(body.placeOfSupplyState, 100) || companyState;
       const supply = supplyTypeFor({ supplierGstin, recipientGstin: companyGstin, supplierState, recipientState: companyState });
       const intraState = supply.supplyType === 'UNKNOWN' ? null : supply.supplyType === 'INTRA';
+      // UTGST replaces SGST when the recipient (our company) is in a union territory.
+      const recipientIsUt = isUnionTerritory(companyState, companyGstin);
 
       // Resolve tax profile (optional) for snapshot/calculation.
       let taxProfile: Record<string, unknown> | null = null;
@@ -170,6 +171,10 @@ async function runPOST(request: NextRequest) {
       if (taxProfileId) {
         const [rateRows] = await conn.query<RowDataPacket[]>('SELECT * FROM tax_rates WHERE id = ? AND companyId = ?', [taxProfileId, user.companyId]);
         if (!rateRows[0]) throw Object.assign(new Error('Unknown tax profile for this company'), { status: 400 });
+        const taxDate = asDateString(body.invoiceDate) ?? new Date().toISOString().slice(0, 10);
+        if (!isRateApplicable(rateRows[0] as never, taxDate)) {
+          throw Object.assign(new Error(`Tax profile ${String(rateRows[0].code ?? taxProfileId)} is not effective on ${taxDate}`), { status: 400 });
+        }
         taxProfile = rateRows[0] as unknown as Record<string, unknown>;
       }
 
@@ -187,19 +192,20 @@ async function runPOST(request: NextRequest) {
             GROUP BY sii.productId`,
           [grnId, user.companyId]
         );
-        const invMap = new Map((invoiced[0] as RowDataPacket[]).map((r: any) => [String(r.productId), Number(r.invoiced)]));
+        const invMap = new Map((invoiced[0] as RowDataPacket[]).map((r: RowDataPacket) => [String(r.productId), Number(r.invoiced)]));
         for (const l of grnLines[0] as RowDataPacket[]) {
-          const pid = String((l as any).productId);
-          grnAccepted.set(pid, { accepted: Number((l as any).accepted), returned: Number((l as any).returned), invoiced: invMap.get(pid) ?? 0 });
+          const pid = String(l.productId);
+          grnAccepted.set(pid, { accepted: Number(l.accepted), returned: Number(l.returned), invoiced: invMap.get(pid) ?? 0 });
         }
       }
 
-      interface Line { productId: string; productName: string; unit: string; quantity: number; rate: number; taxPercent: number | null; amount: number; hsn: string | null; cgstPercent: number; sgstPercent: number; igstPercent: number; cgstAmount: number; sgstAmount: number; igstAmount: number; lineTax: number; lineSnapshot: string | null; }
+      interface Line { productId: string; productName: string; unit: string; quantity: number; rate: number; taxPercent: number | null; amount: number; hsn: string | null; cgstPercent: number; sgstPercent: number; igstPercent: number; cgstAmount: number; sgstAmount: number; utgstAmount: number; igstAmount: number; lineTax: number; lineSnapshot: string | null; }
       const lines: Line[] = [];
       let subtotal = 0;
       let taxAmount = 0;
       let totalCgst = 0;
       let totalSgst = 0;
+      let totalUtgst = 0;
       let totalIgst = 0;
       for (const raw of rawItems) {
         const r = raw as Record<string, unknown>;
@@ -222,33 +228,36 @@ async function runPOST(request: NextRequest) {
         if (!prodRows[0]) throw Object.assign(new Error(`Unknown product: ${productId}`), { status: 400 });
         const explicitTax = r.taxPercent === undefined ? null : asNonNegativeNumber(r.taxPercent);
         const ratePercent = explicitTax ?? (taxProfile ? Number(taxProfile.ratePercent ?? 0) : 0);
-        const amount = round2(quantity * rate);
+        const amount = Number(mulQtyRate(quantity, rate));
         subtotal = round2(subtotal + amount);
 
         // GST split (CGST/SGST/UTGST/IGST) using shared engine when we know place of supply.
-        let cgstAmount = 0, sgstAmount = 0, igstAmount = 0, lineTax = 0;
+        let cgstAmount = 0, sgstAmount = 0, utgstAmount = 0, igstAmount = 0, lineTax = 0;
         let cgstPercent = 0, sgstPercent = 0, igstPercent = 0;
         let lineSnapshot: string | null = null;
         if (ratePercent > 0) {
-          const split = gstSplit({ taxableAmount: amount, rate: { ...((taxProfile ?? {}) as any), ratePercent, taxCategory: String((taxProfile as any)?.taxCategory ?? 'TAXABLE') }, intraState });
+          const split = gstSplit({ taxableAmount: amount, rate: { ...(taxProfile ?? {}), ratePercent, taxCategory: String(taxProfile?.taxCategory ?? 'TAXABLE') } as never, intraState, isUnionTerritory: recipientIsUt });
           cgstAmount = Number(split.cgstAmount);
-          const sgstOrUtgst = Number(split.sgstAmount) + Number(split.utgstAmount);
-          sgstAmount = sgstOrUtgst;
+          sgstAmount = Number(split.sgstAmount);
+          utgstAmount = Number(split.utgstAmount);
           igstAmount = Number(split.igstAmount);
           lineTax = Number(split.totalTax);
-          if (split.supplyType === 'INTRA') { cgstPercent = ratePercent / 2; sgstPercent = ratePercent / 2; igstPercent = 0; }
+          if (split.supplyType === 'INTRA') { cgstPercent = ratePercent / 2; sgstPercent = recipientIsUt ? 0 : ratePercent / 2; igstPercent = 0; }
           else if (split.supplyType === 'INTER') { cgstPercent = 0; sgstPercent = 0; igstPercent = ratePercent; }
-          else { // unknown place of supply: fall back to flat tax but flag in snapshot
-            lineTax = round2(amount * ratePercent / 100);
-            igstAmount = 0; cgstAmount = 0; sgstAmount = 0;
+          else {
+            // Unknown place of supply: never guess a component. No tax is
+            // posted, so the header tax always equals CGST+SGST+UTGST+IGST;
+            // the rate stays in the snapshot as unresolved for correction.
+            lineTax = 0; igstAmount = 0; cgstAmount = 0; sgstAmount = 0; utgstAmount = 0;
           }
-          lineSnapshot = JSON.stringify({ ...gstTaxSnapshot({ ...((taxProfile ?? {}) as any), id: taxProfileId ?? undefined, ratePercent }, split), note: split.note ?? null, supplyResolution: supply.reason });
+          lineSnapshot = JSON.stringify({ ...gstTaxSnapshot({ ...(taxProfile ?? {}), id: taxProfileId ?? undefined, ratePercent } as never, split), note: split.note ?? null, supplyResolution: supply.reason, taxStatus: split.supplyType === 'NONE' ? 'UNRESOLVED' : 'SPLIT' });
         }
         taxAmount = round2(taxAmount + lineTax);
         totalCgst = round2(totalCgst + cgstAmount);
         totalSgst = round2(totalSgst + sgstAmount);
+        totalUtgst = round2(totalUtgst + utgstAmount);
         totalIgst = round2(totalIgst + igstAmount);
-        lines.push({ productId, productName: prodRows[0].name, unit: prodRows[0].unitType ?? 'PCS', quantity, rate, taxPercent: ratePercent || null, amount, hsn: asString(r.hsn, 20) || (prodRows[0].hsnCode ? String(prodRows[0].hsnCode) : null), cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, igstAmount, lineTax, lineSnapshot });
+        lines.push({ productId, productName: prodRows[0].name, unit: prodRows[0].unitType ?? 'PCS', quantity, rate, taxPercent: ratePercent || null, amount, hsn: asString(r.hsn, 20) || (prodRows[0].hsnCode ? String(prodRows[0].hsnCode) : null), cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, utgstAmount, igstAmount, lineTax, lineSnapshot });
       }
       const totalAmount = round2(subtotal + taxAmount);
 
@@ -260,12 +269,13 @@ async function runPOST(request: NextRequest) {
       if (paymentTermsId) {
         const [termRows] = await conn.query<RowDataPacket[]>('SELECT * FROM payment_terms WHERE id = ? AND companyId = ?', [paymentTermsId, user.companyId]);
         if (!termRows[0]) throw Object.assign(new Error('Unknown payment term for this company'), { status: 400 });
-        const term = termRows[0] as any;
+        const term = termRows[0];
         const basis = invoiceDate ?? new Date().toISOString().slice(0, 10);
         if (!dueDate) {
-          try { dueDate = dueDateFor(term, basis); } catch { /* keep explicit/null */ }
+          try { dueDate = dueDateFor(term, basis); }
+          catch (e) { throw Object.assign(new Error((e as Error).message), { status: 400 }); }
         }
-        try { termSnapshot = JSON.stringify(paymentTermSnapshot(term, basis)); } catch { termSnapshot = null; }
+        termSnapshot = JSON.stringify(paymentTermSnapshot(term, basis));
       }
       if (invoiceDate && dueDate && String(dueDate) < String(invoiceDate)) {
         throw Object.assign(new Error('Payment due date cannot be before the invoice date'), { status: 400 });
@@ -285,57 +295,46 @@ async function runPOST(request: NextRequest) {
         intraState,
         cgstAmount: totalCgst,
         sgstAmount: totalSgst,
+        utgstAmount: totalUtgst,
         igstAmount: totalIgst,
         capturedAt: new Date().toISOString(),
       }) : (supply.supplyType !== 'UNKNOWN' ? JSON.stringify({ supplyType: supply.supplyType, supplyReason: supply.reason, intraState, capturedAt: new Date().toISOString() }) : null);
 
-      // Try extended insert (new columns). Fallback to legacy insert for old schemas.
+      // Finance/classification columns are part of the canonical schema (0059
+      // and the tenant template). No legacy fallback: on PostgreSQL any failed
+      // statement aborts the surrounding transaction anyway.
       try {
         await conn.query(
           `INSERT INTO supplier_invoices
              (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId, projectId,
               departmentId, workLocationId, costCentreId,
-              subtotal, taxAmount, cgstAmount, sgstAmount, igstAmount, totalAmount, status, remarks, createdBy, createdByName,
+              subtotal, taxAmount, cgstAmount, sgstAmount, utgstAmount, igstAmount, totalAmount, status, remarks, createdBy, createdByName,
               paymentTermsId, paymentTermSnapshot, taxProfileId, taxSnapshot, supplierGstin, companyGstin, placeOfSupplyState)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [invoiceId, user.companyId, docNo, supplierId, supplierName, invoiceNo,
            invoiceDate, dueDate, poId, grnId, projectId,
            departmentId, workLocationId, costCentreId,
-           subtotal, taxAmount, totalCgst, totalSgst, totalIgst, totalAmount, asString(body.remarks, 500), user.id, user.name,
+           subtotal, taxAmount, totalCgst, totalSgst, totalUtgst, totalIgst, totalAmount, asString(body.remarks, 500), user.id, user.name,
            paymentTermsId, termSnapshot, taxProfileId, docTaxSnapshot, supplierGstin, companyGstin, companyState]
         );
-      } catch {
-        await conn.query(
-          `INSERT INTO supplier_invoices
-             (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId, projectId,
-              subtotal, taxAmount, totalAmount, status, remarks, createdBy, createdByName)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?)`,
-          [invoiceId, user.companyId, docNo, supplierId, supplierName, invoiceNo,
-           invoiceDate, dueDate, poId, grnId, projectId,
-           subtotal, taxAmount, totalAmount, asString(body.remarks, 500), user.id, user.name]
-        );
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') {
+          throw Object.assign(new Error(`Invoice number ${invoiceNo} is already used`), { status: 409 });
+        }
+        throw e;
       }
 
       for (const line of lines) {
-        try {
-          await conn.query(
-            `INSERT INTO supplier_invoice_items (id, invoiceId, productId, productName, unit, quantity, rate, taxPercent, amount, hsn, cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, igstAmount, taxSnapshot)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [newId('sinvi'), invoiceId, line.productId, line.productName, line.unit,
-             line.quantity, line.rate, line.taxPercent, line.amount, line.hsn,
-             line.cgstPercent, line.sgstPercent, line.igstPercent, line.cgstAmount, line.sgstAmount, line.igstAmount, line.lineSnapshot]
-          );
-        } catch {
-          await conn.query(
-            `INSERT INTO supplier_invoice_items (id, invoiceId, productId, productName, unit, quantity, rate, taxPercent, amount)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [newId('sinvi'), invoiceId, line.productId, line.productName, line.unit,
-             line.quantity, line.rate, line.taxPercent, line.amount]
-          );
-        }
+        await conn.query(
+          `INSERT INTO supplier_invoice_items (id, invoiceId, productId, productName, unit, quantity, rate, taxPercent, amount, hsn, cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, igstAmount, taxSnapshot)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [newId('sinvi'), invoiceId, line.productId, line.productName, line.unit,
+           line.quantity, line.rate, line.taxPercent, line.amount, line.hsn,
+           line.cgstPercent, line.sgstPercent, line.igstPercent, line.cgstAmount, line.sgstAmount, line.igstAmount, line.lineSnapshot]
+        );
       }
 
-      return { id: invoiceId, docNo, subtotal, taxAmount, totalAmount, cgstAmount: totalCgst, sgstAmount: totalSgst, igstAmount: totalIgst, supplyType: supply.supplyType };
+      return { id: invoiceId, docNo, subtotal, taxAmount, totalAmount, cgstAmount: totalCgst, sgstAmount: totalSgst, utgstAmount: totalUtgst, igstAmount: totalIgst, supplyType: supply.supplyType, dueDate, paymentTermsId };
     });
 
     return NextResponse.json(result, { status: 201 });

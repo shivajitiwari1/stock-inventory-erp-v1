@@ -29,23 +29,16 @@ async function runGET(request: NextRequest) {
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
-    const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM grn_receipts g ${where}`, params);
-    let rows;
-    try {
-      rows = await d1Query(
+    const [[{ total }], rows] = await Promise.all([
+      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM grn_receipts g ${where}`, params),
+      d1Query(
         `SELECT g.*,
                 (SELECT COUNT(*) FROM grn_items i WHERE i.grnId = g.id) AS itemCount,
                 (SELECT COUNT(*) FROM receipt_attachments a WHERE a.grnId = g.id AND a.companyId = g.companyId) AS attachmentCount
          FROM grn_receipts g ${where} ORDER BY g.createdAt DESC LIMIT ? OFFSET ?`,
         [...params, pageSize, offset]
-      );
-    } catch {
-      rows = await d1Query(
-        `SELECT g.*, (SELECT COUNT(*) FROM grn_items i WHERE i.grnId = g.id) AS itemCount, 0 AS attachmentCount
-         FROM grn_receipts g ${where} ORDER BY g.createdAt DESC LIMIT ? OFFSET ?`,
-        [...params, pageSize, offset]
-      );
-    }
+      ),
+    ]);
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {
     return handleApiError(err);
@@ -137,12 +130,7 @@ async function runPOST(request: NextRequest) {
          asString(body.inspectedBy, 255), asDateString(body.receiptDate), user.id, asString(body.remarks, 1000)]
       );
       if (projectId) {
-        try {
-          await conn.query('UPDATE grn_receipts SET projectId = ?, departmentId = ?, workLocationId = ?, costCentreId = ? WHERE id = ? AND companyId = ?', [projectId, departmentId, workLocationId, costCentreId, grnId, user.companyId]);
-        } catch {
-          // Classification columns may not exist on older tenant schemas without the migration.
-          // The projectSite free-text field is preserved as fallback.
-        }
+        await conn.query('UPDATE grn_receipts SET projectId = ?, departmentId = ?, workLocationId = ?, costCentreId = ? WHERE id = ? AND companyId = ?', [projectId, departmentId, workLocationId, costCentreId, grnId, user.companyId]);
       }
 
       for (const item of items) {

@@ -76,7 +76,6 @@ const dataPages = [
   "app/admin/sequences/page.tsx",
   "app/audit-logs/page.tsx",
   "app/quotation-comparison/page.tsx",
-  "app/upload-receipt/page.tsx",
   "app/approval-config/page.tsx"
 ];
 for (const path of dataPages) {
@@ -84,6 +83,11 @@ for (const path of dataPages) {
     assert.match(read(path), /if\s*\((?:initialLoading|loading|!data)\)\s*return\s*<PageLoader/);
   });
 }
+test('redirect stub upload-receipt renders the shared loader while redirecting to GRN', () => {
+  const source = read('app/upload-receipt/page.tsx');
+  assert.match(source, /router\.replace\('\/grn'\)/);
+  assert.match(source, /return <PageLoader \/>/);
+});
 test('shared route implementations cover dashboard, approvals, reports, adjustments, master data and account', () => {
   for (const file of ['DashboardPage','ApprovalList','AdjustmentPage','RegisterReport','MasterCrud','CompanyAccount']) {
     assert.match(read('components/' + file + '.tsx'), /if\s*\((?:loading|initialLoading)\)\s*return\s*<PageLoader/);

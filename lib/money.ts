@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Decimal-safe money helpers (shared contract).
  *
  * Convention:
@@ -8,9 +8,6 @@
  *   (4dp internal scaling) which follows the same fixed-point approach.
  * - Rounding: half-up to 2 decimal places for money totals.
  */
-
-const SCALE_2 = BigInt(100);
-const SCALE_4 = BigInt(10000);
 
 export function isValidDecimal(value: unknown, maxDecimals = 2): boolean {
   if (typeof value === 'number') return Number.isFinite(value);
@@ -28,8 +25,8 @@ export function toMinorUnits(value: number | string | bigint, decimals = 2): big
   const neg = raw.startsWith('-');
   const abs = neg ? raw.slice(1) : raw;
   const [intPart, fracPart = ''] = abs.split('.');
-  const scale = decimals === 4 ? SCALE_4 : SCALE_2;
-  const pad = decimals === 4 ? 4 : 2;
+  const pad = Math.max(0, Math.trunc(decimals));
+  const scale = BigInt(10) ** BigInt(pad);
   const fracPadded = (fracPart + '0'.repeat(pad)).slice(0, pad);
   const rest = fracPart.slice(pad);
   if (rest && /[1-9]/.test(rest)) throw new Error(`Amount has more than ${pad} decimal places: ${raw}`);
@@ -40,21 +37,38 @@ export function toMinorUnits(value: number | string | bigint, decimals = 2): big
 export function fromMinorUnits(units: bigint, decimals = 2): string {
   const neg = units < BigInt(0);
   const abs = neg ? -units : units;
-  const scale = decimals === 4 ? SCALE_4 : SCALE_2;
-  const pad = decimals === 4 ? 4 : 2;
+  const pad = Math.max(0, Math.trunc(decimals));
+  const scale = BigInt(10) ** BigInt(pad);
   const intPart = abs / scale;
   const frac = (abs % scale).toString().padStart(pad, '0');
-  return `${neg ? '-' : ''}${intPart}.${frac}`;
+  return `${neg ? '-' : ''}${intPart}${pad > 0 ? `.${frac}` : ''}`;
 }
 
 /** Parse a money-like input to a 2dp string, or null if empty/invalid. */
 export function parseMoney(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
-  try { return fromMinorUnits(toMinorUnits(value as number | string, 2), 2); } catch { return null; }
+  try { return roundMoney(value as number | string, 2); } catch { return null; }
 }
 
+/**
+ * Half-up rounding to `decimals` places (away from zero for negatives).
+ * This is a ROUNDING function: extra decimals are rounded, never rejected -
+ * roundMoney('15.4995') = '15.50', roundMoney(1.5 * 10.333) = '15.50'.
+ * Use isValidDecimal when a value must be validated instead of rounded.
+ */
 export function roundMoney(value: number | string, decimals = 2): string {
-  return fromMinorUnits(toMinorUnits(value, decimals), decimals);
+  const raw = String(value ?? '0').trim();
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) throw new Error(`Invalid decimal amount: ${raw}`);
+  const neg = raw.startsWith('-');
+  const abs = neg ? raw.slice(1) : raw;
+  const [intPart, fracPart = ''] = abs.split('.');
+  const pad = Math.max(0, Math.trunc(decimals));
+  const scale = BigInt(10) ** BigInt(pad);
+  const kept = fracPart.slice(0, pad).padEnd(pad, '0');
+  const nextDigit = Number(fracPart.slice(pad, pad + 1) || '0');
+  let units = BigInt(intPart || '0') * scale + BigInt(kept || '0');
+  if (nextDigit >= 5) units += BigInt(1);
+  return fromMinorUnits(neg ? -units : units, decimals);
 }
 
 export function addMoney(a: number | string, b: number | string): string {
@@ -73,6 +87,31 @@ export function mulMoney(amount: number | string, qty: number | string): string 
   // convert to 2dp (1/100): divide by 1000000 with half-up
   const denom = BigInt(1000000);
   const rounded = (product >= BigInt(0) ? (product + denom / BigInt(2)) : (product - denom / BigInt(2))) / denom;
+  return fromMinorUnits(rounded, 2);
+}
+
+/** Exact quantity x rate using BigInt decimals, rounded half-up to 2dp. */
+export function mulQtyRate(qty: number | string, rate: number | string): string {
+  const parse = (value: number | string) => {
+    let raw = String(value ?? '0').trim();
+    if (/e/i.test(raw)) raw = Number(raw).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) throw new Error(`Invalid decimal amount: ${raw}`);
+    const neg = raw.startsWith('-');
+    const abs = neg ? raw.slice(1) : raw;
+    const [intPart, fracPart = ''] = abs.split('.');
+    const scale = fracPart.length;
+    const units = BigInt(intPart || '0') * BigInt(10) ** BigInt(scale) + BigInt(fracPart || '0');
+    return { units, scale, neg };
+  };
+  const q = parse(qty);
+  const r = parse(rate);
+  let product = q.units * r.units;
+  if (q.neg !== r.neg) product = -product;
+  const scale = q.scale + r.scale;
+  if (scale <= 2) return fromMinorUnits(product * BigInt(10) ** BigInt(2 - scale), 2);
+  const denom = BigInt(10) ** BigInt(scale - 2);
+  const half = denom / BigInt(2);
+  const rounded = product >= BigInt(0) ? (product + half) / denom : (product - half) / denom;
   return fromMinorUnits(rounded, 2);
 }
 

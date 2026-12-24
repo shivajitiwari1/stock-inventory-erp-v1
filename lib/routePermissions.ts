@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Central API authorization map (deny-by-default).
  * Every /api path must match a rule here or an explicit allowlist entry in
  * proxy.ts, otherwise the request is rejected with 403.
@@ -50,7 +50,6 @@ export const API_ROUTE_RULES: RouteRule[] = [
   { prefix: '/api/work-orders', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/contractor-bills', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/labour-bills', page: 'po', moduleKey: 'invoices' },
-  { prefix: '/labour-billing', page: 'po', moduleKey: 'invoices' },
   { prefix: '/api/quality-inspections', page: 'grn', moduleKey: 'quality' },
   { prefix: '/api/grn', page: 'grn', moduleKey: 'grn' },
   { prefix: '/api/mrn', page: 'grn', moduleKey: 'mrn' },
@@ -62,6 +61,7 @@ export const API_ROUTE_RULES: RouteRule[] = [
   { prefix: '/api/stock-counts', page: 'stock-management', moduleKey: 'counts' },
   { prefix: '/api/reservations', page: 'stock-issues', moduleKey: 'mis' },
   { prefix: '/api/material-returns', page: 'stock-issues', moduleKey: 'mrtn' },
+  { prefix: '/api/consumption/reports', page: 'reports', moduleKey: 'reports' },
   { prefix: '/api/consumption', page: 'stock-issues', moduleKey: 'mis' },
   { prefix: '/api/stock-ledger', page: 'stock-management', moduleKey: 'inventory' },
   { prefix: '/api/health', page: 'settings' },
@@ -136,10 +136,12 @@ export const PAGE_ROUTE_RULES: RouteRule[] = [
   { prefix: '/mrn', page: 'grn', moduleKey: 'mrn' },
   { prefix: '/reservations', page: 'stock-issues', moduleKey: 'mis' },
   { prefix: '/material-return', page: 'stock-issues', moduleKey: 'mrtn' },
+  { prefix: '/consumption/reports', page: 'reports', moduleKey: 'reports' },
   { prefix: '/consumption', page: 'stock-issues', moduleKey: 'mis' },
   { prefix: '/physical-verification', page: 'stock-management', moduleKey: 'counts' },
   { prefix: '/purchase-return', page: 'po', moduleKey: 'purchase-returns' },
   { prefix: '/supplier-invoices', page: 'po', moduleKey: 'invoices' },
+  { prefix: '/labour-billing', page: 'po', moduleKey: 'invoices' },
   { prefix: '/quality-inspection', page: 'grn', moduleKey: 'quality' },
   { prefix: '/health', page: 'settings' },
   { prefix: '/company-settings', page: 'settings' },

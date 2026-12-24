@@ -132,3 +132,28 @@ All critical P0 and P1 defects have been fixed and verified:
 - Generate transactional demo dataset (POs/GRNs/MIS/invoices/DMR demo/OCR samples).
 - Configure CSP header.
 - Implement row-level company scoping for legacy tables.
+## Agent 1 - procurement/finance security notes (2026-12-23)
+
+- **Place of supply is never guessed.** GST components come from `lib/gst.ts`:
+  INTRA = CGST+SGST (UTGST instead of SGST in a union territory), INTER = IGST,
+  never both. When the supplier/company GSTIN or state is unknown, no component
+  is produced, the header tax is 0 and the line snapshot records
+  `taxStatus: UNRESOLVED` - the rate is preserved for correction, not applied.
+- **Immutable tax and payment-term snapshots** are stored on quotations, POs,
+  supplier invoices, contractor bills and labour bills, so editing a tax slab or
+  payment term master never rewrites historical documents.
+- **Effective-dated slabs**: a tax profile outside its effective dates is
+  rejected (400) instead of being applied.
+- **Payable integrity**: supplier invoice approval creates the Accounts Payable
+  row inside the same transaction and links `payableId`; a failure aborts the
+  approval (no APPROVED invoice without AP). AP payments are the single payment
+  ledger and settle the linked invoice to PAID. Payables are unique per
+  `(companyId, sourceType, sourceId)`.
+- **Maker-checker**: supplier invoices and labour bills refuse self-approval;
+  supplier invoice approval is blocked while the PO/GRN/invoice 3-way match has
+  blockers or over-billed quantities.
+- **Company scoping**: every query in the touched routes is company-scoped;
+  classification ids (project/department/work location/cost centre) are
+  validated against the caller's company and cross-checked for consistency.
+- **Tenant SQL is sent unquoted-camelCase** through the compatibility layer; no
+  user input is interpolated into SQL (parameter placeholders only).

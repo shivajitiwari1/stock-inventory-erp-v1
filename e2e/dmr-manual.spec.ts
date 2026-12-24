@@ -6,6 +6,30 @@ const apiHeaders = () => ({ Origin: ORIGIN, 'x-erp-csrf': fs.readFileSync('playw
 const stamp = Date.now();
 const today = new Date().toISOString().slice(0, 10);
 
+/**
+ * Maker-checker: approvals must be performed by a second user. The approver
+ * session is minted by auth.setup.ts from a different ADMIN user in the QA
+ * company, so this exercises the real self-approval guard instead of bypassing it.
+ */
+async function approverPost(path: string, data: unknown) {
+  const state = JSON.parse(fs.readFileSync('playwright/.auth/approver.json', 'utf8')) as {
+    cookies: Array<{ name: string; value: string }>;
+  };
+  const cookie = state.cookies.find((c) => c.name === 'erp_tenant_v2');
+  if (!cookie) throw new Error('Approver session state is missing');
+  const res = await fetch(`${ORIGIN}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: `erp_tenant_v2=${cookie.value}`,
+      Origin: ORIGIN,
+      'x-erp-csrf': fs.readFileSync('playwright/.auth/csrf-approver.txt', 'utf8').trim(),
+    },
+    body: JSON.stringify(data),
+  });
+  return { ok: res.ok, status: res.status, text: await res.text() };
+}
+
 async function lookup(page: Page, type: string, extra = '') {
   const res = await page.request.get(`/api/dmr/lookup?type=${type}${extra}`);
   expect(res.ok(), await res.text()).toBeTruthy();
@@ -74,6 +98,7 @@ test.describe('Manual DMR entry (no Excel import required)', () => {
       await page.locator('xpath=//label[normalize-space()="Product / Material Code"]/following-sibling::select[1]').selectOption(String(products[0].id));
     }
     await page.getByPlaceholder('0.00', { exact: true }).first().fill('10');
+    await page.getByPlaceholder('0.00', { exact: true }).nth(1).fill('100');
     await page.getByPlaceholder('e.g. NOS, KG, MT').fill(uom);
     await page.getByPlaceholder('0.00', { exact: true }).nth(1).fill('100');
     const gstField = page.getByLabel('GST %').first();
@@ -91,7 +116,7 @@ test.describe('Manual DMR entry (no Excel import required)', () => {
 
     await page.getByRole('button', { name: /save draft/i }).click();
     await expect(page.locator('text=DMR-')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=1,180.00').first()).toBeVisible();
+    await expect(page.getByText(/INR?\\s?1,180.00/)).toBeVisible();
   });
 
   test('multi-line calculations are decimal-safe and freight counts once', async ({ page }) => {
@@ -185,8 +210,12 @@ test.describe('Manual DMR entry (no Excel import required)', () => {
     const resubmitted = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action: 'submit' } });
     expect(resubmitted.ok(), await resubmitted.text()).toBeTruthy();
 
-    const approved = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action: 'approve' } });
-    expect(approved.ok(), await approved.text()).toBeTruthy();
+    const selfApproval = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action: 'approve' } });
+    expect(selfApproval.status()).toBe(403);
+    expect(await selfApproval.text()).toMatch(/self-approval/i);
+
+    const approved = await approverPost(`/api/dmr/entries/${id}`, { action: 'approve' });
+    expect(approved.ok, approved.text).toBeTruthy();
 
     const lockedEdit = await page.request.put(`/api/dmr/entries/${id}`, {
       headers: apiHeaders(),
@@ -272,10 +301,10 @@ test.describe('Manual DMR entry (no Excel import required)', () => {
       },
     });
     const { id } = await created.json();
-    for (const action of ['submit', 'approve']) {
-      const r = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action } });
-      expect(r.ok(), await r.text()).toBeTruthy();
-    }
+    const submitted = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action: 'submit' } });
+    expect(submitted.ok(), await submitted.text()).toBeTruthy();
+    const approved = await approverPost(`/api/dmr/entries/${id}`, { action: 'approve' });
+    expect(approved.ok, approved.text).toBeTruthy();
     const conv = await page.request.post(`/api/dmr/entries/${id}`, { headers: apiHeaders(), data: { action: 'convert-to-grn' } });
     const convBody = await conv.json();
     expect(conv.ok(), JSON.stringify(convBody)).toBeTruthy();

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { d1Query, d1Run } from '@/lib/d1'
+import { d1Run } from '@/lib/d1'
 import { context } from '@/lib/controlDb'
 
 interface AuditEntry {
@@ -19,15 +19,16 @@ export function getClientIp(request: NextRequest): string | null {
     ?? null
 }
 
-export async function getAuditUser(request: NextRequest): Promise<{ userId: string | null; userName: string | null }> {
-  const userId = request.headers.get('x-user-id')
-  if (!userId) return { userId: null, userName: null }
+export async function getAuditUser(_request: NextRequest): Promise<{ userId: string | null; userName: string | null }> {
+  void _request;
+  // The authenticated actor lives in the tenant request context. The old
+  // x-user-id header could never be trusted (proxy strips/rejects it) and was
+  // never set by the server, so audit rows had no actor.
   try {
-    const [user] = await d1Query<{ name: string }>('SELECT name FROM users WHERE id = ?', [userId])
-    return { userId, userName: user?.name ?? null }
-  } catch {
-    return { userId, userName: null }
-  }
+    const ctx = context()
+    if (ctx.user?.id) return { userId: ctx.user.id, userName: ctx.user.name ?? null }
+  } catch { /* outside tenant context */ }
+  return { userId: null, userName: null }
 }
 
 export async function writeAuditLog(entry: AuditEntry): Promise<void> {
@@ -58,8 +59,8 @@ export async function writeAuditLog(entry: AuditEntry): Promise<void> {
 }
 
 export function diffFields(
-  existing: Record<string, any>,
-  body: Record<string, any>,
+  existing: Record<string, unknown>,
+  body: Record<string, unknown>,
   fields: string[]
 ): Record<string, { from: string; to: string }> | null {
   const changes: Record<string, { from: string; to: string }> = {}

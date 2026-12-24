@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useAuth } from '@/components/AuthContext';
 export default function ProfilePage(){
   const { user } = useAuth();

@@ -103,6 +103,9 @@ async function runPUT(request: NextRequest, context: RouteContext) {
           throw Object.assign(new Error(`Cannot move transfer from ${existing.status} to ${newStatus}`), { status: 409 });
         }
         if (['APPROVED', 'REJECTED'].includes(newStatus)) requirePermission(user, 'stock-transfers', 'approve');
+        if (newStatus === 'APPROVED' && String(existing.requestedBy ?? '') === user.id) {
+          throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
+        }
         if (['DISPATCHED', 'IN_TRANSIT', 'RECEIVED', 'PARTIALLY_RECEIVED', 'COMPLETED'].includes(newStatus)) {
           requirePermission(user, 'stock-transfers', 'post');
         }

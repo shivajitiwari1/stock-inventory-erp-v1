@@ -1,4 +1,4 @@
-﻿import {tenantHandler} from '@/lib/tenantHandler';
+import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';

@@ -32,7 +32,7 @@ export default function QuotationComparisonPage() {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Failed to create PO');
       setPoMsg(`Draft PO ${j.docNo || j.id} created from quotation.`);
-    } catch (e:any) { setPoMsg(e.message || 'Failed to create PO'); }
+    } catch (e: unknown) { setPoMsg(e instanceof Error ? e.message : 'Failed to create PO'); }
     finally { setCreatingPo(null); }
   }
 
@@ -48,17 +48,17 @@ export default function QuotationComparisonPage() {
   }, []);
 
   useEffect(() => {
-    setData(null);
-    setError('');
     if (!rfqId) return;
+    let cancelled = false;
     fetch(`/api/rfqs/${rfqId}/comparison`)
       .then(async (r) => {
         const json = await r.json();
         if (!r.ok) throw new Error(json.error ?? String(r.status));
         return json;
       })
-      .then(setData)
-      .catch((e) => setError(e.message));
+      .then((json) => { if (!cancelled) setData(json); })
+      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load comparison'); });
+    return () => { cancelled = true; };
   }, [rfqId]);
 
   /** Lowest quoted rate for a line, across suppliers (only comparable when unit matches). */
@@ -85,7 +85,7 @@ export default function QuotationComparisonPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select value={rfqId} onChange={(e) => setRfqId(e.target.value)} className={`${input} max-w-md`}>
+        <select value={rfqId} onChange={(e) => { setRfqId(e.target.value); setData(null); setError(''); }} className={`${input} max-w-md`}>
           <option value="">Select an RFQ…</option>
           {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo} {r.title ? `- ${r.title}` : ''} ({r.status})</option>)}
         </select>
@@ -160,6 +160,7 @@ export default function QuotationComparisonPage() {
                     <th className="px-4 py-2.5">Quote No</th><th className="px-4 py-2.5">Supplier</th>
                     <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Valid until</th>
                     <th className="px-4 py-2.5 text-center">Pre-tax total</th><th className="px-4 py-2.5 text-center">Total (incl. GST)</th><th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -182,7 +183,7 @@ export default function QuotationComparisonPage() {
                 </tbody>
               </table>
               {poMsg && <p className="px-4 py-2 text-sm text-blue-700 dark:text-blue-300">{poMsg}</p>}
-              <p className="px-4 py-2 text-[11px] text-gray-400">Comparison is informational only - stock is not created here. Use "Create Draft PO" to convert the selected quotation into a draft PO (remaining quantities enforced server-side).</p>
+              <p className="px-4 py-2 text-[11px] text-gray-400">Comparison is informational only - stock is not created here. Use &quot;Create Draft PO&quot; to convert the selected quotation into a draft PO (remaining quantities enforced server-side).</p>
             </div>
           </div>
         )

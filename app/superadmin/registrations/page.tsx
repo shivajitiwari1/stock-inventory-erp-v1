@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { FiCheck, FiX } from 'react-icons/fi';
 export default function RegistrationsPage() {

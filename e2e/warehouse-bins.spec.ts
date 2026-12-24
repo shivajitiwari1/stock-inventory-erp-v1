@@ -113,6 +113,8 @@ test.describe('Warehouse, location and bin management', () => {
     const track = await page.request.put(`/api/warehouses/${warehouseId}`, { headers: apiHeaders(), data: { binTracking: 1 } });
     expect(track.ok(), await track.text()).toBeTruthy();
 
+    let destBinId = '';
+    let transferred = false;
     try {
       const locRes = await page.request.post('/api/masters/warehouse-locations', {
         headers: apiHeaders(),
@@ -127,14 +129,19 @@ test.describe('Warehouse, location and bin management', () => {
       });
       expect(binRes.ok(), await binRes.text()).toBeTruthy();
       const destBin = await binRes.json();
+      destBinId = String(destBin.id);
 
       const invBefore = await adminSql(`SELECT COALESCE(SUM("totalQuantity"), 0) AS n FROM "${QA_SCHEMA}".inventory WHERE "warehouseId" = ${lit(warehouseId)}`);
+      const reconBefore = await page.request.get('/api/bin-transfers').then((r) => r.json());
+      const beforeRow = (reconBefore as Array<Record<string, unknown>>).find((r) => r.warehouseId === warehouseId);
+      const baselineDifference = Number(beforeRow?.difference ?? 0);
 
       const t1 = await page.request.post('/api/bin-transfers', {
         headers: apiHeaders(),
         data: { fromBinId: sourceBin, toBinId: destBin.id, productId, quantity: qty },
       });
       expect(t1.ok(), await t1.text()).toBeTruthy();
+      transferred = true;
 
       const dest = await page.request.get(`/api/bin-transfers?binId=${destBin.id}`).then((r) => r.json());
       expect(Number((dest as Array<Record<string, unknown>>)[0]?.availableQuantity)).toBe(qty);
@@ -142,9 +149,11 @@ test.describe('Warehouse, location and bin management', () => {
       const invAfter = await adminSql(`SELECT COALESCE(SUM("totalQuantity"), 0) AS n FROM "${QA_SCHEMA}".inventory WHERE "warehouseId" = ${lit(warehouseId)}`);
       expect(String(invAfter[0].n)).toBe(String(invBefore[0].n));
 
+      // A bin-to-bin transfer moves balances between bins only: any pre-existing
+      // warehouse-level reconciliation difference must remain unchanged.
       const recon = await page.request.get('/api/bin-transfers').then((r) => r.json());
       const reconRow = (recon as Array<Record<string, unknown>>).find((r) => r.warehouseId === warehouseId);
-      expect(Number(reconRow?.difference)).toBe(0);
+      expect(Number(reconRow?.difference)).toBe(baselineDifference);
 
       // Over-transfer is rejected.
       const over = await page.request.post('/api/bin-transfers', {
@@ -152,15 +161,19 @@ test.describe('Warehouse, location and bin management', () => {
         data: { fromBinId: sourceBin, toBinId: destBin.id, productId, quantity: 999999 },
       });
       expect(over.status()).toBe(409);
-
-      // Move it back so QA stock is restored.
-      const back = await page.request.post('/api/bin-transfers', {
-        headers: apiHeaders(),
-        data: { fromBinId: destBin.id, toBinId: sourceBin, productId, quantity: qty },
-      });
-      expect(back.ok(), await back.text()).toBeTruthy();
     } finally {
-      await page.request.put(`/api/warehouses/${warehouseId}`, { headers: apiHeaders(), data: { binTracking: previousTracking } });
+      try {
+        if (transferred && destBinId) {
+          // Move it back so QA stock is restored even when an assertion failed.
+          const back = await page.request.post('/api/bin-transfers', {
+            headers: apiHeaders(),
+            data: { fromBinId: destBinId, toBinId: sourceBin, productId, quantity: qty },
+          });
+          expect(back.ok(), await back.text()).toBeTruthy();
+        }
+      } finally {
+        await page.request.put(`/api/warehouses/${warehouseId}`, { headers: apiHeaders(), data: { binTracking: previousTracking } });
+      }
     }
   });
 });

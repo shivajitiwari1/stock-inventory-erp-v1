@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 export default function BackupsPage(){
   const [backups,setBackups]=useState<any[]>([]); const [msg,setMsg]=useState('');

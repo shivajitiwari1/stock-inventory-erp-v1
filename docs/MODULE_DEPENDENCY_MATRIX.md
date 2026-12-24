@@ -69,3 +69,23 @@
 | CSRF protection | `lib/session.ts` (`safeRequest()`, `csrf()`) | Double-submit token header |
 | Document attachments | `app/api/documents/route.ts` | Entity-specific RBAC, company-scoped |
 | Global search | `app/api/search/route.ts` | Permission-aware, company-scoped |
+
+## Agent 1 additions - procurement/finance document chain (2026-12-23)
+
+| Module | Depends On | Provides To | API Routes | UI Routes | Status |
+|--------|-----------|-------------|------------|-----------|--------|
+| quotations | rfq, suppliers, tax_rates, payment_terms | po | `/api/quotations` | `/quotations`, `/quotation-comparison` | Implemented |
+| supplier-invoices | grn, po, suppliers, tax_rates, payment_terms, approvals | payables | `/api/supplier-invoices`, `/api/supplier-invoices/grn-lines` | `/supplier-invoices` | Implemented |
+| payables | supplier-invoices, contractor-bills, labour-bills | payment reports | `/api/payables`, `/api/payables/[id]/payments`, `/api/payables/reports`, `/api/payables/reports/export` | `/payables`, `/payment-reports` | Implemented |
+| contractor-bills | work-orders, contractors, tax_rates, payment_terms | payables | `/api/contractor-bills` | `/work-orders` | Implemented |
+| labour-bills | contractors, tax_rates, payment_terms, approvals | payables | `/api/labour-bills` | `/labour-billing` | Implemented |
+| gst-summary | supplier-invoices | reports | `/api/reports/gst-summary`, `/api/payables/reports?type=gst-summary` | `/payment-reports` | Implemented |
+
+Document chain: RFQ -> Quotation -> PO -> GRN/MRN -> Supplier Invoice -> Payable
+(and Work Order -> Contractor Bill / Labour Bill -> Payable). Classification
+(project, department, work location, cost centre) propagates down this chain with
+explicit values winning over inherited ones (`lib/classification.ts`).
+
+Shared calculation contracts: `lib/gst.ts` (GST split), `lib/money.ts` (money
+rounding, half-up), `lib/paymentTerms.ts` (due dates), `lib/accountsPayable.ts`
+(outstanding/aging), `lib/finance.ts` (document-level tax/payment-term helpers).

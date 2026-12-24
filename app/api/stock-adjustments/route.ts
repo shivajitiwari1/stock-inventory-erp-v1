@@ -1,4 +1,4 @@
-﻿import {tenantHandler} from '@/lib/tenantHandler';
+import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -110,7 +110,6 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
-        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, effectiveProjectId);
 
         lineNo += 1;
         const itemId = newId('adji');

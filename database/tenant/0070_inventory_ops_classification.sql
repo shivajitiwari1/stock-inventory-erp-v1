@@ -1,4 +1,4 @@
-﻿-- 0070_inventory_ops_classification.sql
+-- 0070_inventory_ops_classification.sql
 -- Agent 2 request (authored by Agent 1 as migration owner, reserved range 0070+)
 -- Inventory/ops classification + cost/bin snapshot columns.
 -- Additive/idempotent.

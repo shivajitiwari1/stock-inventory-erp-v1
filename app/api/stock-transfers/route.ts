@@ -1,6 +1,6 @@
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
-import { RowDataPacket } from '@/lib/sql-types';
+import { RowDataPacket, type PoolConnection } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
 
@@ -21,11 +21,14 @@ async function runGET(request: NextRequest) {
 }
 
 /** Resolve productId by name if not already known (company-scoped). */
-async function resolveProductId(companyId: string, productId: string, productName: string): Promise<string> {
-  if (productId) return productId;
+async function resolveProductId(conn: PoolConnection, companyId: string, productId: string, productName: string): Promise<string> {
+  if (productId) {
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND companyId = ? LIMIT 1', [productId, companyId]);
+    return rows[0]?.id ? String(rows[0].id) : '';
+  }
   if (!productName) return '';
-  const [prod] = await d1Query<{ id: string }>('SELECT id FROM products WHERE name = ? AND companyId = ? LIMIT 1', [productName, companyId]);
-  return prod?.id ?? '';
+  const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE name = ? AND companyId = ? LIMIT 1', [productName, companyId]);
+  return rows[0]?.id ? String(rows[0].id) : '';
 }
 
 /**
@@ -66,23 +69,29 @@ async function runPOST(request: NextRequest) {
       const fromProjectId = projectOf(body.fromWarehouseId);
       const toProjectId = projectOf(body.toWarehouseId);
 
-      const productId = await resolveProductId(user.companyId, body.productId ?? '', body.productName ?? '');
+      let resolvedProductId: string;
+      try {
+        resolvedProductId = await resolveProductId(conn, user.companyId, body.productId ?? '', body.productName ?? '');
+      } catch (e) {
+        throw Object.assign(new Error((e as Error).message), { status: 400 });
+      }
+      if (!resolvedProductId) {
+        throw Object.assign(new Error('A valid product is required for a stock transfer'), { status: 400 });
+      }
+      const binId = typeof body.binId === 'string' && body.binId.trim() ? body.binId.trim() : null;
+      const toBinId = typeof body.toBinId === 'string' && body.toBinId.trim() ? body.toBinId.trim() : null;
 
       await conn.query(
         `INSERT INTO stock_transfers
            (id, companyId, fromWarehouseId, toWarehouseId, fromProjectId, toProjectId, transferType,
             productName, productId, unit, quantity, receivedQty, status, date, expectedReceiptDate,
-            reason, remarks, requestedBy)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'DRAFT', ?, ?, ?, ?, ?)`,
+            reason, remarks, requestedBy, binId, toBinId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'DRAFT', ?, ?, ?, ?, ?, ?, ?)`,
         [id, user.companyId, body.fromWarehouseId, body.toWarehouseId, fromProjectId, toProjectId, transferType,
-         body.productName ?? null, productId, body.unit ?? null, qty, date, body.expectedReceiptDate ?? null,
-         body.reason ?? null, body.remarks ?? null, user.id]
+         body.productName ?? null, resolvedProductId, body.unit ?? null, qty, date, body.expectedReceiptDate ?? null,
+         body.reason ?? null, body.remarks ?? null, user.id, binId, toBinId]
       );
 
-      // Bin attribution on transfers is explicitly deferred: stock_transfers has
-      // no binId / toBinId columns (see docs/AGENT_2_HANDOFF.md). Bin-to-bin moves
-      // are handled by /api/bin-transfers; the stock engine already routes to the
-      // unallocated bin when a warehouse tracks bins.
       const [row] = await conn.query<RowDataPacket[]>('SELECT * FROM stock_transfers WHERE id = ?', [id]);
       return row[0];
     });

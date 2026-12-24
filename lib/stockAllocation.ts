@@ -57,7 +57,7 @@ export async function addAllocation(
     `INSERT INTO stock_allocations (id, companyId, projectId, productId, warehouseId, quantity, createdAt, updatedAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (projectId, productId, warehouseId)
-     DO UPDATE SET quantity = stock_allocations.quantity + EXCLUDED.quantity, "updatedAt" = EXCLUDED."updatedAt"`,
+     DO UPDATE SET quantity = stock_allocations.quantity + EXCLUDED.quantity, updatedAt = EXCLUDED.updatedAt`,
     [`alloc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, companyId, projectId, productId, warehouseId, qty, new Date().toISOString(), new Date().toISOString()]
   );
 }
@@ -85,7 +85,7 @@ export async function consumeAllocation(
   }
   const next = held - qty;
   await conn.query(
-    `UPDATE stock_allocations SET quantity = ?, "updatedAt" = ? WHERE id = ?`,
+    `UPDATE stock_allocations SET quantity = ?, updatedAt = ? WHERE id = ?`,
     [next, new Date().toISOString(), row.id]
   );
   return next;

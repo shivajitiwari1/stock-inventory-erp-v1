@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import PageLoader from '@/components/PageLoader';
 import { useEffect, useMemo, useState } from 'react';

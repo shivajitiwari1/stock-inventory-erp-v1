@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Centralized menu registry for the two authentication portals:
  *  - PLATFORM (Super Admin) portal: SaaS platform management (PART A).
  *  - COMPANY (Company Admin) portal: company operations only (PART B).
@@ -56,6 +56,7 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/supplier-invoices', label: 'Supplier Invoices', icon: 'fileText', permission: { page: 'po' } },
       { href: '/payables', label: 'Accounts Payable', icon: 'creditCard', permission: { page: 'po' } },
       { href: '/work-orders', label: 'Work Orders & Bills', icon: 'briefcase', permission: { page: 'po' } },
+      { href: '/labour-billing', label: 'Labour Billing', icon: 'fileText', permission: { page: 'po' } },
     ],
   },
   {
@@ -136,6 +137,11 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/project-consumption', label: 'Project Consumption', icon: 'layers', permission: { page: 'reports' } },
       { href: '/gst-freight-reports', label: 'GST / Freight Reports', icon: 'fileText', permission: { page: 'reports' } },
       { href: '/payment-reports', label: 'Payment Aging & Outstanding', icon: 'creditCard', permission: { page: 'reports' } },
+      { href: '/consumption/reports', label: 'Inventory & Project Reports', icon: 'barChart', permission: { page: 'reports' } },
+      { href: '/consumption/reports/department', label: 'Consumption by Department', icon: 'layers', permission: { page: 'reports' } },
+      { href: '/consumption/reports/location', label: 'Consumption by Work Location', icon: 'mapPin', permission: { page: 'reports' } },
+      { href: '/consumption/reports/cost-centre', label: 'Cost Centre Budget vs Actual', icon: 'briefcase', permission: { page: 'reports' } },
+      { href: '/consumption/reports/project-cost', label: 'Project Cost Summary', icon: 'fileText', permission: { page: 'reports' } },
     ],
   },
   {
@@ -146,7 +152,6 @@ export const TENANT_MENU: MenuGroupDef[] = [
       { href: '/uoms', label: 'Units of Measure (UOM)', icon: 'tag', permission: { page: 'settings' } },
       { href: '/admin/masters?entity=brands', label: 'Brands', icon: 'tag', permission: { page: 'settings' } },
       { href: '/contractors', label: 'Contractors', icon: 'users', permission: {page: 'contractors'} },
-      { href: '/labour-billing', label: 'Labour Billing', icon: 'fileText', permission: { page: 'po' } },
       { href: '/suppliers', label: 'Suppliers', icon: 'users', permission: { page: 'suppliers' } },
       { href: '/warehouses', label: 'Warehouses', icon: 'warehouse', permission: { page: 'warehouses' } },
       { href: '/admin/masters?entity=bins', label: 'Bins / Locations', icon: 'mapPin', permission: { page: 'settings' } },

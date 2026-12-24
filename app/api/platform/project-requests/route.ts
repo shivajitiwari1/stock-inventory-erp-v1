@@ -34,8 +34,8 @@ export async function GET(r: NextRequest) {
               createdProjectId, subscriptionStart, subscriptionEnd, rejectionReason, requestedByName, createdAt
        FROM project_requests WHERE companyId = ? ORDER BY createdAt DESC LIMIT 200`, [companyId]);
     const projects = await rows(db,
-      `SELECT id, code, name, status, "isDefault", "projectType", "managerName", "startDate", "endDate", "suspendedAt"
-       FROM projects WHERE companyId = ? ORDER BY "isDefault" DESC, name`, [companyId]);
+      `SELECT id, code, name, status, isDefault, projectType, managerName, startDate, endDate, suspendedAt
+       FROM projects WHERE companyId = ? ORDER BY isDefault DESC, name`, [companyId]);
     return NextResponse.json({ requests, projects, csrf: csrf(actor.digest) });
   } catch (e) {
     return failure(e);
@@ -129,7 +129,7 @@ export async function POST(r: NextRequest) {
                 return d.toISOString().slice(0, 10);
               })();
           await conn.query(
-            `INSERT INTO projects (id, companyId, code, name, status, "projectType", "managerName", "startDate", "endDate", "isDefault")
+            `INSERT INTO projects (id, companyId, code, name, status, projectType, managerName, startDate, endDate, isDefault)
              VALUES (?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, 0)`,
             [projectId, companyId, code, String(req.projectName), req.projectType ?? null, req.managerName ?? null, start, end]
           );

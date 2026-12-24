@@ -109,7 +109,7 @@ async function runPOST(request: NextRequest) {
         [productId, user.companyId]
       );
       if (!product.length) {
-        throw Object.assign(new Error('Product not found'), { status: 404 });
+        throw Object.assign(new Error(`Product not found: ${productId}`), { status: 404 });
       }
 
       // Validate warehouse exists
@@ -118,7 +118,7 @@ async function runPOST(request: NextRequest) {
         [warehouseId, user.companyId]
       );
       if (!warehouse.length) {
-        throw Object.assign(new Error('Warehouse not found'), { status: 404 });
+        throw Object.assign(new Error(`Warehouse not found: ${warehouseId}`), { status: 404 });
       }
 
       // Validate contractor if provided
@@ -128,7 +128,7 @@ async function runPOST(request: NextRequest) {
           [contractorId, user.companyId]
         );
         if (!contractor.length) {
-          throw Object.assign(new Error('Contractor not found'), { status: 404 });
+          throw Object.assign(new Error(`Contractor not found: ${contractorId}`), { status: 404 });
         }
         // contractorName is NOT NULL: fall back to the master name.
         if (!contractorName) contractorName = String(contractor[0].name ?? '');

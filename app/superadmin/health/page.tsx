@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 export default function HealthPage(){
   const [m,setM]=useState<any>(null); const [err,setErr]=useState('');

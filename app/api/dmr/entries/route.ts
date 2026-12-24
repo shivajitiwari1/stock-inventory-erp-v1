@@ -23,19 +23,10 @@ async function runGET(request: NextRequest) {
     const [{ total }] = await d1Query<{ total: number }>(
       `SELECT COUNT(*) AS total FROM dmr_entries e ${where}`, params,
     );
-    let rows;
-    try {
-      rows = await d1Query(
-        `SELECT ${DMR_LIST_SELECT} FROM dmr_entries e ${where} ORDER BY ${sortSql} LIMIT ? OFFSET ?`,
-        [...params, pageSize, offset],
-      );
-    } catch {
-      // transaction_documents may not exist on schemas predating 0029.
-      rows = await d1Query(
-        `SELECT e.*, (SELECT COUNT(*) FROM dmr_entry_items i WHERE i.entryId = e.id) AS itemCount, 0 AS attachmentCount, (SELECT i.materialName FROM dmr_entry_items i WHERE i.entryId = e.id ORDER BY i.lineNo ASC LIMIT 1) AS firstMaterialName, (SELECT COALESCE(SUM(i.qty),0) FROM dmr_entry_items i WHERE i.entryId = e.id) AS totalQty, (SELECT i.uom FROM dmr_entry_items i WHERE i.entryId = e.id ORDER BY i.lineNo ASC LIMIT 1) AS firstUom FROM dmr_entries e ${where} ORDER BY ${sortSql} LIMIT ? OFFSET ?`,
-        [...params, pageSize, offset],
-      );
-    }
+    const rows = await d1Query(
+      `SELECT ${DMR_LIST_SELECT} FROM dmr_entries e ${where} ORDER BY ${sortSql} LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset],
+    );
     return NextResponse.json({ rows, total, page, pageSize });
   } catch (err) {
     return handleApiError(err);

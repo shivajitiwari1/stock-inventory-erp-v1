@@ -42,6 +42,7 @@ interface GrnBillableLine { productId: string; productName: string; unit: string
 interface GrnLinesInfo { grn: { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null }; po: { id: string; docNo: string; status: string; approved: boolean } | null; lines: GrnBillableLine[] }
 interface Attachment { id: string; category: string; invoiceId?: string | null; fileName: string; storedPath: string; mimeType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string }
 interface Option { id: string; name: string }
+interface TaxRateOption extends Option { ratePercent: string; taxCategory?: string | null }
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierId: string | null; supplierName: string | null; status: string }
 
 interface DraftLine { productId: string; productName: string; quantity: string; rate: string; taxPercent: string }
@@ -157,7 +158,12 @@ export default function SupplierInvoicesPage() {
   const [products, setProducts] = useState<Option[]>([]);
   const [grns, setGrns] = useState<GrnOption[]>([]);
   const [pos, setPos] = useState<{ id: string; docNo: string; supplierId: string | null; supplierName: string | null; status: string }[]>([]);
-  const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '' });
+  const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
+  const [taxRates, setTaxRates] = useState<TaxRateOption[]>([]);
+  const [terms, setTerms] = useState<Option[]>([]);
+  const [departments, setDepartments] = useState<Option[]>([]);
+  const [workLocations, setWorkLocations] = useState<Option[]>([]);
+  const [costCentres, setCostCentres] = useState<Option[]>([]);
   const [lines, setLines] = useState<DraftLine[]>([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
   const [saving, setSaving] = useState(false);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
@@ -206,6 +212,20 @@ export default function SupplierInvoicesPage() {
     if (!pos.length) {
       const data = await (await fetch('/api/po?pageSize=100')).json();
       setPos((data.rows ?? []).filter((p: { status: string }) => ['APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED'].includes(p.status)));
+    }
+    if (!taxRates.length || !terms.length || !departments.length || !workLocations.length || !costCentres.length) {
+      const [tr, pt, dp, wl, cc] = await Promise.allSettled([
+        fetch('/api/tax-rates').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/payment-terms').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/departments').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/work-locations').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/cost_centres').then((r) => r.ok ? r.json() : []),
+      ]);
+      if (tr.status === 'fulfilled' && Array.isArray(tr.value)) setTaxRates(tr.value);
+      if (pt.status === 'fulfilled' && Array.isArray(pt.value)) setTerms(pt.value);
+      if (dp.status === 'fulfilled' && Array.isArray(dp.value)) setDepartments(dp.value);
+      if (wl.status === 'fulfilled' && Array.isArray(wl.value)) setWorkLocations(wl.value);
+      if (cc.status === 'fulfilled' && Array.isArray(cc.value)) setCostCentres(cc.value);
     }
   };
 
@@ -383,7 +403,7 @@ export default function SupplierInvoicesPage() {
       setShowCreate(false);
       setFormErrors({});
       setLines([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
-      setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '' });
+      setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
       setInvoiceFile(null);
       fetchRows();
       openDetail(data.id);
@@ -391,9 +411,11 @@ export default function SupplierInvoicesPage() {
   };
 
   const subtotalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
+  const selectedTaxRate = taxRates.find((t) => t.id === form.taxProfileId);
   const taxDraft = lines.reduce((s, l) => {
     const base = (Number(l.quantity) || 0) * (Number(l.rate) || 0);
-    return s + base * (Number(l.taxPercent) || 0) / 100;
+    const pct = l.taxPercent === '' ? Number(selectedTaxRate?.ratePercent ?? 0) : (Number(l.taxPercent) || 0);
+    return s + base * pct / 100;
   }, 0);
   const totalDraft = subtotalDraft + taxDraft;
   const pages = Math.max(1, Math.ceil(total / 20));
@@ -554,11 +576,42 @@ export default function SupplierInvoicesPage() {
                       <option key={p.id} value={p.id}>{p.docNo}{p.supplierName ? ` · ${p.supplierName}` : ''} ({p.status})</option>
                     ))}
                   </FormSelect>
+                  <FormSelect label="GST Slab" value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })}
+                    helper="From Tax Configuration. CGST+SGST/UTGST or IGST is decided by the supplier vs company place of supply - never both.">
+                    <option value="">No GST slab (line GST %)…</option>
+                    {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
+                  </FormSelect>
+                  <FormSelect label="Payment Terms" value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })}
+                    helper="Due date is derived from the term's basis date when the due date is left empty.">
+                    <option value="">No payment terms</option>
+                    {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </FormSelect>
                   <div className="sm:col-span-2 lg:col-span-3">
                     <FormFileUpload label="Invoice Attachment" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={!form.grnId}
                       helper={form.grnId ? 'PDF or image, max 15 MB. Stored with this invoice.' : 'Link a GRN to attach the invoice document.'}
                       file={invoiceFile} onFile={setInvoiceFile} />
                   </div>
+                </div>
+              </FormSection>
+
+              <FormSection title="Classification" description="Inherited from the linked GRN; explicit values win. Project, department, work location and cost centre must stay consistent.">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <FormSelect label="Project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })}>
+                    <option value="">Inherit / none</option>
+                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </FormSelect>
+                  <FormSelect label="Department" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>
+                    <option value="">Inherit / none</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </FormSelect>
+                  <FormSelect label="Work Location" value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })}>
+                    <option value="">Inherit / none</option>
+                    {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </FormSelect>
+                  <FormSelect label="Cost Centre" value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })}>
+                    <option value="">Inherit / none</option>
+                    {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </FormSelect>
                 </div>
               </FormSection>
 

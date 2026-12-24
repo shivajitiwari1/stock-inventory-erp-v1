@@ -17,7 +17,7 @@ const CONDITION_BUCKETS: Record<string, 'AVAILABLE' | 'DAMAGED' | 'LOST'> = {
 /**
  * Material Return Note (MRTN): material comes back from site/contractor into
  * the warehouse. When linked to a Stock Issue, returned quantities can never
- * exceed what was issued. Usable �+' AVAILABLE, Damaged �+' DAMAGED, Scrap �+' LOST.
+ * exceed what was issued. Usable -> AVAILABLE, Damaged -> DAMAGED, Scrap -> LOST.
  */
 async function runGET(request: NextRequest) {
   try {
@@ -128,7 +128,6 @@ async function runPOST(request: NextRequest) {
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
-        await resolveEffectiveProjectId(conn, user.companyId, line.warehouseId, effectiveProjectId);
 
         lineNo += 1;
         const itemId = newId('mrtni');

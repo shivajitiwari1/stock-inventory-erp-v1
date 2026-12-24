@@ -45,11 +45,16 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       const now = new Date().toISOString();
       const newStatus = body.status ?? existing.status;
       const qty = Number(body.quantity ?? existing.quantity);
-      const returnedQty = Number(body.returnedQty ?? 0);
+      // Omitting returnedQty must preserve the stored returns; defaulting to 0
+      // would silently post the already-returned stock out a second time.
+      const returnedQty = Number(body.returnedQty ?? existing.returnedQty ?? 0);
       const productId = body.productId ?? existing.productId;
       const warehouseId = body.warehouseId ?? existing.warehouseId;
       if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(returnedQty) || returnedQty < 0) {
         throw Object.assign(new Error('Invalid quantity'), { status: 400 });
+      }
+      if (returnedQty > qty) {
+        throw Object.assign(new Error('Returned quantity cannot exceed issued quantity'), { status: 400 });
       }
 
       const [product] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND companyId = ?', [productId, user.companyId]);

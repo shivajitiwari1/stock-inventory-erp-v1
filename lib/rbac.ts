@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { context } from './controlDb';
 
 export class HttpError extends Error {
@@ -24,12 +24,28 @@ export async function getAuthUser(request: NextRequest): Promise<AuthUser> {
   return user;
 }
 
+// The role editor exposes only view/add/edit/approve/delete. Workflow-style
+// actions raised by tenantHandler (body.action) or handlers must derive from
+// those stored keys so a non-admin role can be granted them at all.
+const ACTION_ALIASES: Record<string, string> = {
+  post: 'edit',
+  submit: 'edit',
+  cancel: 'edit',
+  issue: 'edit',
+  dispatch: 'edit',
+  receive: 'edit',
+  reject: 'approve',
+  reverse: 'approve',
+};
+
 export function can(user: AuthUser, page: string, action: string = 'view'): boolean {
   if(user.portal!=='tenant')return false;
   if (user.role === 'ADMIN') return true;
   const pagePerms = user.permissions?.[page];
   if (!pagePerms?.view) return false;
-  return action === 'view' || Boolean(pagePerms?.[action]);
+  if (action === 'view' || Boolean(pagePerms?.[action])) return true;
+  const alias = ACTION_ALIASES[action];
+  return Boolean(alias && pagePerms?.[alias]);
 }
 
 export function requirePermission(user: AuthUser, page: string, action: string = 'view'): void {

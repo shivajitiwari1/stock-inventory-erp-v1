@@ -1,4 +1,4 @@
-﻿import {tenantHandler} from '@/lib/tenantHandler';
+import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
@@ -89,11 +89,6 @@ async function runPOST(request: NextRequest) {
           asString(body.remarks, 500), user.id, user.name]
       );
 
-      if (reservationProjectId) {
-        try {
-          await conn.query('UPDATE stock_reservations SET projectId = ? WHERE id = ? AND companyId = ?', [reservationProjectId, reservationId, user.companyId]);
-        } catch { /* older schemas */ }
-      }
       await applyInventoryClassificationColumns(conn, 'stock_reservations', reservationId, user.companyId, {
         ...classification,
         projectId: reservationProjectId,

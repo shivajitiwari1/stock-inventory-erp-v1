@@ -13,7 +13,14 @@ async function runGET(request: NextRequest, context: RouteContext) {
     requirePermission(user, 'rfq', 'view');
     const { id } = await context.params;
 
-    const [header] = await d1Query('SELECT * FROM supplier_quotations WHERE id = ? AND companyId = ?', [id, user.companyId]);
+    const [header] = await d1Query(
+      `SELECT q.*, pr.name AS projectName, d.name AS departmentName
+         FROM supplier_quotations q
+         LEFT JOIN projects pr ON pr.id = q.projectId
+         LEFT JOIN departments d ON d.id = q.departmentId
+        WHERE q.id = ? AND q.companyId = ?`,
+      [id, user.companyId]
+    );
     if (!header) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const items = await d1Query('SELECT * FROM quotation_items WHERE quotationId = ? ORDER BY id', [id]);
     return NextResponse.json({ ...(header as object), items });

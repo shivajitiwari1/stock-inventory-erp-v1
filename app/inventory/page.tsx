@@ -18,6 +18,7 @@ interface InventoryItem {
   minQuantity: number;
   lastUpdated: string;
   status: 'out' | 'low' | 'good';
+  [key: string]: any;
 }
 
 export default function InventoryPage() {
@@ -90,8 +91,8 @@ export default function InventoryPage() {
     if (!sortKey) return base;
     const statusRank: Record<string, number> = { out: 0, low: 1, good: 2 };
     return [...base].sort((a, b) => {
-      const av = sortKey === 'status' ? statusRank[a.status] : (a as any)[sortKey];
-      const bv = sortKey === 'status' ? statusRank[b.status] : (b as any)[sortKey];
+      const av = sortKey === 'status' ? statusRank[a.status] : a[sortKey != null ? sortKey : ''] ?? '';
+      const bv = sortKey === 'status' ? statusRank[b.status] : b[sortKey != null ? sortKey : ''] ?? '';
       const an = Number(av), bn = Number(bv);
       const numeric = av !== '' && bv !== '' && av != null && bv != null && Number.isFinite(an) && Number.isFinite(bn);
       const cmp = numeric ? an - bn : String(av ?? '').localeCompare(String(bv ?? ''), undefined, { numeric: true, sensitivity: 'base' });
@@ -226,6 +227,7 @@ export default function InventoryPage() {
         <div className="flex items-center gap-2">
           <FiFilter className="h-4 w-4 shrink-0 text-gray-400 dark:text-slate-500" />
           <select
+            aria-label="Filter by warehouse"
             value={warehouseFilter}
             onChange={e => setWarehouseFilter(e.target.value)}
             className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100"
@@ -235,6 +237,7 @@ export default function InventoryPage() {
           </select>
         </div>
         <select
+          aria-label="Filter by stock status"
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
           className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100"

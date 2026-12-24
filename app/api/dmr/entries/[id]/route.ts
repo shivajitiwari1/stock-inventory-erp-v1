@@ -238,6 +238,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
       if (action === 'approve') {
         if (status !== 'SUBMITTED') throw Object.assign(new Error(`Only SUBMITTED entries can be approved (status ${status})`), { status: 409 });
+        if (String(entry.createdBy ?? '') === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
         await conn.query('UPDATE dmr_entries SET status = \'APPROVED\', approvedBy = ?, approvedAt = NOW(), rejectionReason = NULL WHERE id = ?', [user.id, id]);
         await writeDmrAudit(conn, { companyId: user.companyId, action: 'APPROVE', entityId: id, userId: user.id, userName: user.name, details: `DMR ${entry.docNo} approved`, ip, changes: { status: { from: status, to: 'APPROVED' } } });
         return { status: 'APPROVED' };
@@ -297,9 +298,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
          entry.billNo ?? null, entry.vehicleNo ?? null, entry.receivedBy ?? null, entry.inspectedBy ?? null,
          entry.materialReceiptDate ?? null, user.id, String(entry.remarks ?? `Converted from DMR ${entry.docNo}`)],
       );
-      try {
-        await conn.query('UPDATE grn_receipts SET projectId = ? WHERE id = ?', [entry.projectId, grnId]);
-      } catch { /* older schemas */ }
+      await conn.query('UPDATE grn_receipts SET projectId = ? WHERE id = ? AND companyId = ?', [entry.projectId ?? null, grnId, user.companyId]);
 
       for (const item of items) {
         await conn.query(

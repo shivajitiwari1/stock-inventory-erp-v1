@@ -278,3 +278,25 @@ dashboard, masters, users, backup, support, notifications, approvals, warehouses
 - Company lists already show a `Docs` count with paperclip on Gate Entry, GRN, MRN register and Supplier Invoices.
 - Verification: `npx tsc --noEmit` PASS; `npm run build` PASS. Targeted lint found only pre-existing `react-hooks/set-state-in-effect` errors on data-loading `useEffect`s in GRN/Supplier Invoices pages; no new lint errors from this change.
 - No deploy was made in this step. Browser/mobile camera verification remains pending.
+
+---
+
+## Agent 1 - Procurement, Finance & Billing (parallel program, 2026-12-23)
+
+Full detail and evidence: `docs/AGENT_1_PROCUREMENT_FINANCE_PROGRESS.md`.
+
+| Area | Status |
+|---|---|
+| Supplier quotations: classification (RFQ inheritance), GST slab + snapshot, payment terms + snapshot | DONE |
+| PO integration: inherits quotation classification, tax slab and terms | DONE |
+| GRN -> supplier invoice: classification inheritance, GST split/snapshot, due date, over-billing guard, 3-way match gate | DONE |
+| Supplier invoice approval -> Accounts Payable link; AP payments settle the invoice | DONE |
+| Contractor bills: work-order classification, GST slab, payment terms, payable | DONE |
+| Labour billing: `labour_bills` master, submit/approve/reject workflow, payable, UI | DONE |
+| GST summary / labour cost / supplier-contractor payable reports + Excel export | DONE |
+| Migrations 0058-0061 applied to both tenant schemas; `tenant.sql` mirrored | DONE |
+| E-invoice IRN, TDS, multi-currency | DEFERRED |
+| Browser E2E for the new screens | NOT RUN |
+
+Gates: `npx tsc --noEmit` PASS, ESLint on touched files PASS, `npx next build`
+PASS, runtime API probe 12/12 PASS against an isolated production build.

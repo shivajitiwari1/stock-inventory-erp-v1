@@ -110,9 +110,11 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       }
 
       const status = action === 'cancel' ? 'CANCELLED' : action === 'fulfill' ? 'FULFILLED' : 'RELEASED';
-      // fulfilledByIssueId is not a column in this schema; the issue link is
-      // verified above and the fulfillment is recorded in the audit trail.
-      await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ?', [status, id]);
+      if (action === 'fulfill') {
+        await conn.query('UPDATE stock_reservations SET status = ?, fulfilledByIssueId = ? WHERE id = ? AND companyId = ?', [status, issueId, id, user.companyId]);
+      } else {
+        await conn.query('UPDATE stock_reservations SET status = ? WHERE id = ? AND companyId = ?', [status, id, user.companyId]);
+      }
       return { status };
     });
 

@@ -10,10 +10,17 @@ interface QuoteRow {
   status: string; totalAmount: string; quotationDate: string | null; itemCount: number;
 }
 interface QuoteItem { id: string; productName: string; unit: string; quantity: string; rate: string; amount: string; taxPercent: string | null }
-interface QuoteDetail extends QuoteRow { items: QuoteItem[] }
+interface QuoteDetail extends QuoteRow {
+  items: QuoteItem[];
+  taxableAmount?: string; cgstAmount?: string; sgstAmount?: string; utgstAmount?: string; igstAmount?: string;
+  supplyType?: string | null; taxSnapshot?: string | null; paymentTermSnapshot?: string | null;
+  projectName?: string | null; departmentName?: string | null; dueDate?: string | null;
+}
 interface RfqOption { id: string; docNo: string; title: string | null; status: string }
 interface RfqItem { id: string; productId: string; productName: string; unit: string; quantity: string }
 interface SupplierOption { id: string; name: string }
+interface TaxRateOption { id: string; name: string; ratePercent: string }
+interface TermOption { id: string; name: string }
 
 interface DraftLine { rfqItemId: string | null; productId: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string }
 
@@ -40,7 +47,13 @@ export default function QuotationsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [rfqs, setRfqs] = useState<RfqOption[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
-  const [form, setForm] = useState({ rfqId: '', supplierId: '', quotationDate: '', validUntil: '', terms: '' });
+  const [form, setForm] = useState({ rfqId: '', supplierId: '', quotationDate: '', validUntil: '', terms: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
+  const [taxRates, setTaxRates] = useState<TaxRateOption[]>([]);
+  const [terms, setTerms] = useState<TermOption[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [workLocations, setWorkLocations] = useState<{ id: string; name: string }[]>([]);
+  const [costCentres, setCostCentres] = useState<{ id: string; name: string }[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -58,7 +71,11 @@ export default function QuotationsPage() {
     } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page, status]);
 
-  useEffect(() => { fetchRows(); }, [fetchRows]);
+  // Deferred so the effect never calls setState synchronously (react-hooks rule).
+  useEffect(() => {
+    const timer = setTimeout(() => { void fetchRows(); }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchRows]);
 
   const openCreate = async () => {
     setShowCreate(true);
@@ -69,6 +86,22 @@ export default function QuotationsPage() {
     if (!suppliers.length) {
       const data = await fetch('/api/suppliers').then((r) => r.json()).catch(() => []);
       setSuppliers(Array.isArray(data) ? data : data.rows ?? []);
+    }
+    if (!taxRates.length || !terms.length || !departments.length || !workLocations.length || !costCentres.length) {
+      const [tr, pt, dp, wl, cc, pr] = await Promise.allSettled([
+        fetch('/api/tax-rates').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/payment-terms').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/departments').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/work-locations').then((r) => r.ok ? r.json() : []),
+        fetch('/api/masters/cost_centres').then((r) => r.ok ? r.json() : []),
+        fetch('/api/projects/context').then((r) => r.ok ? r.json() : {}),
+      ]);
+      if (tr.status === 'fulfilled' && Array.isArray(tr.value)) setTaxRates(tr.value);
+      if (pt.status === 'fulfilled' && Array.isArray(pt.value)) setTerms(pt.value);
+      if (dp.status === 'fulfilled' && Array.isArray(dp.value)) setDepartments(dp.value);
+      if (wl.status === 'fulfilled' && Array.isArray(wl.value)) setWorkLocations(wl.value);
+      if (cc.status === 'fulfilled' && Array.isArray(cc.value)) setCostCentres(cc.value);
+      if (pr.status === 'fulfilled' && Array.isArray((pr.value as { projects?: unknown }).projects)) setProjects((pr.value as { projects: { id: string; name: string }[] }).projects);
     }
   };
 
@@ -113,6 +146,12 @@ export default function QuotationsPage() {
           quotationDate: form.quotationDate || undefined,
           validUntil: form.validUntil || undefined,
           terms: form.terms || undefined,
+          taxProfileId: form.taxProfileId || undefined,
+          paymentTermsId: form.paymentTermsId || undefined,
+          projectId: form.projectId || undefined,
+          departmentId: form.departmentId || undefined,
+          workLocationId: form.workLocationId || undefined,
+          costCentreId: form.costCentreId || undefined,
           items: lines.filter((l) => l.productId && Number(l.quantity) > 0 && l.rate !== '')
             .map((l) => ({
               rfqItemId: l.rfqItemId ?? undefined, productId: l.productId,
@@ -126,18 +165,21 @@ export default function QuotationsPage() {
       setMessage(`Created ${data.docNo} (₹${Number(data.totalAmount).toLocaleString('en-IN')})`);
       setShowCreate(false);
       setLines([]);
-      setForm({ rfqId: '', supplierId: '', quotationDate: '', validUntil: '', terms: '' });
+      setForm({ rfqId: '', supplierId: '', quotationDate: '', validUntil: '', terms: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
       fetchRows();
       openDetail(data.id);
     } finally { setSaving(false); }
   };
 
   // Draft totals mirror the API exactly: per-line taxable amount (qty x rate),
-  // per-line total including GST, then grand total and derived GST amount.
+  // per-line total including GST (the selected slab applies when a line has no
+  // GST %), then grand total and derived GST amount.
   const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const selectedTaxRate = taxRates.find((t) => t.id === form.taxProfileId);
   const draft = lines.reduce((acc, l) => {
     const amount = round2((Number(l.quantity) || 0) * (Number(l.rate) || 0));
-    const lineTotal = round2(amount * (1 + (Number(l.taxPercent) || 0) / 100));
+    const pct = l.taxPercent === '' ? Number(selectedTaxRate?.ratePercent ?? 0) : (Number(l.taxPercent) || 0);
+    const lineTotal = round2(amount * (1 + pct / 100));
     return { subtotal: round2(acc.subtotal + amount), grand: round2(acc.grand + lineTotal) };
   }, { subtotal: 0, grand: 0 });
   const totalDraft = draft.grand;
@@ -228,6 +270,32 @@ export default function QuotationsPage() {
                 <input type="date" value={form.quotationDate} onChange={(e) => setForm({ ...form, quotationDate: e.target.value })} className={input} />
                 <input type="date" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} className={input} />
               </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={input}>
+                  <option value="">GST slab…</option>
+                  {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
+                </select>
+                <select value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} aria-label="Payment terms" className={input}>
+                  <option value="">Payment terms…</option>
+                  {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={input}>
+                  <option value="">Project (inherit)…</option>
+                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} aria-label="Department" className={input}>
+                  <option value="">Department (inherit)…</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+                <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} aria-label="Work location" className={input}>
+                  <option value="">Work location (inherit)…</option>
+                  {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+                <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} aria-label="Cost centre" className={input}>
+                  <option value="">Cost centre (inherit)…</option>
+                  {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
 
               {lines.length === 0 ? (
                 <p className="text-sm text-gray-400 py-6 text-center">Select an RFQ to load its material lines.</p>
@@ -308,6 +376,19 @@ export default function QuotationsPage() {
                   </tr>
                 </tbody>
               </table>
+              {(Number(detail.cgstAmount) || Number(detail.sgstAmount) || Number(detail.utgstAmount) || Number(detail.igstAmount)) > 0 && (
+                <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm border-t border-gray-100 dark:border-slate-700 pt-3">
+                  {[['Taxable', detail.taxableAmount], ['CGST', detail.cgstAmount], ['SGST', detail.sgstAmount], ['UTGST', detail.utgstAmount], ['IGST', detail.igstAmount], ['Supply', detail.supplyType]].map(([label, value]) => (
+                    <div key={String(label)}>
+                      <dt className="text-[11px] uppercase text-gray-400">{String(label)}</dt>
+                      <dd className="font-semibold text-gray-800 dark:text-slate-200 tabular-nums">{String(label) === 'Supply' ? String(value ?? '—') : `₹${Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {(detail.projectName || detail.departmentName) && (
+                <p className="text-xs text-gray-500 dark:text-slate-400">{[detail.projectName, detail.departmentName].filter(Boolean).join(' · ')}</p>
+              )}
             </div>
           </div>
         </div>

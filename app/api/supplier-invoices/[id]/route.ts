@@ -107,33 +107,30 @@ async function runPOST(request: NextRequest, context: RouteContext) {
             [JSON.stringify({ approvedBy: user.name, at: new Date().toISOString(), lines: match.lines.map((l) => ({ productId: l.productId, invoiceQty: l.invoiceQty, grnAcceptedQty: l.grnAcceptedQty, remainingBillableQty: l.remainingBillableQty, poRate: l.poRate, invoiceRate: l.invoiceRate, flags: l.flags })) }), id]
           );
           // Auto-create/ensure Accounts Payable entry for the approved supplier invoice (idempotent).
-          try {
-            const [existingPayable] = await conn.query<RowDataPacket[]>(
-              'SELECT id FROM payables WHERE companyId = ? AND sourceType = ? AND sourceId = ? LIMIT 1',
-              [user.companyId, 'SUPPLIER_INVOICE', id]
+          // No catch: a payable failure must abort the approval, never leave an APPROVED invoice without AP.
+          const [existingPayable] = await conn.query<RowDataPacket[]>(
+            'SELECT id FROM payables WHERE companyId = ? AND sourceType = ? AND sourceId = ? LIMIT 1',
+            [user.companyId, 'SUPPLIER_INVOICE', id]
+          );
+          if (!existingPayable[0]) {
+            const inv = doc as Record<string, unknown>;
+            const payableId = `pay_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+            const nowIso = new Date().toISOString();
+            const net = Number(inv.totalAmount ?? 0);
+            await conn.query(
+              `INSERT INTO payables (id, companyId, sourceType, sourceId, sourceNo, partyType, partyId, partyName, projectId, departmentId,
+                 billDate, billAmount, taxAmount, retentionAmount, advanceRecovery, deductions, approvedAmount, netPayable, paidAmount,
+                 dueDate, scheduledDate, paymentTermId, paymentTermSnapshot, approvalStatus, holdFlag, cancelledFlag, notes, createdBy, createdAt, updatedAt)
+               VALUES (?, ?, 'SUPPLIER_INVOICE', ?, ?, 'SUPPLIER', ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, 0, ?, NULL, ?, ?, 'APPROVED', 0, 0, ?, ?, ?, ?)`,
+              [payableId, user.companyId, id, String(inv.docNo ?? ''), inv.supplierId ?? null, String(inv.supplierName ?? ''),
+               inv.projectId ?? null, inv.departmentId ?? null,
+               inv.invoiceDate ? String(inv.invoiceDate).slice(0,10) : nowIso.slice(0,10),
+               Number(inv.subtotal ?? 0), Number(inv.taxAmount ?? 0), net, net,
+               inv.dueDate ? String(inv.dueDate).slice(0,10) : null,
+               inv.paymentTermsId ?? null, inv.paymentTermSnapshot ?? null,
+               inv.remarks ?? null, user.id, nowIso, nowIso]
             );
-            if (!existingPayable[0]) {
-              const inv = doc as any;
-              const payableId = `pay_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
-              const nowIso = new Date().toISOString();
-              const net = Number(inv.totalAmount ?? 0);
-              await conn.query(
-                `INSERT INTO payables (id, companyId, sourceType, sourceId, sourceNo, partyType, partyId, partyName, projectId, departmentId,
-                   billDate, billAmount, taxAmount, retentionAmount, advanceRecovery, deductions, approvedAmount, netPayable, paidAmount,
-                   dueDate, scheduledDate, paymentTermId, paymentTermSnapshot, approvalStatus, holdFlag, cancelledFlag, notes, createdBy, createdAt, updatedAt)
-                 VALUES (?, ?, 'SUPPLIER_INVOICE', ?, ?, 'SUPPLIER', ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, 0, ?, NULL, ?, ?, 'APPROVED', 0, 0, ?, ?, ?, ?)`,
-                [payableId, user.companyId, id, String(inv.docNo ?? ''), inv.supplierId ?? null, String(inv.supplierName ?? ''),
-                 inv.projectId ?? null, inv.departmentId ?? null,
-                 inv.invoiceDate ? String(inv.invoiceDate).slice(0,10) : nowIso.slice(0,10),
-                 Number(inv.subtotal ?? 0), Number(inv.taxAmount ?? 0), net, net,
-                 inv.dueDate ? String(inv.dueDate).slice(0,10) : null,
-                 inv.paymentTermsId ?? null, inv.paymentTermSnapshot ?? null,
-                 inv.remarks ?? null, user.id, nowIso, nowIso]
-              );
-            }
-          } catch (e) {
-            // Payable creation is best-effort; schema variance must not block SI approval.
-            console.error('AP auto-create failed for supplier invoice', id, e);
+            await conn.query('UPDATE supplier_invoices SET payableId = ? WHERE id = ?', [payableId, id]);
           }
         } else if (decision.status === 'REJECTED') {
           await conn.query(`UPDATE supplier_invoices SET status = 'REJECTED' WHERE id = ?`, [id]);
@@ -186,33 +183,29 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         if (doc.status !== 'APPROVED') throw Object.assign(new Error('Invoice must be approved first'), { status: 409 });
         const paymentRef = asString(body.paymentRef, 100);
         if (!paymentRef) throw Object.assign(new Error('paymentRef is required'), { status: 400 });
-        // Sync to Accounts Payable ledger when present (source of truth for payments).
-        try {
-          const [pRows] = await conn.query<RowDataPacket[]>(
-            "SELECT id, netPayable, paidAmount, status, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
-            [user.companyId, id]
-          );
-          const payable = pRows[0] as any;
-          if (payable) {
-            if (String(payable.approvalStatus ?? '') !== 'APPROVED') throw Object.assign(new Error('Linked payable must be approved before payment'), { status: 409 });
-            const net = Number(payable.netPayable ?? 0);
-            const paid = Number(payable.paidAmount ?? 0);
-            const outstanding = Math.max(0, +(net - paid).toFixed(2));
-            if (outstanding > 0) {
-              const paymentId = `pp_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
-              const nowIso = new Date().toISOString();
-              await conn.query(
-                `INSERT INTO payable_payments (id, companyId, payableId, amount, mode, reference, paidOn, notes, createdBy, createdAt)
-                 VALUES (?, ?, ?, ?, 'BANK', ?, ?, ?, ?, ?)`,
-                [paymentId, user.companyId, String(payable.id), outstanding, paymentRef, nowIso.slice(0,10), 'Auto-synced from supplier invoice mark-paid', user.id, nowIso]
-              );
-              await conn.query('UPDATE payables SET paidAmount = ?, updatedAt = ? WHERE id = ? AND companyId = ?', [net, nowIso, String(payable.id), user.companyId]);
-            }
+        // Sync to Accounts Payable ledger (source of truth for payments).
+        // No catch/fallback here: on PostgreSQL a failed statement aborts the
+        // transaction, so swallowing it would only hide the error until COMMIT.
+        const [pRows] = await conn.query<RowDataPacket[]>(
+          "SELECT id, netPayable, paidAmount, status, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
+          [user.companyId, id]
+        );
+        const payable = pRows[0] as Record<string, unknown> | undefined;
+        if (payable) {
+          if (String(payable.approvalStatus ?? '') !== 'APPROVED') throw Object.assign(new Error('Linked payable must be approved before payment'), { status: 409 });
+          const net = Number(payable.netPayable ?? 0);
+          const paid = Number(payable.paidAmount ?? 0);
+          const outstanding = Math.max(0, +(net - paid).toFixed(2));
+          if (outstanding > 0) {
+            const paymentId = `pp_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+            const nowIso = new Date().toISOString();
+            await conn.query(
+              `INSERT INTO payable_payments (id, companyId, payableId, amount, mode, reference, paidOn, notes, createdBy, createdAt)
+               VALUES (?, ?, ?, ?, 'BANK', ?, ?, ?, ?, ?)`,
+              [paymentId, user.companyId, String(payable.id), outstanding, paymentRef, nowIso.slice(0,10), 'Auto-synced from supplier invoice mark-paid', user.id, nowIso]
+            );
+            await conn.query('UPDATE payables SET paidAmount = ?, updatedAt = ? WHERE id = ? AND companyId = ?', [net, nowIso, String(payable.id), user.companyId]);
           }
-        } catch (e) {
-          if ((e as { status?: number })?.status) throw e;
-          // if payables table not present, fall back to legacy status update only
-          console.error('SI mark-paid payable sync failed', e);
         }
         await conn.query(`UPDATE supplier_invoices SET status = 'PAID', paymentRef = ? WHERE id = ?`, [paymentRef, id]);
         return { status: 'PAID' };

@@ -52,7 +52,7 @@ async function runPOST(request: NextRequest) {
     requirePermission(user, 'po', 'add');
 
     const body = await request.json();
-    let supplierId = asId(body.supplierId);
+    const supplierId = asId(body.supplierId);
     const quotationId = asId(body.quotationId);
     if (!supplierId && !quotationId) return NextResponse.json({ error: 'supplierId is required (or provide quotationId)' }, { status: 400 });
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
@@ -79,13 +79,15 @@ async function runPOST(request: NextRequest) {
       let resolvedSupplierName: string | null = null;
       let resolvedRfqId: string | null = asId(body.rfqId);
       let resolvedItems = items;
+      let quotation: Record<string, unknown> | null = null;
       if (quotationId) {
         const [qRows] = await conn.query<RowDataPacket[]>(
-          `SELECT id, supplierId, supplierName, status, rfqId FROM supplier_quotations WHERE id = ? AND companyId = ?`,
+          `SELECT * FROM supplier_quotations WHERE id = ? AND companyId = ?`,
           [quotationId, user.companyId]
         );
         const q = qRows[0];
         if (!q) throw Object.assign(new Error('Unknown quotation'), { status: 400 });
+        quotation = q as Record<string, unknown>;
         if (!['SELECTED', 'SUBMITTED', 'APPROVED'].includes(String(q.status))) {
           throw Object.assign(new Error(`Quotation is not selectable (status ${q.status})`), { status: 409 });
         }
@@ -94,8 +96,8 @@ async function runPOST(request: NextRequest) {
         resolvedRfqId = q.rfqId ? String(q.rfqId) : null;
 
         const [qItems] = await conn.query<RowDataPacket[]>(
-          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? AND companyId = ? ORDER BY id`,
-          [quotationId, user.companyId]
+          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? ORDER BY id`,
+          [quotationId]
         );
         if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
 
@@ -105,9 +107,9 @@ async function runPOST(request: NextRequest) {
            FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.poId
            WHERE po.companyId = ? AND po.status NOT IN ('CANCELLED', 'REJECTED')
              AND poi.quotationItemId IS NOT NULL
-             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ? AND companyId = ?)
+             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ?)
            GROUP BY poi.quotationItemId`,
-          [user.companyId, quotationId, user.companyId]
+          [user.companyId, quotationId]
         );
         const used = new Map(usedRows.map((r) => [String(r.quotationItemId), Number(r.used)]));
         const remaining = new Map(qItems.map((qi) => [String(qi.id), Number(qi.quantity) - (used.get(String(qi.id)) ?? 0)]));
@@ -151,11 +153,20 @@ async function runPOST(request: NextRequest) {
         const [rows] = await conn.query<RowDataPacket[]>(sql, params);
         return rows as Record<string, unknown>[];
       };
-      // Inherit classification from the source RFQ (explicit PO values win).
-      const parent = resolvedRfqId
+      // Inherit classification from the source RFQ / quotation (explicit PO values win).
+      const rfqParent = resolvedRfqId
         ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId FROM rfqs WHERE id = ? AND companyId = ?', [resolvedRfqId, user.companyId]))[0]
         : null;
-      if (resolvedRfqId && !parent) throw Object.assign(new Error('Unknown RFQ for this company'), { status: 400 });
+      if (resolvedRfqId && !rfqParent) throw Object.assign(new Error('Unknown RFQ for this company'), { status: 400 });
+      const quotationParent = quotation
+        ? {
+            projectId: quotation.projectId ? String(quotation.projectId) : null,
+            departmentId: quotation.departmentId ? String(quotation.departmentId) : null,
+            workLocationId: quotation.workLocationId ? String(quotation.workLocationId) : null,
+            costCentreId: quotation.costCentreId ? String(quotation.costCentreId) : null,
+          }
+        : null;
+      const parent = inheritClassification(rfqParent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], quotationParent ?? {});
       const classification = await validateClassification(q, user.companyId, inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], {
         projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
         warehouseId: body.warehouseId,
@@ -165,19 +176,24 @@ async function runPOST(request: NextRequest) {
       const projectName = await nameOf('projects', classification.projectId ?? undefined);
       const departmentName = await nameOf('departments', classification.departmentId ?? undefined);
 
+      // Tax profile: explicit PO value, else the quotation's slab.
+      const taxProfileId = body.taxProfileId
+        ? String(body.taxProfileId)
+        : quotation?.taxProfileId ? String(quotation.taxProfileId) : null;
       // Tax profile snapshot (configuration, never an assumption).
       let taxSnapshot: string | null = null;
-      if (body.taxProfileId) {
-        const [rate] = await q('SELECT * FROM tax_rates WHERE id = ? AND companyId = ?', [String(body.taxProfileId), user.companyId]);
+      if (taxProfileId) {
+        const [rate] = await q('SELECT * FROM tax_rates WHERE id = ? AND companyId = ?', [taxProfileId, user.companyId]);
         if (!rate) throw Object.assign(new Error('Unknown tax profile for this company'), { status: 400 });
         taxSnapshot = JSON.stringify({ taxRateId: rate.id, code: rate.code, name: rate.name, ratePercent: rate.ratePercent, cgstPercent: rate.cgstPercent, sgstPercent: rate.sgstPercent, igstPercent: rate.igstPercent, taxCategory: rate.taxCategory, effectiveFrom: rate.effectiveFrom, effectiveTo: rate.effectiveTo, capturedAt: new Date().toISOString() });
       }
-      // Payment terms snapshot so later master edits never change the PO obligation.
+      // Payment terms: explicit PO value, else the quotation's terms.
+      const paymentTermsInput = body.paymentTermsId ?? quotation?.paymentTermsId ?? null;
       let paymentTermsId: string | null = null;
       let termSnapshot: string | null = null;
       let paymentTermsText = asString(body.paymentTerms, 255);
-      if (body.paymentTermsId) {
-        const [term] = await q('SELECT * FROM payment_terms WHERE id = ? AND companyId = ?', [String(body.paymentTermsId), user.companyId]);
+      if (paymentTermsInput) {
+        const [term] = await q('SELECT * FROM payment_terms WHERE id = ? AND companyId = ?', [String(paymentTermsInput), user.companyId]);
         if (!term) throw Object.assign(new Error('Unknown payment term for this company'), { status: 400 });
         paymentTermsId = String(term.id);
         paymentTermsText = paymentTermsText || String(term.name ?? '');
@@ -202,7 +218,7 @@ async function runPOST(request: NextRequest) {
          paymentTermsText, asString(body.deliveryTerms, 255),
          user.id, asString(body.remarks, 1000),
          classification.projectId ?? null, classification.departmentId ?? null, classification.workLocationId ?? null, classification.costCentreId ?? null,
-         body.taxProfileId ? String(body.taxProfileId) : null, paymentTermsId, taxSnapshot, termSnapshot]
+         taxProfileId, paymentTermsId, taxSnapshot, termSnapshot]
       );
 
       for (const item of resolvedItems) {
