@@ -99,11 +99,26 @@ async function runPOST(request: NextRequest) {
           supplierId = grnSupplierId;
           supplierName = grnSupplierName;
         }
+        if (poId && String(grnRows[0].poId ?? '') !== poId) {
+          throw Object.assign(new Error('The invoice PO does not match the linked GRN purchase order'), { status: 400 });
+        }
+        if (projectId && grnRows[0].projectId && projectId !== String(grnRows[0].projectId)) {
+          throw Object.assign(new Error('The invoice project does not match the GRN project'), { status: 400 });
+        }
         if (!poId && grnRows[0].poId) poId = String(grnRows[0].poId);
         if (!projectId && grnRows[0].projectId) projectId = String(grnRows[0].projectId);
       }
       // If GRN has a supplier and invoice didn't specify one, it's now derived.
       // If GRN has no supplier and invoice didn't specify one, supplierId remains null (non-PO invoice).
+      if (poId) {
+        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, supplierId, supplierName, projectId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
+        const po = poRows[0];
+        if (!po) throw Object.assign(new Error('Unknown purchase order'), { status: 400 });
+        if (supplierId && po.supplierId && supplierId !== String(po.supplierId)) throw Object.assign(new Error('The invoice supplier does not match the purchase order supplier'), { status: 400 });
+        if (projectId && po.projectId && projectId !== String(po.projectId)) throw Object.assign(new Error('The invoice project does not match the purchase order project'), { status: 400 });
+        if (!supplierId && po.supplierId) { supplierId = String(po.supplierId); supplierName = String(po.supplierName ?? ''); }
+        if (!projectId && po.projectId) projectId = String(po.projectId);
+      }
       if (projectId) {
         const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);
         if (!projRows[0]) throw Object.assign(new Error('Unknown project'), { status: 400 });

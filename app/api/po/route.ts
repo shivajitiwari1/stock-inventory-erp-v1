@@ -57,6 +57,12 @@ async function runPOST(request: NextRequest) {
     if (!supplierId) return NextResponse.json({ error: 'supplierId is required' }, { status: 400 });
 
     const quotationId = asId(body.quotationId);
+    const requestedProjectId = asId(body.projectId);
+    const requestedWarehouseId = asId(body.warehouseId);
+    if (!requestedWarehouseId) return NextResponse.json({ error: 'Warehouse is required' }, { status: 400 });
+    if (!requestedProjectId && !quotationId && !asId(body.rfqId)) {
+      return NextResponse.json({ error: 'Project is required' }, { status: 400 });
+    }
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
     if ((!rawItems.length || rawItems.length > 100) && !quotationId) {
       return NextResponse.json({ error: 'Provide 1-100 line items (or select a quotation to prefill)' }, { status: 400 });
@@ -153,15 +159,18 @@ async function runPOST(request: NextRequest) {
         const [rows] = await conn.query<RowDataPacket[]>(sql, params);
         return rows as Record<string, unknown>[];
       };
-      // Inherit classification from the source RFQ (explicit PO values win).
+      // Preserve the source RFQ project; other classification fields can be specified by the PO.
       const parent = resolvedRfqId
         ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId FROM rfqs WHERE id = ? AND companyId = ?', [resolvedRfqId, user.companyId]))[0]
         : null;
       if (resolvedRfqId && !parent) throw Object.assign(new Error('Unknown RFQ for this company'), { status: 400 });
+      if (parent?.projectId && requestedProjectId && String(parent.projectId) !== requestedProjectId) {
+        throw Object.assign(new Error('PO project must match the source RFQ project'), { status: 400 });
+      }
       const classification = await validateClassification(q, user.companyId, inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], {
-        projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
-        warehouseId: body.warehouseId,
-      }));
+        projectId: requestedProjectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
+        warehouseId: requestedWarehouseId,
+      }), { requireProjectWarehouse: true });
       const nameOf = async (table: string, id: string | null | undefined) =>
         id ? String((await q(`SELECT name FROM ${table} WHERE id = ? AND companyId = ?`, [id, user.companyId]))[0]?.name ?? '') : '';
       const projectName = await nameOf('projects', classification.projectId ?? undefined);
@@ -199,7 +208,7 @@ async function runPOST(request: NextRequest) {
             projectId, departmentId, workLocationId, costCentreId, taxProfileId, paymentTermsId, taxSnapshot, paymentTermSnapshot)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name, resolvedRfqId, quotationId,
-         classification.warehouseId ?? asId(body.warehouseId), projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100),
+         classification.warehouseId, projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100),
          asDateString(body.orderDate), asDateString(body.expectedDate),
          paymentTermsText, asString(body.deliveryTerms, 255),
          user.id, asString(body.remarks, 1000),

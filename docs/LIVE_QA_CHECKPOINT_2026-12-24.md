@@ -60,3 +60,23 @@ Local changes for second preview:
 Full module workflow, direct self-approval denial, separate checker, multi-tenant/project isolation, Super Admin, OCR, and payment/report/export tests remain pending. The preview uses the existing test datastore. Do not promote until verification is complete.
 
 Additional gates: production Next.js build completed (202 static pages generated); SQL rewriter suite executed with its documented ts-node command, 19/19 PASS. Plain Node invocation of the TypeScript suite is unsupported due to extensionless imports; the documented command was successful.
+
+## Round 3 — main branch and live Vercel acceptance
+
+At owner's direction, fast-forwarded `main` from `7aae53d2` to `482749f37b1ebc576c3a1fed8174643edc426d54`. Vercel GitHub deployment status: success. The prior test branch remains as a rollback/reference checkpoint.
+- 61 live checks: 60 matched expected HTTP responses; one probe used a non-existent hyphenated cost-centre endpoint. The actual UI endpoint `/api/masters/cost_centres` was subsequently tested and returned HTTP 200. All 52 tested company endpoints other than the probe typo reached expected responses; no HTTP 500 was observed.
+- Authenticated company dashboard, database/storage health, procurement, PO, GRN, MRN, invoices, payables, work orders, contractor bills, stock, DMR, OCR lists, users, roles and other read routes were exercised with real existing data. Contractor bills no longer returns 500.
+- Actual API security regression: anonymous access denied (401), tenant-to-platform access denied (401), spoofed identity header denied (403), invalid CSRF token denied (403). DMR-00130 maker's approve and reject were both rejected server-side with the explicit maker-checker reason (403), not merely hidden by the UI.
+- Server-Timing median around 40 ms; max 424 ms in this run. End-to-end request median 3.4 s from the test environment; network/client timing is distinct from server processing. No browser load-time guarantee or load-test claim.
+- Read-only classification and invoice audit reviewed ten documents: old unclassified PO/GRN/invoices, non-matching invoice fixtures and DMR records referencing a historical unassigned warehouse. These are data-quality or intentional negative-test findings, not every one a code defect.
+- Via authorized company APIs, Main Warehouse assigned to the only active project (Main Project). Pune Central Warehouse correction was blocked by the existing stock/history guard (409); no forced reassignment. The specific unclassified submitted test PO-00006 (no GRNs or receipts) cancelled via normal workflow. No hard deletion or direct database rewrite. Approved/posted history and negative invoice fixtures retained.
+
+## Round 4 — prevention of wrong transactional input
+
+- PO create and submit require active project and warehouse; only matching or explicitly shared warehouse accepted; source RFQ project cannot be changed. UI requires and filters project/warehouse, auto-selects the sole active project, and clears dependent selections when project changes. Legacy issued/posted data not silently rewritten.
+- GRN draft creation refuses unlinked/duplicate PO lines, mismatched product/project/warehouse; copies PO rate for linked line. Posting validates source PO status, line ownership, product, cumulative received quantity and PO rate before stock mutation.
+- Supplier invoice creation blocks unrelated PO/GRN, supplier or project links. Matching gate blocks legacy mismatched PO–GRN links, missing supplier, and aggregated overbilling across repeated invoice product rows.
+- Unit suite: 100/100 PASS. TypeScript and targeted lint PASS. Existing procurement fixture adapted for project/warehouse; the browser/DB integration suite itself was not executed by these local checks.
+- Full multi-company browser E2E, independent approver workflow, OCR processing/upload and payment posting, all reports/exports, all legacy classifications, responsive design, and full security/performance acceptance remain pending. Runtime-check the second main deployment before declaring the new rules verified.
+
+- Next.js full production build: PASS (202 generated static pages; exit 0).

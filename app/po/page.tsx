@@ -21,6 +21,8 @@ interface PoDetail extends PoRow {
   items: PoItem[]; approvals: ApprovalStep[]; grns: LinkedGrn[];
 }
 interface Option { id: string; name: string }
+interface WarehouseOption extends Option { projectId?: string | null; shared?: number | boolean | string; status?: string }
+interface ProjectOption extends Option { status?: string }
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
@@ -53,9 +55,9 @@ export default function PoPage() {
   const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lookupRetry, setLookupRetry] = useState(0);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
-  const [warehouses, setWarehouses] = useState<Option[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
-  const [lookups, setLookups] = useState<{ projects: { id: string; name: string }[]; departments: Record<string, unknown>[]; workLocations: Record<string, unknown>[]; costCentres: Record<string, unknown>[]; taxes: Record<string, unknown>[]; terms: Record<string, unknown>[] }>({ projects: [], departments: [], workLocations: [], costCentres: [], taxes: [], terms: [] });
+  const [lookups, setLookups] = useState<{ projects: ProjectOption[]; departments: Record<string, unknown>[]; workLocations: Record<string, unknown>[]; costCentres: Record<string, unknown>[]; taxes: Record<string, unknown>[]; terms: Record<string, unknown>[] }>({ projects: [], departments: [], workLocations: [], costCentres: [], taxes: [], terms: [] });
   const [form, setForm] = useState({ supplierId: '', warehouseId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '', taxProfileId: '', paymentTermsId: '', orderDate: '', expectedDate: '', deliveryTerms: '', remarks: '' });
   const [lines, setLines] = useState<Array<{ productId: string; orderedQty: string; rate: string; taxPercent: string }>>([{ productId: '', orderedQty: '', rate: '', taxPercent: '18' }]);
   const [saving, setSaving] = useState(false);
@@ -84,7 +86,7 @@ export default function PoPage() {
   useEffect(() => {
     if (!showCreate) return;
     const controller = new AbortController();
-    Promise.all([fetchLookup<Option>('/api/suppliers', controller.signal), fetchLookup<Option>('/api/warehouses', controller.signal), fetchLookup<Option>('/api/products', controller.signal)])
+    Promise.all([fetchLookup<Option>('/api/suppliers', controller.signal), fetchLookup<WarehouseOption>('/api/warehouses', controller.signal), fetchLookup<Option>('/api/products', controller.signal)])
       .then(([suppliers, warehouses, products]) => { if (!controller.signal.aborted) { setSuppliers(suppliers); setWarehouses(warehouses); setProducts(products); setLookupState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setLookupState('error'); });
     // Classification / tax / payment-term sources (best effort).
@@ -98,8 +100,10 @@ export default function PoPage() {
     ]).then(([proj, dept, loc, cc, taxes, terms]) => {
       if (controller.signal.aborted) return;
       const list = (v: PromiseSettledResult<unknown>) => v.status === 'fulfilled' && Array.isArray(v.value) ? v.value as Record<string, unknown>[] : [];
-      const projData = proj.status === 'fulfilled' ? (proj.value as { projects?: { id: string; name: string }[] }) : {};
-      setLookups({ projects: Array.isArray(projData.projects) ? projData.projects : [], departments: list(dept), workLocations: list(loc), costCentres: list(cc), taxes: list(taxes), terms: list(terms) });
+      const projData = proj.status === 'fulfilled' ? (proj.value as { projects?: ProjectOption[] }) : {};
+      const projects = Array.isArray(projData.projects) ? projData.projects.filter(p => (p.status ?? 'ACTIVE') === 'ACTIVE') : [];
+      if (projects.length === 1) setForm(prev => prev.projectId === projects[0].id ? prev : { ...prev, projectId: projects[0].id, warehouseId: '', departmentId: '', workLocationId: '', costCentreId: '' });
+      setLookups({ projects, departments: list(dept), workLocations: list(loc), costCentres: list(cc), taxes: list(taxes), terms: list(terms) });
     });
     return () => controller.abort();
   }, [showCreate, lookupRetry]);
@@ -122,6 +126,10 @@ export default function PoPage() {
   };
 
   const create = async () => {
+    if (!form.projectId || !form.warehouseId) {
+      setMessage('Select an active project and its warehouse before creating a purchase order.');
+      return;
+    }
     setSaving(true);
     setMessage('');
     try {
@@ -259,16 +267,20 @@ export default function PoPage() {
                   <option value="">Select supplier…</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-                <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={input}>
-                  <option value="">Warehouse (optional)</option>
-                  {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
+                <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Project *
+                  <select required value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, warehouseId: '', departmentId: '', workLocationId: '', costCentreId: '' })} className={input}>
+                    <option value="">Select project…</option>
+                    {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Warehouse *
+                  <select required value={form.warehouseId} disabled={!form.projectId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={input}>
+                    <option value="">{form.projectId ? 'Select warehouse…' : 'Select a project first'}</option>
+                    {warehouses.filter(w => (w.status ?? 'ACTIVE') === 'ACTIVE' && (w.projectId === form.projectId || w.shared === true || Number(w.shared) === 1)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </label>
                 <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Order Date<input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={input} /></label>
                 <label className="flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-slate-300">Expected Delivery Date<input type="date" value={form.expectedDate} onChange={(e) => setForm({ ...form, expectedDate: e.target.value })} className={input} /></label>
-                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input} aria-label="Project">
-                  <option value="">Project…</option>
-                  {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
                 <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, costCentreId: '' })} className={input} aria-label="Department">
                   <option value="">Department…</option>
                   {lookups.departments.filter((d) => !form.projectId || !d.projectId || d.projectId === form.projectId).map((d) => <option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}
@@ -316,7 +328,7 @@ export default function PoPage() {
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || lookupState !== 'ready'} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+              <button onClick={create} disabled={saving || lookupState !== 'ready' || !form.projectId || !form.warehouseId} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
             </div>
           </div>
         </div>

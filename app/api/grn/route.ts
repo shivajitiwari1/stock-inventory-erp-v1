@@ -91,6 +91,19 @@ async function runPOST(request: NextRequest) {
       items.push({ poItemId, productId, receivedQty, acceptedQty, rejectedQty, damagedQty, rate });
     }
 
+    // A PO receipt must identify each source line, once. No unlinked or
+    // duplicated lines may bypass its outstanding quantity.
+    if (poId && items.some(item => !item.poItemId)) {
+      return NextResponse.json({ error: 'Each GRN item must reference its purchase order line' }, { status: 400 });
+    }
+    if (!poId && items.some(item => item.poItemId)) {
+      return NextResponse.json({ error: 'A purchase order is required for linked lines' }, { status: 400 });
+    }
+    const linked = items.flatMap(item => item.poItemId ? [item.poItemId] : []);
+    if (new Set(linked).size !== linked.length) {
+      return NextResponse.json({ error: 'Combine quantities into one GRN line per purchase order item' }, { status: 400 });
+    }
+
     const result = await withTransaction(async (conn) => {
       const grnId = newId('grn');
       const docNo = await allocateDocumentNumber(conn, {
@@ -106,6 +119,12 @@ async function runPOST(request: NextRequest) {
         if (!po) throw Object.assign(new Error('Unknown purchase order'), { status: 400 });
         if (!['ISSUED', 'PARTIAL_RECEIVED'].includes(po.status)) {
           throw Object.assign(new Error(`PO is not open for receipt (status ${po.status})`), { status: 409 });
+        }
+        if (po.warehouseId && String(po.warehouseId) !== warehouseId) {
+          throw Object.assign(new Error('GRN warehouse must match the purchase order warehouse'), { status: 400 });
+        }
+        if (projectId && po.projectId && projectId !== String(po.projectId)) {
+          throw Object.assign(new Error('GRN project must match the purchase order project'), { status: 400 });
         }
         supplierId = po.supplierId;
         supplierName = po.supplierName;
@@ -143,10 +162,11 @@ async function runPOST(request: NextRequest) {
         let previousReceivedQty = 0;
         if (item.poItemId) {
           const [poItemRows] = await conn.query<RowDataPacket[]>(
-            'SELECT id, poId, orderedQty, receivedQty FROM purchase_order_items WHERE id = ?', [item.poItemId]
+            'SELECT id, poId, productId, orderedQty, receivedQty, rate FROM purchase_order_items WHERE id = ?', [item.poItemId]
           );
           const poItem = poItemRows[0];
-          if (!poItem || poItem.poId !== poId) throw Object.assign(new Error('PO line mismatch'), { status: 400 });
+          if (!poItem || String(poItem.poId) !== poId || String(poItem.productId) !== item.productId) throw Object.assign(new Error('PO line or product mismatch'), { status: 400 });
+          item.rate = Number(poItem.rate);
           orderedQty = Number(poItem.orderedQty);
           previousReceivedQty = Number(poItem.receivedQty);
           const remaining = orderedQty - previousReceivedQty;
@@ -154,7 +174,7 @@ async function runPOST(request: NextRequest) {
             throw Object.assign(new Error(`Received qty exceeds PO remaining qty (${remaining}) for ${poItem.id}`), { status: 409 });
           }
         }
-        const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ?', [item.productId]);
+        const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, name, unitType FROM products WHERE id = ? AND companyId = ?', [item.productId, user.companyId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${item.productId}`), { status: 400 });
 
         await conn.query(

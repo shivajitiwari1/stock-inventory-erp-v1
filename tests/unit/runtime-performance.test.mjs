@@ -90,7 +90,7 @@ for(const page of ['po','grn','mreq','pr']){
     else assert.match(src,/if \(!search.trim\(\)\) \{ void fetchRows\(\); return; \}/);
     assert.match(src,/if \(!showCreate\) return;/);
     assert.match(src,/controller.abort\(\)/);
-    assert.match(src,/disabled=\{saving \|\| lookupState !== 'ready'\}/);
+    assert.match(src,/disabled=\{saving \|\| lookupState !== 'ready'(?: \|\| !form.projectId \|\| !form.warehouseId)?\}/);
     assert.match(src,/setLookupState\('error'\)/);
     assert.doesNotMatch(src,/fetch\('\/api\/(products|suppliers|warehouses)'\)/);
   });

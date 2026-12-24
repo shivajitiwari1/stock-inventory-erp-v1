@@ -51,3 +51,62 @@ test('shared stock allocation SQL uses identifiers not quoted string tokens',()=
  assert.match(actual,/"updatedAt" = EXCLUDED\."updatedAt"/i);
  assert.doesNotMatch(actual,/'updatedAt'/);
 });
+
+const { validateClassification } = loadTS('lib/classification.ts');
+const locationOptions = { requireProjectWarehouse: true };
+function locationQuery(project, warehouse) {
+ return async (sql, params) => {
+  assert.equal(params[1], 'co');
+  if (sql.includes('FROM projects')) return project && params[0] === 'p1' ? [project] : [];
+  if (sql.includes('FROM warehouses')) return warehouse && params[0] === 'w1' ? [warehouse] : [];
+  return [];
+ };
+}
+test('PO requires both project and warehouse and rejects inactive or unrelated masters', async () => {
+ const q = locationQuery({status:'ACTIVE'},{status:'ACTIVE',projectId:'p1',shared:0});
+ await assert.rejects(validateClassification(q,'co',{warehouseId:'w1'},locationOptions),{status:400,message:'Project is required'});
+ await assert.rejects(validateClassification(q,'co',{projectId:'p1'},locationOptions),{status:400,message:'Warehouse is required'});
+ await assert.rejects(validateClassification(q,'co',{projectId:'p1',warehouseId:'other'},locationOptions),{status:400});
+ await assert.rejects(validateClassification(locationQuery({status:'SUSPENDED'},{projectId:'p1'}),'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{status:400,message:'Selected project is not active'});
+ await assert.rejects(validateClassification(locationQuery({status:'ACTIVE'},{projectId:'p1',status:'ARCHIVED'}),'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{status:400,message:'Selected warehouse is not active'});
+ await assert.rejects(validateClassification(locationQuery({status:'ACTIVE'},{projectId:'p2',shared:0}),'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{status:400,message:'Warehouse does not belong to the selected project'});
+ await assert.rejects(validateClassification(locationQuery({status:'ACTIVE'},{projectId:null,shared:0}),'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{status:400});
+ assert.deepEqual(await validateClassification(q,'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{projectId:'p1',warehouseId:'w1'});
+ assert.deepEqual(await validateClassification(locationQuery({status:'ACTIVE'},{status:'ACTIVE',projectId:null,shared:1}),'co',{projectId:'p1',warehouseId:'w1'},locationOptions),{projectId:'p1',warehouseId:'w1'});
+ assert.match(read('app/api/po/route.ts'),/requireProjectWarehouse: true/);
+ assert.match(read('app/po/page.tsx'),/Warehouse \*/);
+});
+
+test('GRN protects against duplicate or unlinked PO lines and mismatched products before posting', () => {
+ const create=read('app/api/grn/route.ts');
+ const post=read('app/api/grn/[id]/route.ts');
+ assert.match(create,/new Set\(linked\).size !== linked.length/);
+ assert.match(create,/poId && items.some\(item => !item.poItemId\)/);
+ assert.match(create,/String\(poItem.productId\) !== item.productId/);
+ assert.match(post,/receivedByLine.get\(key\)/);
+ assert.match(post,/if \(received > outstanding/);
+ assert.match(post,/GRN unit rate must match approved PO rate/);
+});
+const { computeInvoiceMatch } = loadTS('lib/supplierInvoiceMatch.ts');
+function mockInvoiceDb({ explicitPo='po1', grnPo='po1', quantities=[3,3], supplier='s1' }={}) {
+ return {query:async(sql)=>{
+  if (sql.includes('FROM supplier_invoices WHERE id = ? AND companyId = ?') && sql.includes('SELECT id, docNo, status')) return [[{id:'si1',docNo:'SI-1',status:'DRAFT',supplierId:supplier,supplierName:'Supplier',grnId:'g1',poId:explicitPo}],null];
+  if (sql.includes('FROM supplier_invoice_items WHERE invoiceId')) return [quantities.map(quantity=>({productId:'p1',productName:'Item',quantity:String(quantity),rate:'10',taxPercent:'18',unit:'PCS'})),null];
+  if (sql.includes('FROM grn_receipts')) return [[{id:'g1',docNo:'GRN-1',status:'POSTED',supplierId:'s1',poId:grnPo}],null];
+  if (sql.includes('FROM purchase_orders')) return [[{id:explicitPo,docNo:'PO-1',status:'ISSUED',supplierId:'s1'}],null];
+  if (sql.includes('FROM grn_items')) return [[{productId:'p1',received:'5',accepted:'5',returned:'0',unit:'PCS'}],null];
+  if (sql.includes('FROM purchase_order_items')) return [[{productId:'p1',rate:'10',taxPercent:'18',orderedQty:'5'}],null];
+  return [[],null];
+ }};
+}
+test('3-way match blocks aggregate overbilling and a different GRN purchase order',async()=>{
+ const excess=await computeInvoiceMatch(mockInvoiceDb(),'co','si1');
+ assert.equal(excess.ok,false);
+ assert.ok(excess.blockers.some(b=>b.code==='QTY_OVER_GRN'));
+ const mismatched=await computeInvoiceMatch(mockInvoiceDb({explicitPo:'po2',quantities:[1]}),'co','si1');
+ assert.ok(mismatched.blockers.some(b=>b.code==='PO_GRN_MISMATCH'));
+ const noSupplier=await computeInvoiceMatch(mockInvoiceDb({supplier:null,quantities:[1]}),'co','si1');
+ assert.ok(noSupplier.blockers.some(b=>b.code==='NO_SUPPLIER'));
+ assert.equal((await computeInvoiceMatch(mockInvoiceDb({quantities:[2,3]}),'co','si1')).ok,true);
+ assert.match(read('app/api/supplier-invoices/route.ts'),/invoice PO does not match the linked GRN/);
+});
