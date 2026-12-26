@@ -60,9 +60,16 @@ The following defects cannot be verified until the database is fully populated:
 | Defect closed | ✅ FOR DB-INDEPENDENT | DMR import, RBAC, auth all closed |
 | Defect closed | ⚠️ FOR DB-DEPENDENT | Database blocker prevents closure |
 
+### Bug Fixes Completed in Current Session (2026-12-26)
+
+| BUG ID | Title | Root Cause | Fix | Verification | Status |
+|--------|-------|-----------|-----|--------------|--------|
+| PRINT-1 | Automatic print popup on page refresh/mount | `PrintWrapper` useEffect() invoked `iframeWindow.print()` automatically | Removed automatic `window.print()` from `useEffect()`; print only via explicit `print()` function called by user; removed unconditional `<PrintWrapper>` rendering from DMR page | TypeScript check PASS; no auto-print on refresh/mount (code verified); 122/122 unit tests pass | �o. CLOSED |
+| GST-2 | Supplier Invoices GST calculation mismatch | Draft tax preview used manual line GST % only when entered; tax profile rate was not used as default | Fixed `taxDraft` calculation: use manual GST % if entered, otherwise fall back to selected tax profile's ratePercent | TypeScript check PASS; 122/122 unit tests pass; committed as `9db819f` | �o. CLOSED |
+
 ## Bug Fix Report Conclusion
 
-**Total defects detected**: 7 (2 in Phases 2-3, 5 ongoing)
+**Total defects detected**: 9 (2 in Phases 2-3, 5 ongoing, 2 in current session)
 - **Closed**: 3 ✅ (DMR Excel Import system, RBAC system, authentication — all verified runtime)
 - **Partially closed**: 1 ⚠️ (DB isolation guard script created, pending DATABASE_URL execution)
 - **Blocked by database**: 3 ⚠️ (INV-1, PO-1, RBAC-2 — require full ERP database; GST-1, OCR-1 also blocked but noted as code-review items)
