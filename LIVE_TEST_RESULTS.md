@@ -143,3 +143,24 @@
 ## Console/Server Errors (batch)
 - Page errors: 0
 - 5xx server errors: 0 observed
+
+
+## Supplier Invoices - More Validations (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Duplicate supplier invoice number | PASS (blocked) | Entered existing number "QA-UAT-SI-20261226-RETEST-GST"; save blocked; message: "Invoice number QA-UAT-SI-20261226-RETEST-GST is already used by SI-00020"; no invoice created |
+| Zero/negative qty & rate | PASS (blocked) | qty=0, rate=-5 => validation blocked save; no invoice created |
+| Detail action scan (SI-00020) | INFO | No print/export/download/delete/edit/attachment-link buttons found in detail modal; Upload File/Capture Photo present |
+
+
+
+## DMR Register - Functional Tests (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /dmr | PASS | H1 "DMR Register", table 1, 2 rows, filters present |
+| New DMR Entry modal opens | PASS | Modal opened; visible inputs 32, selects 13 |
+| View DMR entry | PASS | Clicked View; detail opened showing DMR-001; Print visible |
+| Imported History (Excel) tab | PASS | Tab switched; no server error |
+| Export Excel button | NOT CONFIRMED | Button present/clicked; no Playwright download event captured (may be client-side) |
+| Export PDF button | NOT CONFIRMED | Button present/clicked; no Playwright download event captured (may be client-side) |
+

@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-26T14:00:00Z",
+  "last_updated": "2026-12-26T15:00:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Live Playwright testing continued. Supplier Invoices: GST calc verified (2*100+18%=236 shown), draft detail actions checked (no Edit/Print/Export buttons; Upload File chooser works, Capture Photo UI present but camera blocked in headless). Batch smoke+action check across 20 modules: all loaded without server errors; /settings Access Denied. Modal open verified for Suppliers, Warehouses, PR, GRN. Super Admin login/approval flows remain blocked by credentials/permissions. Full 62-module deep CRUD/workflows not complete.",
+  "summary": "Continued live Playwright testing. SI: duplicate invoice number blocked with clear message; zero/negative qty/rate blocked; detail action scan showed no edit/print/export/delete. DMR: list loads (2 rows), New DMR Entry modal opens (32 inputs/13 selects), View detail opens (DMR-001, Print visible), Imported History tab works. Export Excel/PDF buttons present but download event not captured. Remaining modules still need deep CRUD/workflow tests.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -89,6 +89,21 @@
       "task": "Modal open checks (live)",
       "status": "PASS",
       "evidence": "Add Supplier/Add Warehouse/New Requisition/New GRN modals opened"
+    },
+    {
+      "task": "Supplier Invoices duplicate number validation (live)",
+      "status": "PASS",
+      "evidence": "Duplicate number blocked with message referencing SI-00020"
+    },
+    {
+      "task": "Supplier Invoices zero/negative validation (live)",
+      "status": "PASS",
+      "evidence": "qty 0 / rate -5 blocked; no invoice created"
+    },
+    {
+      "task": "DMR Register deep checks (live)",
+      "status": "PASS",
+      "evidence": "List loads, New DMR Entry modal opens, View DMR-001 detail opens with Print visible, Imported History tab switches"
     }
   ],
   "blocked": [
@@ -126,10 +141,9 @@
     }
   ],
   "next_tasks": [
-    "Continue deep functional tests per remaining modules (create/save/edit/validate) where UI allows, starting with Suppliers/Warehouses/Products/PR/GRN",
-    "Test DMR register actions (filters, view, mapping) in detail",
-    "Test end-to-end workflow traces on live where data exists (MR->PR->PO->GRN->Invoice->Payment)",
-    "Test Super Admin when valid credentials provided; otherwise keep blocked",
-    "Add regression tests for confirmed bugs; re-run typecheck/unit tests/build before any push (no push without approval)"
+    "Deep functional tests for remaining modules (create/save/validate/edit/delete where allowed) via live UI: Suppliers, Products, Warehouses, PR, Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
+    "Test end-to-end workflows where data/permissions allow",
+    "Confirm DMR export behavior (client-side download) with alternative capture if needed",
+    "Keep Super Admin/approval-only cases BLOCKED with evidence"
   ]
 }
