@@ -95,3 +95,12 @@ All bug fix documentation is preserved in:
 - `IMPLEMENTATION_PROGRESS.md` - Original implementation progress (from project)
 - `PHASE_4B_STATE.md` - Current implementation state (this session)
 - `FUNCTIONAL_TEST_REPORT.md` - Functional test results
+
+## WH-PLAN-LIMIT-SILENT (2026-12-27) - CONFIRMED LIVE BUG / LOCAL FIX PRESENT
+- **Symptom (live):** Creating a warehouse when plan limit is reached closes the modal with no error message; user input lost.
+- **Evidence (live, Playwright):** POST https://stock-inventory-erp-v1.vercel.app/api/warehouses => 409 {"error":"Plan limit reached"}; modal closed; no error text shown.
+- **Root cause (live):** Deployed UI does not surface non-ok save response.
+- **Local source:** `app/warehouses/page.tsx` already sets/renders `saveError` on non-ok response (fix present locally).
+- **Fix status:** Local code appears correct; **deployment required** to confirm on live. No business-rule weakening.
+- **Regression test:** Not added (UI behavior; needs deployed/live e2e). 
+- **Status:** OPEN ON LIVE / FIX PRESENT LOCALLY (pending deploy verification).

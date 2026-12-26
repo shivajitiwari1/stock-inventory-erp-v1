@@ -188,3 +188,9 @@
 
 ## Warehouses - Note
 - Create attempt did not persist (see earlier entry) — needs investigation (possible missing required field/validation).
+
+## Warehouses - Root Cause (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Create warehouse API response | CONFIRMED BUG (live UX) | POST /api/warehouses returned 409 {"error":"Plan limit reached"}; modal closed silently; no error shown to user. |
+| Local source status | FIX PRESENT LOCALLY (needs deploy) | app/warehouses/page.tsx shows saveError state + error rendering on non-ok response; live deployed behavior differs (silent close). Deployment required to verify fix on live. |
