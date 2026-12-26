@@ -23,6 +23,12 @@ export async function proxy(r:NextRequest){
    return redirect('/super-admin/'+(Object.hasOwn(aliases,leaf)?aliases[leaf]:leaf)+r.nextUrl.search)
   }
   if(!publicPaths.includes(p)&&!p.startsWith('/legal/')){
+   // Allow /access-denied through for authenticated users without module check (prevents redirect loops)
+   if(p===('/access-denied')){
+    const userCookie = r.cookies.has(cookie(platform?'platform':'tenant'));
+    if(!userCookie)return redirect(platform?'/super-admin/login':'/login');
+    return NextResponse.next();
+   }
    if(api){
     if(/^\/api\/(migrate|admin\/(companies|backups|website|cost-settings|metrics|ocr-settings)|platform\/(admins|audit-logs))(\/|$)/.test(p))return NextResponse.json({error:'Not found'},{status:404})
     if(!r.cookies.has(cookie(platform?'platform':'tenant')))return NextResponse.json({error:'Sign in required'},{status:401})
@@ -34,10 +40,20 @@ export async function proxy(r:NextRequest){
     // Forced password change must stay reachable for every authenticated user.
     const subKey=submoduleKeyForPage(p,r.nextUrl.search)
     const routeModuleKey=p.split('/')[1] || undefined;
+    // Determine denial reason based on which check failed
+    let reason: 'module-disabled' | 'feature-disabled' | 'insufficient-permissions' | 'expired-subscription' | 'restricted-project' | 'unknown' = 'unknown';
+    if(p!=='/change-password'){
+      if(!rule) reason = 'insufficient-permissions';
+      else if(rule.platformOnly) reason = 'insufficient-permissions';
+      else if(!profile&&!can(c.user,rule.page)) reason = 'insufficient-permissions';
+      else if(rule.moduleKey&&!c.modules.includes(rule.moduleKey)) reason = 'module-disabled';
+      else if(subKey&&!c.modules.includes(subKey)) reason = 'module-disabled';
+      else reason = 'insufficient-permissions';
+    }
     if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))||(subKey&&!c.modules.includes(subKey)))){
-       // Redirect to access-denied page with reason and original URL instead of plain text
+       // Redirect to access-denied page with determined reason and original URL instead of plain text
        const url = new URL('/access-denied', r.url);
-       url.searchParams.set('reason', 'module-disabled');
+       url.searchParams.set('reason', reason);
        url.searchParams.set('originalUrl', p);
        if (routeModuleKey) url.searchParams.set('moduleKey', routeModuleKey);
        return redirect(url.toString());

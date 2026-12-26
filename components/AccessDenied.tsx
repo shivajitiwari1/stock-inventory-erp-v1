@@ -18,10 +18,24 @@ export function AccessDenied({ originalUrl, reason, moduleKey }: AccessDeniedPro
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Determine dark mode first
-  const isDarkMode = typeof window !== 'undefined'
-    ? window.matchMedia('(prefers-color-scheme: dark)').matches || document.documentElement.classList.contains('dark')
-    : false;
+  // Safely determine dark mode using useEffect for browser-only APIs
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    // Server-side default
+    return false;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const htmlClass = document.documentElement.classList.contains('dark');
+      setIsDarkMode(prefersDark || htmlClass);
+    }
+  }, []);
+
+  // Safely decode URL - use decodeURI instead of decodeURIComponent to avoid throwing
+  const safeOriginalUrl = typeof originalUrl === 'string'
+    ? decodeURI(originalUrl).replace(/%5C/g, '/').replace(/[^\x20-\x7E\n\r\t\/]/g, '')
+    : '/';
 
   const getPermissionMessage = () => {
     switch (reason) {
@@ -43,18 +57,36 @@ export function AccessDenied({ originalUrl, reason, moduleKey }: AccessDeniedPro
     }
   };
 
+  // Determine if user has DMR module access for "Back to DMR Register" button
+  const hasDmrAccess = user?.modules?.includes('dmr');
+
   const getNavigationButtons = () => {
+    // Bug 3 fix: Show Back to DMR Register only for module-disabled DMR cases AND when user has DMR access
+    const isDmrModuleDisabled = reason === 'module-disabled' && moduleKey === 'dmr';
+
+    // Only show "Back to DMR Register" when:
+    // 1. The denial is for the DMR module specifically
+    // 2. The user has DMR module access (they can actually go back to DMR)
+    const showBackToDmr = isDmrModuleDisabled && hasDmrAccess;
+
     switch (reason) {
       case 'module-disabled':
         return (
           <div className="space-y-3">
-            <Link
-              href="/dmr"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
-              onClick={() => router?.replace('/dmr')}
-            >
-              <FiCheckCircle className="h-4 w-4 text-emerald-600" /> Back to DMR Register
-            </Link>
+            {showBackToDmr && (
+              <Link
+                href="/dmr"
+                className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+                onClick={() => router?.replace('/dmr')}
+              >
+                <FiCheckCircle className="h-4 w-4 text-emerald-600" /> Back to DMR Register
+              </Link>
+            )}
+            {!showBackToDmr && (
+              <span className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600">
+                <FiCheckCircle className="h-4 w-4 text-emerald-600 opacity-50" /> Back to DMR Register
+              </span>
+            )}
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
@@ -143,7 +175,7 @@ export function AccessDenied({ originalUrl, reason, moduleKey }: AccessDeniedPro
         <div className="bg-gray-50 dark:bg-[#1a2434] rounded-xl p-4 mb-6 text-sm text-gray-500 dark:text-slate-400">
           <strong className="text-gray-900 dark:text-white">You were attempting to access:</strong>
           <br />
-          <code className="block mt-1 break-all text-gray-900 dark:text-white">{originalUrl}</code>
+          <code className="block mt-1 break-all text-gray-900 dark:text-white">{safeOriginalUrl}</code>
         </div>
 
         {getNavigationButtons()}
