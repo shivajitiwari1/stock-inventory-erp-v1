@@ -1,0 +1,153 @@
+'use client';
+
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAuth } from '@/components/AuthContext';
+import { FiShield, FiCheckCircle, FiArrowLeft, FiHome } from 'react-icons/fi';
+
+interface AccessDeniedProps {
+  originalUrl: string;
+  reason: 'module-disabled' | 'feature-disabled' | 'insufficient-permissions' | 'expired-subscription' | 'restricted-project' | 'unknown';
+  moduleKey?: string;
+}
+
+export function AccessDenied({ originalUrl, reason, moduleKey }: AccessDeniedProps) {
+  const { user } = useAuth();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  // Determine dark mode first
+  const isDarkMode = typeof window !== 'undefined'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches || document.documentElement.classList.contains('dark')
+    : false;
+
+  const getPermissionMessage = () => {
+    switch (reason) {
+      case 'module-disabled':
+        if (moduleKey === 'dmr') {
+          return "DMR Excel Import is not enabled for your company. Please contact your administrator.";
+        }
+        return `The ${moduleKey || 'module'} is not enabled for your company. Please contact your administrator.`;
+      case 'feature-disabled':
+        return 'This feature is not available for your company. Please contact your administrator.';
+      case 'insufficient-permissions':
+        return 'You do not have sufficient permissions to access this page. Please contact your administrator.';
+      case 'expired-subscription':
+        return 'Your subscription has expired. Please renew to access this feature.';
+      case 'restricted-project':
+        return 'You do not have access to this project. Please contact your administrator.';
+      default:
+        return 'Access denied.';
+    }
+  };
+
+  const getNavigationButtons = () => {
+    switch (reason) {
+      case 'module-disabled':
+        return (
+          <div className="space-y-3">
+            <Link
+              href="/dmr"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              onClick={() => router?.replace('/dmr')}
+            >
+              <FiCheckCircle className="h-4 w-4 text-emerald-600" /> Back to DMR Register
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        );
+      case 'feature-disabled':
+        return (
+          <div className="space-y-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        );
+      case 'insufficient-permissions':
+      case 'restricted-project':
+        return (
+          <div className="space-y-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        );
+      case 'expired-subscription':
+        return (
+          <div className="space-y-3">
+            <Link
+              href="/billing"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Manage Subscription
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        );
+      default:
+        return (
+          <div className="space-y-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-white dark:bg-[#0b1220]">
+      <div className="w-full max-w-md space-y-6 text-center">
+        <div className="w-14 h-14 rounded-2xl bg-red-100 dark:bg-red-900/20 flex items-center justify-center mx-auto mb-6">
+          <svg
+            className="w-7 h-7 text-red-600 dark:text-red-400"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+          >
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l9-9z" />
+            <circle cx="3" cy="14" r="1" />
+            <circle cx="21" cy="14" r="1" />
+          </svg>
+        </div>
+
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-[var(--erp-heading-color,inherit)] mb-2">
+          Access Denied
+        </h1>
+
+        <p className="text-lg text-gray-600 dark:text-slate-300 mb-6 [var(--erp-message-color,inherit)]">
+          {getPermissionMessage()}
+        </p>
+
+        <div className="bg-gray-50 dark:bg-[#1a2434] rounded-xl p-4 mb-6 text-sm text-gray-500 dark:text-slate-400">
+          <strong className="text-gray-900 dark:text-white">You were attempting to access:</strong>
+          <br />
+          <code className="block mt-1 break-all text-gray-900 dark:text-white">{originalUrl}</code>
+        </div>
+
+        {getNavigationButtons()}
+      </div>
+    </div>
+  );
+}

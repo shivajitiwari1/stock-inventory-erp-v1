@@ -33,7 +33,15 @@ export async function proxy(r:NextRequest){
     const profile=p==='/company-settings'&&r.nextUrl.searchParams.get('tab')==='profile'
     // Forced password change must stay reachable for every authenticated user.
     const subKey=submoduleKeyForPage(p,r.nextUrl.search)
-    if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))||(subKey&&!c.modules.includes(subKey))))return new NextResponse('Access denied',{status:403})
+    const routeModuleKey=p.split('/')[1] || undefined;
+    if(p!=='/change-password'&&(!rule||rule.platformOnly||(!profile&&!can(c.user,rule.page))||(rule.moduleKey&&!c.modules.includes(rule.moduleKey))||(subKey&&!c.modules.includes(subKey)))){
+       // Redirect to access-denied page with reason and original URL instead of plain text
+       const url = new URL('/access-denied', r.url);
+       url.searchParams.set('reason', 'module-disabled');
+       url.searchParams.set('originalUrl', p);
+       if (routeModuleKey) url.searchParams.set('moduleKey', routeModuleKey);
+       return redirect(url.toString());
+     }
    }
   }
   const res=NextResponse.next()
