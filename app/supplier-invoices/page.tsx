@@ -412,9 +412,12 @@ export default function SupplierInvoicesPage() {
 
   const subtotalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
   const selectedTaxRate = taxRates.find((t) => t.id === form.taxProfileId);
+  // Use tax profile rate as default, but allow manual override per line
+  const defaultTaxPct = selectedTaxRate ? Number(selectedTaxRate.ratePercent) : 0;
   const taxDraft = lines.reduce((s, l) => {
+    // Use manual GST % if entered, otherwise fall back to tax profile rate
+    const pct = l.taxPercent !== '' ? Number(l.taxPercent) : defaultTaxPct;
     const base = (Number(l.quantity) || 0) * (Number(l.rate) || 0);
-    const pct = l.taxPercent === '' ? Number(selectedTaxRate?.ratePercent ?? 0) : (Number(l.taxPercent) || 0);
     return s + base * pct / 100;
   }, 0);
   const totalDraft = subtotalDraft + taxDraft;
