@@ -2040,7 +2040,7 @@ ALTER TABLE "quality_inspections" ADD CONSTRAINT "fk_quality_inspections_fk_qi_g
 ALTER TABLE "quotation_items" ADD CONSTRAINT "fk_quotation_items_fk_quote_item_quote" FOREIGN KEY ("quotationId") REFERENCES "supplier_quotations" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "reason_codes" ADD CONSTRAINT "fk_reason_codes_fk_reason_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "receipt_attachments" ADD CONSTRAINT "fk_receipt_attachments_fk_attach_grn" FOREIGN KEY ("grnId") REFERENCES "grn_receipts" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
-ALTER TABLE "gate_entry_attachments" ADD CONSTRAINT "fk_gate_entry_attachments_fk_gate_attach_entry" FOREIGN KEY ("gateEntryId") REFERENCES "gate_entries" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "gate_entry_attachments" ADD CONSTRAINT "fk_gate_entry_attach_entry" FOREIGN KEY ("gateEntryId") REFERENCES "gate_entries" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "rfq_items" ADD CONSTRAINT "fk_rfq_items_fk_rfq_item_rfq" FOREIGN KEY ("rfqId") REFERENCES "rfqs" ("id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "rfqs" ADD CONSTRAINT "fk_rfqs_fk_rfq_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "roles" ADD CONSTRAINT "fk_roles_fk_roles_company" FOREIGN KEY ("companyId") REFERENCES "companies" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
@@ -2080,16 +2080,18 @@ ALTER TABLE "warehouses" ADD CONSTRAINT "fk_warehouses_fk_warehouses_company" FO
 -- Project references on operational documents (see database/tenant/0032).
 DO $$
 DECLARE t text;
+target regclass;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'purchase_orders', 'grn_receipts', 'supplier_invoices', 'mreq_requests',
-    'purchase_requisitions', 'gate_entries', 'stock_issues', 'reservations', 'supply_receipts'
+    'purchase_requisitions', 'gate_entries', 'stock_issues', 'supply_receipts'
   ]
   LOOP
-    IF to_regclass(t) IS NULL THEN CONTINUE; END IF;
+    target := to_regclass(format('%I.%I', current_schema(), t));
+    IF target IS NULL THEN CONTINUE; END IF;
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS "projectId" extensions.citext', t);
     EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I ("projectId")', 'idx_' || t || '_project', t);
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_' || t || '_project') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = target AND conname = 'fk_' || t || '_project') THEN
       EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY ("projectId") REFERENCES projects(id) ON DELETE SET NULL', t, 'fk_' || t || '_project');
     END IF;
   END LOOP;
@@ -2098,8 +2100,11 @@ END $$;
 -- Project reference on stock reservations (see database/tenant/0033).
 ALTER TABLE "stock_reservations" ADD COLUMN IF NOT EXISTS "projectId" extensions.citext;
 CREATE INDEX IF NOT EXISTS "idx_stock_reservations_project" ON "stock_reservations" ("projectId");
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_reservations_project') THEN
+DO $$
+DECLARE target regclass;
+BEGIN
+  target := to_regclass(format('%I.%I', current_schema(), 'stock_reservations'));
+  IF target IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = target AND conname = 'fk_stock_reservations_project') THEN
     ALTER TABLE "stock_reservations" ADD CONSTRAINT "fk_stock_reservations_project"
       FOREIGN KEY ("projectId") REFERENCES "projects" ("id") ON DELETE SET NULL;
   END IF;
@@ -2130,14 +2135,18 @@ CREATE TABLE IF NOT EXISTS "stock_allocations" (
 CREATE INDEX IF NOT EXISTS "idx_stock_allocations_company" ON "stock_allocations" ("companyId");
 CREATE INDEX IF NOT EXISTS "idx_stock_allocations_warehouse" ON "stock_allocations" ("warehouseId");
 CREATE INDEX IF NOT EXISTS "idx_stock_allocations_product" ON "stock_allocations" ("productId");
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_project') THEN
+DO $$
+DECLARE target regclass;
+BEGIN
+  target := to_regclass(format('%I.%I', current_schema(), 'stock_allocations'));
+  IF target IS NULL THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = target AND conname = 'fk_stock_allocations_project') THEN
     ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_project" FOREIGN KEY ("projectId") REFERENCES "projects" ("id") ON DELETE RESTRICT;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_product') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = target AND conname = 'fk_stock_allocations_product') THEN
     ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_product" FOREIGN KEY ("productId") REFERENCES "products" ("id") ON DELETE RESTRICT;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_stock_allocations_warehouse') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = target AND conname = 'fk_stock_allocations_warehouse') THEN
     ALTER TABLE "stock_allocations" ADD CONSTRAINT "fk_stock_allocations_warehouse" FOREIGN KEY ("warehouseId") REFERENCES "warehouses" ("id") ON DELETE RESTRICT;
   END IF;
 END $$;

@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
+import { tenantActor } from '@/lib/session';
 import { documentKey, putObject, removeObject } from '@/lib/storage';
 import { DMR_COLUMNS, normHeader } from '@/lib/dmrColumns';
 
@@ -297,6 +298,10 @@ async function readWorkbook(file: File, sheetName: string | null, override: Reco
 
 async function runPOST(request: NextRequest) {
   try {
+    const ctx = await tenantActor(request);
+    if (!ctx.modules.includes('dmr')) {
+      return NextResponse.json({ error: 'DMR module is not enabled' }, { status: 403 });
+    }
     const user = await getAuthUser(request);
     const formData = await request.formData();
     const mode = String(formData.get('mode') ?? 'preview');

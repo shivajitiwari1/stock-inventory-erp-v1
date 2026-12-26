@@ -5,16 +5,16 @@ import ts from 'typescript';
 const read = p => fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 function load(path, overrides = {}) {
   const code=ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const module={exports:{}};
+  const mod={exports:{}};
   const deps={
     '@/lib/tenantHandler':{tenantHandler:f=>f},
     'next/server':{NextResponse:Response},
-    '@/lib/rbac':{getAuthUser:async()=>({companyId:'company-1'})},
+    '@/lib/rbac':{getAuthUser:async()=>({companyId:'company-1'}),requirePermission:()=>{}},
     '@/lib/d1':{d1Query:async()=>{throw Error('Unexpected read')},d1Run:async()=>{throw Error('Unexpected write')},withTransaction:async()=>{throw Error('Unexpected transaction')}},
     ...overrides
   };
-  new Function('require','module','exports',code)(name=>{assert.ok(name in deps,'Missing dependency: '+name);return deps[name]},module,module.exports);
-  return module.exports;
+  new Function('require','module','exports',code)(name=>{assert.ok(name in deps,'Missing dependency: '+name);return deps[name]},mod,mod.exports);
+  return mod.exports;
 }
 const context={params:Promise.resolve({id:'p1'})};
 test('inventory projection cannot be created, edited or deleted directly',async()=>{
@@ -80,6 +80,12 @@ test('posted material issues cannot be edited or deleted via legacy routes', asy
 test('new material issues require project and date, whole quantities and no pre-existing return', async()=>{
  const api=load('app/api/stock-issues/route.ts',{
   '@/services/stockService':{postStockEvent:async()=>{throw Error('Unexpected write')}},
+  '@/lib/inventoryClassification':{
+   validateInventoryClassification:async()=>{throw Error('Unexpected classification validation')},
+   resolveEffectiveProjectId:async()=>{throw Error('Unexpected project lookup')},
+   getWeightedAvgCost:async()=>{throw Error('Unexpected cost lookup')},
+   applyInventoryClassificationColumns:async()=>{throw Error('Unexpected classification write')},
+  },
   '@/lib/validation':{
    asId:v=>typeof v==='string'&&v?v:null,asString:v=>typeof v==='string'&&v?v:null,
    asPositiveNumber:v=>Number(v)>0?Number(v):null,asNonNegativeNumber:v=>Number(v)>=0?Number(v):null,

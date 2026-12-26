@@ -51,7 +51,13 @@ async function run(sql) {
 }
 
 if (!useApi) {
-  pgClient = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const migrationUrl = new URL(process.env.MIGRATION_DATABASE_URL);
+  const localNoSsl = process.env.DB_SSL === 'disable'
+    && ['localhost', '127.0.0.1', '::1'].includes(migrationUrl.hostname);
+  pgClient = new pg.Client({
+    connectionString: process.env.MIGRATION_DATABASE_URL,
+    ssl: localNoSsl ? false : { rejectUnauthorized: false },
+  });
   await pgClient.connect();
 } else if (!token) {
   console.error('SUPABASE_ACCESS_TOKEN missing');
@@ -114,6 +120,9 @@ CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON platform.rate_limits ("reset
   // Apply additive tenant migrations to existing company schemas.
   const tenantSchemas = await run(`SELECT nspname FROM pg_namespace WHERE nspname LIKE 'erp_tenant_%' ORDER BY nspname`);
   const additive = [
+    { id: 'tenant/0023.sql', sql: fs.readFileSync('database/tenant/0023.sql', 'utf-8') },
+    { id: 'tenant/0024_mrn.sql', sql: fs.readFileSync('database/tenant/0024_mrn.sql', 'utf-8') },
+    { id: 'tenant/0025_traceability_links.sql', sql: fs.readFileSync('database/tenant/0025_traceability_links.sql', 'utf-8') },
     { id: 'tenant/0026_gate_entry_attachments.sql', sql: fs.readFileSync('database/tenant/0026_gate_entry_attachments.sql', 'utf-8') },
     { id: 'tenant/0027_gate_entry_attachment_fk.sql', sql: fs.readFileSync('database/tenant/0027_gate_entry_attachment_fk.sql', 'utf-8') },
     { id: 'tenant/0028_receipt_attachment_invoice.sql', sql: fs.readFileSync('database/tenant/0028_receipt_attachment_invoice.sql', 'utf-8') },
@@ -154,8 +163,14 @@ CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON platform.rate_limits ("reset
     { id: 'tenant/0065_returns_inspections_classification.sql', sql: fs.readFileSync('database/tenant/0065_returns_inspections_classification.sql', 'utf-8') },
     { id: 'tenant/0066_transfers_adjustments_classification.sql', sql: fs.readFileSync('database/tenant/0066_transfers_adjustments_classification.sql', 'utf-8') },
     { id: 'tenant/0067_report_indexes.sql', sql: fs.readFileSync('database/tenant/0067_report_indexes.sql', 'utf-8') },
+    { id: 'tenant/0070_inventory_ops_classification.sql', sql: fs.readFileSync('database/tenant/0070_inventory_ops_classification.sql', 'utf-8') },
     { id: 'tenant/0071_supplier_invoice_unique.sql', sql: fs.readFileSync('database/tenant/0071_supplier_invoice_unique.sql', 'utf-8') },
+    { id: 'tenant/0072_project_reference_fks.sql', sql: fs.readFileSync('database/tenant/0072_project_reference_fks.sql', 'utf-8') },
   ];
+  const listedTenantFiles = new Set(additive.map((a) => path.basename(a.id)));
+  const unlistedTenantFiles = fs.readdirSync('database/tenant')
+    .filter((name) => /^\d{4}(?:_[a-z0-9_]+)?\.sql$/.test(name) && !listedTenantFiles.has(name));
+  if (unlistedTenantFiles.length) throw new Error(`Unlisted tenant migrations: ${unlistedTenantFiles.join(', ')}`);
   for (const schema of tenantSchemas) {
     const nspname = schema.nspname;
     if (!/^erp_tenant_[a-z0-9_]{1,50}$/.test(nspname)) continue;

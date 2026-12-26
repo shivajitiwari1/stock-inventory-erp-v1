@@ -111,6 +111,15 @@ const fmtDate = (v: unknown) => (v ? String(v).slice(0, 10) : '—');
 export default function DmrRegisterPage() {
   const { canDo, user } = useAuth();
   const [tab, setTab] = useState<'entries' | 'imported'>('entries');
+  const [modules, setModules] = useState<string[]>([]);
+
+  useEffect(() => {
+    ;(async () => {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.modules) setModules(data.modules as string[]);
+    })();
+  }, []);
 
   /* Manual entries */
   const [rows, setRows] = useState<DmrEntryRow[]>([]);
@@ -628,9 +637,11 @@ export default function DmrRegisterPage() {
               <FiPlus className="w-4 h-4" /> New DMR Entry
             </button>
           )}
-          <a href="/dmr/import" className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">
-            <FiUpload className="w-4 h-4" /> Import Excel
-          </a>
+          {modules.includes('dmr') && canDo('dmr', 'import') && (
+            <a href="/dmr/import" className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">
+              <FiUpload className="w-4 h-4" /> Import Excel
+            </a>
+          )}
           {canDo('dmr', 'export') && (
             <>
               <button onClick={() => exportAs('xlsx')} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">

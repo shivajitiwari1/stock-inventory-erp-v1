@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!.env.test.example
 
 # vercel
 .vercel
@@ -41,7 +43,9 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
-.env*.local
+.env*
+!.env.example
+!.env.test.example
 
 # Playwright / automation artifacts
 .playwright-mcp/
@@ -103,6 +107,8 @@ _grn_orig.tsx
 
 .vercel
 .env*
+!.env.example
+!.env.test.example
 
 # playwright
 /test-results/
@@ -111,3 +117,36 @@ _grn_orig.tsx
 /playwright/.cache/
 
 /playwright/.auth/
+
+# ADLC quality gate output
+quality-results.json
+
+# Local release-readiness scratch scripts, logs and evidence reports at repo root (never commit)
+/*.cjs
+/*.js
+/*.mjs
+/*.bat
+/*.ps1
+/*.txt
+/*.jsonc
+/quality-gates.json
+/{*
+/invoice
+/ADLC_INTEGRATION_REPORT.md
+/CHECKPOINT_RECOVERY_REPORT.md
+/DATABASE_VERIFICATION_REPORT.md
+/DEPLOYMENT_PLAN.md
+/FINAL_EVIDENCE_SUMMARY.md
+/FINAL_PRODUCTION_READINESS_REPORT.md
+/FUNCTIONAL_TEST_REPORT.md
+/MASTER_PROMPT.md
+/MODULE_TEST_MATRIX.md
+/PERFORMANCE_TEST_REPORT.md
+/PHASE_4B_*.md
+/PORTABILITY_VERIFICATION_REPORT.md
+/QUALITY_GATE_EXECUTION_REPORT.md
+/REGRESSION_TEST_REPORT.md
+/SECURITY_TEST_REPORT.md
+/TASK_COMPLETION_SUMMARY.md
+/TOKEN_BUDGET_REPORT.md
+

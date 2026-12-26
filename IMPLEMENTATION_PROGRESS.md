@@ -252,3 +252,15 @@ The DMR Register (`/dmr`) is no longer read-only. Company Admin and authorized u
 - Remaining Phase 10 reports (department/location consumption, project cost summary, cost-centre budget vs actual, labour cost, GST summary) - they depend on that integration.
 - Phase 11 UI polish, Phase 12 security hardening review, Phase 13 full Playwright acceptance across all modules.
 - Cron wiring for payment reminders; bin selectors in transaction forms.
+
+---
+
+## ADLC Phase 2 (2026-12-24) - local integration/testing prep
+- Branch: dlc/framework-integration (local only).
+- ADLC framework integrated safely; native OpenCode agents/skills configured.
+- DB architecture verified (read-only): active runtime is PostgreSQL/Supabase via lib/sql pg adapter + tenant schemas (lib/controlDb.ts); MySQL scripts exist for local migrate/seed path; Prisma schema is legacy SQLite scaffold (no runtime usage found in app/lib quick search).
+- Test DB isolation guard added (scripts/verify-test-db-isolation.mjs) and .env.test.example created. **Blocked:** no disposable Postgres test DB provisioned (no local psql/docker; remote Supabase URL must not be used for write tests). MySQL local DB creation attempt failed (ECONNREFUSED 127.0.0.1:3306).
+- ESLint baseline corrected by excluding generated/tool dirs (playwright-report, .kilo, etc.): 356 problems (262 errors, 94 warnings), down from inflated 4541. Rules not disabled.
+- Safe fixes: removed unused imports/vars in 3 test files.
+- Evidence: 	sc --noEmit PASS (exit 0); eslint FAIL (exit 1). Build/audit/e2e/integration/perf NOT RUN.
+- See docs/ADLC_EXECUTION_PROGRESS.md, docs/TEST_REPORT.md, docs/SECURITY_REPORT.md, docs/PERFORMANCE_REPORT.md, docs/REQUIREMENT_TRACEABILITY.md.

@@ -9,7 +9,6 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 
 const base = process.env.PROD_BASE ?? 'http://127.0.0.1:3000';
-const td = JSON.parse(fs.readFileSync('storage/private/test-company.json', 'utf8'));
 const company = { email: 'zz-api-audit@example.com', password: 'Audit#Pass12345' };
 const schema = 'erp_tenant_acme_5ocv0_6c5bc454';
 const companyId = 'co_43cce44fb8905458b7317086';
@@ -77,7 +76,6 @@ if (login.status !== 200) {
   console.error('Tenant login failed', login.status, login.data);
   process.exit(1);
 }
-const cookieTenant = cookie;
 csrf = login.data.csrf ?? csrf;
 
 // Collect existing IDs
