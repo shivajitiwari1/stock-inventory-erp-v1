@@ -72,77 +72,84 @@ export function AccessDenied({ originalUrl, reason, moduleKey }: AccessDeniedPro
     switch (reason) {
       case 'module-disabled':
         return (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             {showBackToDmr && (
               <Link
                 href="/dmr"
-                className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+                className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 gap-2"
                 onClick={() => router?.replace('/dmr')}
+                aria-label="Back to DMR Register"
               >
-                <FiCheckCircle className="h-4 w-4 text-emerald-600" /> Back to DMR Register
+                <FiArrowLeft className="h-4 w-4" /> Back to DMR Register
               </Link>
             )}
             {!showBackToDmr && (
-              <span className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600">
-                <FiCheckCircle className="h-4 w-4 text-emerald-600 opacity-50" /> Back to DMR Register
+              <span className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-600 opacity-50 cursor-not-allowed">
+                <FiArrowLeft className="h-4 w-4 text-gray-400" /> Back to DMR Register
               </span>
             )}
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Go to Dashboard"
             >
-              Go to Dashboard
+              <FiHome className="h-4 w-4" /> Go to Dashboard
             </Link>
           </div>
         );
       case 'feature-disabled':
         return (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Go to Dashboard"
             >
-              Go to Dashboard
+              <FiHome className="h-4 w-4" /> Go to Dashboard
             </Link>
           </div>
         );
       case 'insufficient-permissions':
       case 'restricted-project':
         return (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Go to Dashboard"
             >
-              Go to Dashboard
+              <FiHome className="h-4 w-4" /> Go to Dashboard
             </Link>
           </div>
         );
       case 'expired-subscription':
         return (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/billing"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Manage Subscription"
             >
-              Manage Subscription
+              <FiHome className="h-4 w-4" /> Manage Subscription
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Go to Dashboard"
             >
-              Go to Dashboard
+              <FiHome className="h-4 w-4" /> Go to Dashboard
             </Link>
           </div>
         );
       default:
         return (
-          <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-600"
+              className="flex-1 flex items-center justify-center py-2 px-4 rounded-lg text-sm font-medium text-gray-700 dark:text-slate-200 bg-gray-100 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-2 gap-2"
+              aria-label="Go to Dashboard"
             >
-              Go to Dashboard
+              <FiHome className="h-4 w-4" /> Go to Dashboard
             </Link>
           </div>
         );
