@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-27T00:30:00Z",
+  "last_updated": "2026-12-27T01:00:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Continued sequential live testing. PR: created draft PR-00010 via live UI (POST /api/pr 201) and verified in list. Warehouse create failure root cause confirmed as plan-limit 409 with silent UI on deployed build; local code has error handling. Other module deep tests still pending.",
+  "summary": "Sequential live testing continued. Gate Entry: created GE-00001 via live UI (POST /api/gate-entries 201). PR-00010 also created earlier. Products/Suppliers created. Warehouse create blocked by plan limit (409) with silent UI on deployed build (local fix exists). SI/DMR partial. Many modules remain for deep CRUD/workflow coverage.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -124,6 +124,11 @@
       "task": "PR create draft (live UI)",
       "status": "PASS",
       "evidence": "POST /api/pr 201 returned PR-00010; PR-00010 visible in list"
+    },
+    {
+      "task": "Gate Entry create (live UI)",
+      "status": "PASS",
+      "evidence": "POST /api/gate-entries 201 returned GE-00001; visible in list; no server error"
     }
   ],
   "blocked": [
@@ -165,7 +170,7 @@
     }
   ],
   "next_tasks": [
-    "Continue deep CRUD for Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
+    "Continue deep CRUD for GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
     "Remaining SI executable checks (print/export confirmation, attachment preview/delete)",
     "End-to-end workflows where data/permissions allow",
     "Keep blocked items blocked with evidence"

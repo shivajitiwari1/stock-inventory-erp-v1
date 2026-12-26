@@ -201,3 +201,10 @@
 | Open /pr | PASS | H1 "Purchase Requisitions", table present, New Requisition button |
 | New Requisition modal opens | PASS | Fields visible (project/date/purpose/product/qty/est rate), Create Draft button |
 | Create PR draft | PASS | Filled project+purpose+product+qty+rate; POST /api/pr => 201 {"docNo":"PR-00010"}; modal closed; PR-00010 visible in list |
+
+## Gate Entry - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /gate-entry | PASS | H1 "Gate Entry", table present, New Gate Entry button |
+| New Gate Entry modal opens | PASS | Fields visible (project/supplier/vehicle/driver/transporter/challan/bill/date/material/remarks) |
+| Create gate entry | PASS | POST /api/gate-entries => 201 {"docNo":"GE-00001","vehicleNo":"GJ01QA1234"...}; GE-00001 visible in list; no server error |
