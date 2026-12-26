@@ -733,10 +733,6 @@ export default function DmrRegisterPage() {
                   <FiPrinter className="w-4 h-4" /> Print
                 </button>
               )}
-              <PrintWrapper
-                title={printTitle}
-                printContent={printContent}
-              />
             </>
           )}
         </div>
