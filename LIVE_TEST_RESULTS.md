@@ -96,3 +96,50 @@
 | Mobile (390x844) login | PASS | Login page rendered; sign-in successful; redirected to /dashboard |
 | Mobile dashboard load | PASS | Dashboard content visible; no Internal server error |
 | Unauthenticated /super-admin access | PASS | Redirected to /super-admin/login |
+
+
+## Supplier Invoices - Additional Functional Tests (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| GST/total calculation (new modal) | PASS | qty=2, rate=100, GST=18% => body shows 236 (expected 236.00); no console errors |
+| Edit draft (SI-00020) | NOT AVAILABLE | No Edit button visible on draft detail; only Submit/Upload File/Capture Photo actions |
+| Export/Print buttons (list) | NOT FOUND | No Export/Print/Download buttons detected on Supplier Invoices list page |
+| Attachment upload (SI-00020) | PARTIAL | "Upload File" opened file chooser; file selected; page contains "attachment" text post-action; filename not confirmed in UI text capture |
+| Camera capture | BLOCKED | "Capture Photo" button present but headless browser has no camera; UI presence confirmed only |
+
+## Batch Module Smoke+Actions (Live, 2026-12-26)
+| Path | H1 | Server Error | Access Denied | Tables | Key actions detected |
+|---|---|---|---|---|---|
+| /dashboard | Dashboard | No | No | 1 | - |
+| /inventory | Inventory Management | No | No | 1 | Export XLS |
+| /products | Product Management | No | No | 1 | Add Product |
+| /warehouses | Warehouses | No | No | 1 | Add Warehouse |
+| /stock-issues | Material Issues (MIS) | No | No | 1 | - |
+| /material-return | (none) | No | No | 0 | - |
+| /pr | Purchase Requisitions | No | No | 1 | New Requisition |
+| /gate-entry | Gate Entry | No | No | 1 | New Gate Entry |
+| /grn | Goods Receipt Notes | No | No | 1 | New GRN |
+| /rfq | Request for Quotation (RFQ) | No | No | 1 | New RFQ |
+| /quotations | Supplier Quotations | No | No | 1 | New Quotation |
+| /reports | Inventory Reports | No | No | 1 | - |
+| /users | User Management | No | No | 1 | Add User |
+| /notifications | Notifications | No | No | 1 | - |
+| /work-orders | Work Orders & Contractor Bills | No | No | 1 | New Work Order |
+| /payables | Accounts Payable | No | No | 1 | New Bill |
+| /contractors | Contractors & Workers | No | No | 1 | Add Contractor |
+| /labour-billing | Labour Billing | No | No | 1 | New Labour Bill |
+| /suppliers | Suppliers | No | No | 1 | Add Supplier |
+| /settings | Access Denied | No | YES | 0 | - |
+
+## Modal Open Checks (Live, 2026-12-26)
+| Page | Button | Result |
+|---|---|---|
+| /suppliers | Add Supplier | PASS (modal opened) |
+| /warehouses | Add Warehouse | PASS (modal opened) |
+| /pr | New Requisition | PASS (modal opened) |
+| /grn | New GRN | PASS (modal opened) |
+| /products | Add Product | NOT CONFIRMED (button not matched by exact selector in this pass) |
+
+## Console/Server Errors (batch)
+- Page errors: 0
+- 5xx server errors: 0 observed

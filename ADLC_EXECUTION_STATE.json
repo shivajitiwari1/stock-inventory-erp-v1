@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-26T12:00:00Z",
+  "last_updated": "2026-12-26T14:00:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Playwright browser automation resolved. Live site tested on https://stock-inventory-erp-v1.vercel.app (company admin). 22 pages navigated with 0 console/5xx errors. Supplier Invoices: modal open, validation, create (SI-00021), persistence, status filter, search, view detail, submit (DRAFT->SUBMITTED) all PASS. Approve blocked (no button for user; My Approvals Access Denied). Print fix verified (no auto-print on /dmr). Access Denied UX verified. Super Admin and full 62-module detailed CRUD/workflow testing still pending; DB population limited.",
+  "summary": "Live Playwright testing continued. Supplier Invoices: GST calc verified (2*100+18%=236 shown), draft detail actions checked (no Edit/Print/Export buttons; Upload File chooser works, Capture Photo UI present but camera blocked in headless). Batch smoke+action check across 20 modules: all loaded without server errors; /settings Access Denied. Modal open verified for Suppliers, Warehouses, PR, GRN. Super Admin login/approval flows remain blocked by credentials/permissions. Full 62-module deep CRUD/workflows not complete.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -69,6 +69,26 @@
       "task": "Supplier Invoices submit transition (live)",
       "status": "PASS",
       "evidence": "Opened SI-00021 draft and clicked Submit; status changed to SUBMITTED"
+    },
+    {
+      "task": "Supplier Invoices GST calculation (live)",
+      "status": "PASS",
+      "evidence": "New invoice modal: qty 2, rate 100, GST 18% => total 236 displayed"
+    },
+    {
+      "task": "Supplier Invoices attachment upload UI (live)",
+      "status": "PARTIAL",
+      "evidence": "Upload File opened file chooser and accepted file; attachment text present after action"
+    },
+    {
+      "task": "Batch module smoke+actions (20 pages, live)",
+      "status": "PASS",
+      "evidence": "All pages loaded with no server errors; key action buttons detected; /settings Access Denied"
+    },
+    {
+      "task": "Modal open checks (live)",
+      "status": "PASS",
+      "evidence": "Add Supplier/Add Warehouse/New Requisition/New GRN modals opened"
     }
   ],
   "blocked": [
@@ -95,14 +115,21 @@
     {
       "task": "Super Admin portal testing",
       "reason": "Super admin credentials not verified for live site in this pass; needs valid super admin login"
+    },
+    {
+      "task": "Supplier Invoices camera capture (live)",
+      "reason": "Headless browser has no camera; Capture Photo button present but actual capture not testable"
+    },
+    {
+      "task": "Supplier Invoices edit/print/export",
+      "reason": "No Edit/Print/Export controls found on Supplier Invoices UI in this pass (needs confirmation against intended design)"
     }
   ],
   "next_tasks": [
-    "Test Super Admin portal (login with QA_SUPERADMIN_PASSWORD / identify superadmin email) if credentials available",
-    "Continue Company Admin module-by-module functional tests per MODULE_TEST_MATRIX.md (start after Supplier Invoices: DMR, Dashboard widgets, Projects, Suppliers, Materials, etc.)",
-    "Test Supplier Invoices remaining: approve/reject flow (needs approver user/permission), print, export, attachments, edit, delete (no DELETE handler - known blocker)",
-    "Test light/dark mode and mobile responsiveness on key pages",
-    "Populate test DB / use live data to test end-to-end workflows",
-    "Run existing Playwright e2e suite against live or local as appropriate"
+    "Continue deep functional tests per remaining modules (create/save/edit/validate) where UI allows, starting with Suppliers/Warehouses/Products/PR/GRN",
+    "Test DMR register actions (filters, view, mapping) in detail",
+    "Test end-to-end workflow traces on live where data exists (MR->PR->PO->GRN->Invoice->Payment)",
+    "Test Super Admin when valid credentials provided; otherwise keep blocked",
+    "Add regression tests for confirmed bugs; re-run typecheck/unit tests/build before any push (no push without approval)"
   ]
 }
