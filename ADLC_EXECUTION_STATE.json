@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-26T00:00:00Z",
+  "last_updated": "2026-12-26T12:00:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Browser automation resolved via Playwright (Chromium headless). Live website tested: 21/22 pages loaded correctly, 0 console errors, 0 5xx responses. Supplier Invoices verified with 8 rows. Print fix verified (no auto-print on reload). Access Denied verified. Full DB population and detailed CRUD testing still blocked.",
+  "summary": "Playwright browser automation resolved. Live site tested on https://stock-inventory-erp-v1.vercel.app (company admin). 22 pages navigated with 0 console/5xx errors. Supplier Invoices: modal open, validation, create (SI-00021), persistence, status filter, search, view detail, submit (DRAFT->SUBMITTED) all PASS. Approve blocked (no button for user; My Approvals Access Denied). Print fix verified (no auto-print on /dmr). Access Denied UX verified. Super Admin and full 62-module detailed CRUD/workflow testing still pending; DB population limited.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -49,6 +49,26 @@
       "task": "Access Denied UX (live)",
       "status": "PASS",
       "evidence": "Access Denied page showed correct message for /purchase-orders"
+    },
+    {
+      "task": "Supplier Invoices create (live)",
+      "status": "PASS",
+      "evidence": "Created SI-00021 (qty 1, rate 100, total 100); message confirmed; modal closed"
+    },
+    {
+      "task": "Supplier Invoices persistence (live)",
+      "status": "PASS",
+      "evidence": "After reload list showed 9 rows; SI-00021 present"
+    },
+    {
+      "task": "Supplier Invoices filter/search (live)",
+      "status": "PASS",
+      "evidence": "DRAFT filter showed 5 rows including SI-00021; search SI-00021 returned 1 row"
+    },
+    {
+      "task": "Supplier Invoices submit transition (live)",
+      "status": "PASS",
+      "evidence": "Opened SI-00021 draft and clicked Submit; status changed to SUBMITTED"
     }
   ],
   "blocked": [
@@ -67,13 +87,22 @@
     {
       "task": "Vercel deployment",
       "reason": "Requires vercel CLI login; model cannot authenticate"
+    },
+    {
+      "task": "Supplier Invoices approval (live)",
+      "reason": "Approve button not shown for test user; /my-approvals returns Access Denied for company admin"
+    },
+    {
+      "task": "Super Admin portal testing",
+      "reason": "Super admin credentials not verified for live site in this pass; needs valid super admin login"
     }
   ],
   "next_tasks": [
-    "Populate test database with full ERP schema and reference data",
-    "Complete detailed CRUD testing for Supplier Invoices and other modules",
-    "Test light/dark mode and mobile responsiveness of key pages",
-    "Apply database/postgres/tenant.sql to populate 18 additional ERP tables",
-    "Run existing Playwright e2e suite (auth.setup.ts requires SUPABASE_ACCESS_TOKEN and QA_COMPANY_ID/QA_TENANT_SCHEMA)"
+    "Test Super Admin portal (login with QA_SUPERADMIN_PASSWORD / identify superadmin email) if credentials available",
+    "Continue Company Admin module-by-module functional tests per MODULE_TEST_MATRIX.md (start after Supplier Invoices: DMR, Dashboard widgets, Projects, Suppliers, Materials, etc.)",
+    "Test Supplier Invoices remaining: approve/reject flow (needs approver user/permission), print, export, attachments, edit, delete (no DELETE handler - known blocker)",
+    "Test light/dark mode and mobile responsiveness on key pages",
+    "Populate test DB / use live data to test end-to-end workflows",
+    "Run existing Playwright e2e suite against live or local as appropriate"
   ]
 }

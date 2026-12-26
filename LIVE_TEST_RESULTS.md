@@ -41,11 +41,18 @@
 ## Detailed Test: /supplier-invoices
 - Title "Supplier Invoices" visible: YES
 - "New Invoice" button visible: YES
+- New Supplier Invoice modal: opened on click
 - Table count: 1
 - Table rows (invoices): 8
 - Filter selects: 3
 - Console errors: 0
 - 5xx server errors: 0
+
+## Supplier Invoices Validation Test
+- Opened New Invoice modal
+- Clicked "Create Invoice" with empty form
+- Validation errors shown: "Select a supplier", "Add at least one line"
+- No console errors
 
 ## Print Fix Verification (live)
 - Reloaded /dmr 3 times
@@ -60,3 +67,32 @@
 - /purchase-orders shows Access Denied - the test company lacks the purchase-orders module entitlement.
 - /material-return has no H1 but no server error.
 - All other pages loaded without "Internal server error" or access denied.
+
+
+## Supplier Invoices - Detailed Functional Tests (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /supplier-invoices | PASS | Page loaded, H1 "Supplier Invoices", table 1, 8 rows initially |
+| New Invoice modal opens | PASS | Clicked "New Invoice" -> modal "New Supplier Invoice" visible |
+| Validation: empty submit | PASS | Errors shown: "Select a supplier", "Add at least one line" |
+| Create invoice (draft) | PASS | Selected supplier + product, qty 1, rate 100; clicked Create Invoice; message "Created SI-00021 · total ₹100"; modal closed |
+| Persistence after create | PASS | Reloaded list: 9 rows; SI-00021 present |
+| Filter by status DRAFT | PASS | 5 rows shown; SI-00021 present |
+| Search by invoice number | PASS | Search "SI-00021" -> 1 row shown |
+| View detail (SI-00021) | PASS | View opened; SI-00021 visible; Submit/Upload File/Capture Photo actions available |
+| Submit draft (DRAFT->SUBMITTED) | PASS | Clicked Submit; status changed to SUBMITTED (confirmed on page) |
+| Approve from detail | BLOCKED | Approve button not shown for this user on detail view |
+| My Approvals page | BLOCKED | /my-approvals shows Access Denied for this company admin user |
+| Print/export/delete | NOT TESTED | Not executed in this pass |
+
+## Console/Server Errors (this pass)
+- Console errors: 0
+- 5xx server errors: 0
+
+
+## Additional Live Checks (2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Mobile (390x844) login | PASS | Login page rendered; sign-in successful; redirected to /dashboard |
+| Mobile dashboard load | PASS | Dashboard content visible; no Internal server error |
+| Unauthenticated /super-admin access | PASS | Redirected to /super-admin/login |
