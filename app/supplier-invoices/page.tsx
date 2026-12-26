@@ -36,7 +36,7 @@ interface MatchResult {
 interface InvDetail extends InvRow {
   items: InvItem[]; matchResult: MatchResult; subtotal: string; taxAmount: string;
   grnId: string | null; poId: string | null; createdBy?: string | null;
-  invoiceDate?: string | null; dueDate?: string | null;
+  invoiceDate?: string | null; dueDate?: string | null; paymentBlockReason?: string | null;
 }
 interface GrnBillableLine { productId: string; productName: string; unit: string; poRate: number | null; taxPercent: number | null; grnAcceptedQty: number; returnedQty: number; previouslyInvoicedQty: number; remainingBillableQty: number }
 interface GrnLinesInfo { grn: { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null }; po: { id: string; docNo: string; status: string; approved: boolean } | null; lines: GrnBillableLine[] }
@@ -196,6 +196,7 @@ export default function SupplierInvoicesPage() {
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = async () => {
+    setMessage('');
     setShowCreate(true);
     if (!suppliers.length) {
       const data = await fetch('/api/suppliers').then((r) => r.json()).catch(() => []);
@@ -678,7 +679,8 @@ export default function SupplierInvoicesPage() {
                 </div>
               </FormSection>
             </div>
-            <div className="sticky bottom-0 bg-white dark:bg-slate-800 px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+            <div className="sticky bottom-0 bg-white dark:bg-slate-800 px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-2">
+              {message && <p role="alert" className="mr-auto min-w-0 text-sm text-red-600 dark:text-red-300">{message}</p>}
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
               <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Invoice'}</button>
             </div>
@@ -690,6 +692,8 @@ export default function SupplierInvoicesPage() {
         const m = detail.matchResult;
         const badge = matchBadge(m ?? null);
         const hasRateDiff = Boolean(m?.lines.some((l) => l.flags.includes('RATE_DIFF')));
+        const unresolvedTax = Boolean(m?.blockers.some((b) => b.code === 'GST_UNRESOLVED'));
+        const paymentBlocked = !m?.ok || detail.paymentBlockReason !== null;
         return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-2 sm:p-4" style={overlayStyle} onClick={() => setDetail(null)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-[1600px] h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
@@ -706,7 +710,7 @@ export default function SupplierInvoicesPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {detail.status === 'DRAFT' && canDo('po', 'edit') && (
-                    <button onClick={() => act('submit')} disabled={acting !== null}
+                    <button onClick={() => act('submit')} disabled={acting !== null || unresolvedTax} title={unresolvedTax ? 'Correct unresolved GST before submission' : 'Submit invoice'}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg disabled:opacity-50">
                       {acting === 'submit' ? 'Submitting…' : 'Submit'}
                     </button>
@@ -730,13 +734,14 @@ export default function SupplierInvoicesPage() {
                   ))}
                   {detail.status === 'APPROVED' && canDo('po', 'approve') && (
                     <span className="flex items-center gap-2">
-                      <input aria-label="Payment reference" placeholder="Payment reference" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} className={`${input} py-1 w-44`} />
-                      <button onClick={() => act('mark-paid')} disabled={!paymentRef.trim() || acting !== null} className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg disabled:opacity-50">Mark paid</button>
+                      <input aria-label="Payment reference" placeholder="Payment reference" disabled={paymentBlocked} value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} className={`${input} py-1 w-44`} />
+                      <button onClick={() => act('mark-paid')} disabled={paymentBlocked || !paymentRef.trim() || acting !== null} title={detail.paymentBlockReason ?? 'Payment requires a matched invoice and eligible payable'} className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg disabled:opacity-50">Mark paid</button>
                     </span>
                   )}
                   <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
                 </div>
               </div>
+              {detail.status === 'APPROVED' && paymentBlocked && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-300">{detail.paymentBlockReason ?? 'Payment blocked: invoice matching or payable eligibility is not verified.'}</p>}
               {message && <p className="mt-2 rounded-lg bg-gray-50 px-3 py-1.5 text-sm text-gray-700 dark:bg-slate-700/50 dark:text-slate-200">{message}</p>}
             </div>
 

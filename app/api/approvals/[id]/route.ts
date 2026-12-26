@@ -6,6 +6,7 @@ import { withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { decideApproval } from '@/services/approvalService';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
+import { finalizeSupplierInvoiceApproval } from '@/lib/supplierInvoiceApproval';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -40,17 +41,22 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if(!moduleKey||!tenantContext().modules.includes(moduleKey))throw Object.assign(Error('Module unavailable'),{status:403})
 
       // Supplier invoices must pass the 3-way match before a normal approval.
+      let invoiceForApproval: RowDataPacket | undefined;
+      let invoiceMatch: Awaited<ReturnType<typeof computeInvoiceMatch>> | undefined;
       if (approval.docType === 'SI' && decision === 'APPROVED') {
         const [invoice] = await conn.query<RowDataPacket[]>(
-          'SELECT grnId, createdBy FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE',
+          'SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE',
           [approval.docId, user.companyId]
         );
         if (!invoice[0]) throw Object.assign(new Error('Invoice not found'), { status: 404 });
+        if (invoice[0].status !== 'SUBMITTED') throw Object.assign(new Error('Invoice is not awaiting approval'), { status: 409 });
         if (invoice[0].createdBy === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
         if (invoice[0].grnId) {
           await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [invoice[0].grnId, user.companyId]);
         }
+        invoiceForApproval = invoice[0];
         const match = await computeInvoiceMatch(conn, user.companyId, approval.docId);
+        invoiceMatch = match;
         if (!match.ok) {
           throw Object.assign(new Error(`Cannot approve: ${match.blockers.map((b) => b.message).join(' ')}`), { status: 409 });
         }
@@ -66,7 +72,9 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       });
 
       const target = DOC_TARGETS[approval.docType];
-      if (target && (outcome.status === 'APPROVED' || outcome.status === 'REJECTED')) {
+      if (approval.docType === 'SI' && outcome.status === 'APPROVED' && invoiceForApproval && invoiceMatch) {
+        await finalizeSupplierInvoiceApproval(conn, user.companyId, invoiceForApproval, user, invoiceMatch);
+      } else if (target && (outcome.status === 'APPROVED' || outcome.status === 'REJECTED')) {
         const newStatus = outcome.status === 'APPROVED' ? target.approved : target.rejected;
         if (outcome.status === 'APPROVED') {
           await conn.query(

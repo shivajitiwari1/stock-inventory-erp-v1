@@ -6,6 +6,8 @@
  * from the linked PO / posted GRN / other invoices - never from the product
  * master price or an unrelated document.
  */
+import { unresolvedInvoiceTax } from './supplierInvoiceControls';
+
 export interface Queryable {
   query: (sql: string, params?: unknown[]) => Promise<[unknown, unknown]>;
 }
@@ -67,7 +69,7 @@ export interface InvoiceMatch {
 }
 
 interface InvoiceHeader { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null; grnId: string | null; poId: string | null }
-interface InvoiceItem { productId: string; productName: string; unit: string | null; quantity: string; rate: string; taxPercent: string | null }
+interface InvoiceItem { productId: string; productName: string; unit: string | null; quantity: string; rate: string; taxPercent: string | null; taxSnapshot?: unknown }
 interface GrnHeader { id: string; docNo: string; status: string; supplierId: string | null; poId: string | null }
 
 export async function computeInvoiceMatch(db: Queryable, companyId: string, invoiceId: string): Promise<InvoiceMatch> {
@@ -79,7 +81,7 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
   if (!header) throw Object.assign(new Error('Not found'), { status: 404 });
 
   const items = await q<InvoiceItem>(db,
-    `SELECT productId, productName, unit, quantity, rate, taxPercent
+    `SELECT productId, productName, unit, quantity, rate, taxPercent, taxSnapshot
      FROM supplier_invoice_items WHERE invoiceId = ? ORDER BY productName`,
     [invoiceId]
   );
@@ -211,6 +213,9 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
 
   const blockers: MatchBlocker[] = [];
   const warnings: MatchBlocker[] = [];
+  for (const item of items) {
+    if (unresolvedInvoiceTax(item.taxSnapshot)) blockers.push({ code: 'GST_UNRESOLVED', message: `${item.productName}: GST location/split is unresolved. Correct the invoice before approval or payment.` });
+  }
   if (!grn) blockers.push({ code: 'NO_GRN', message: 'No GRN is linked to this invoice.' });
   else if (grn.status !== 'POSTED') blockers.push({ code: 'GRN_NOT_POSTED', message: `Linked GRN ${grn.docNo} is ${grn.status}, not POSTED.` });
   if (grn && header.poId && String(grn.poId ?? '') !== String(header.poId)) {
