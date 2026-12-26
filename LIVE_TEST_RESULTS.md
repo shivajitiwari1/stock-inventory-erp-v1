@@ -164,3 +164,10 @@
 | Export Excel button | NOT CONFIRMED | Button present/clicked; no Playwright download event captured (may be client-side) |
 | Export PDF button | NOT CONFIRMED | Button present/clicked; no Playwright download event captured (may be client-side) |
 
+
+## Suppliers - Functional Test (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /suppliers | PASS | H1 "Suppliers", table present, Add Supplier button |
+| Add Supplier modal opens | PASS | Modal opened; fields visible (Name/Email/Phone/City/Country/State/Postal/GST/PAN/Address) |
+| Create supplier | PASS | Created "QA Auto Supplier 20261226" (email/phone/GST/PAN filled); saved; name visible on list after save; no server error; 0 page errors |

@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-26T15:00:00Z",
+  "last_updated": "2026-12-26T15:30:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Continued live Playwright testing. SI: duplicate invoice number blocked with clear message; zero/negative qty/rate blocked; detail action scan showed no edit/print/export/delete. DMR: list loads (2 rows), New DMR Entry modal opens (32 inputs/13 selects), View detail opens (DMR-001, Print visible), Imported History tab works. Export Excel/PDF buttons present but download event not captured. Remaining modules still need deep CRUD/workflow tests.",
+  "summary": "Continued live testing. Suppliers: Add Supplier modal opened, created 'QA Auto Supplier 20261226' via live UI, name visible after save, no errors. SI/DMR/batch evidence previously recorded. Many modules still require deep CRUD/validation/workflow tests.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -104,6 +104,11 @@
       "task": "DMR Register deep checks (live)",
       "status": "PASS",
       "evidence": "List loads, New DMR Entry modal opens, View DMR-001 detail opens with Print visible, Imported History tab switches"
+    },
+    {
+      "task": "Suppliers create (live UI)",
+      "status": "PASS",
+      "evidence": "Created 'QA Auto Supplier 20261226' with GST/PAN; saved; visible on list; no server/page errors"
     }
   ],
   "blocked": [
@@ -141,9 +146,9 @@
     }
   ],
   "next_tasks": [
-    "Deep functional tests for remaining modules (create/save/validate/edit/delete where allowed) via live UI: Suppliers, Products, Warehouses, PR, Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
-    "Test end-to-end workflows where data/permissions allow",
-    "Confirm DMR export behavior (client-side download) with alternative capture if needed",
-    "Keep Super Admin/approval-only cases BLOCKED with evidence"
+    "Continue deep CRUD for Warehouses, Products, PR, Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
+    "Complete remaining SI executable cases (print/export behavior confirmation, attachment preview/delete if possible)",
+    "Test end-to-end workflows where permissions/data allow",
+    "Keep Super Admin/approval-only/camera-capture cases BLOCKED with evidence"
   ]
 }
