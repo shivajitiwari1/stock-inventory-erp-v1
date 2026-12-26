@@ -194,3 +194,10 @@
 |---|---|---|
 | Create warehouse API response | CONFIRMED BUG (live UX) | POST /api/warehouses returned 409 {"error":"Plan limit reached"}; modal closed silently; no error shown to user. |
 | Local source status | FIX PRESENT LOCALLY (needs deploy) | app/warehouses/page.tsx shows saveError state + error rendering on non-ok response; live deployed behavior differs (silent close). Deployment required to verify fix on live. |
+
+## Purchase Requisitions (PR) - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /pr | PASS | H1 "Purchase Requisitions", table present, New Requisition button |
+| New Requisition modal opens | PASS | Fields visible (project/date/purpose/product/qty/est rate), Create Draft button |
+| Create PR draft | PASS | Filled project+purpose+product+qty+rate; POST /api/pr => 201 {"docNo":"PR-00010"}; modal closed; PR-00010 visible in list |

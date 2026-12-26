@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-27T00:00:00Z",
+  "last_updated": "2026-12-27T00:30:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Investigated warehouse create failure on live: POST /api/warehouses returned 409 {\"error\":\"Plan limit reached\"} but modal closed silently (no user-facing error). Local source already renders saveError on non-ok response; fix present locally but not deployed. Confirmed as live UX bug (WH-PLAN-LIMIT-SILENT). Continued module coverage still incomplete.",
+  "summary": "Continued sequential live testing. PR: created draft PR-00010 via live UI (POST /api/pr 201) and verified in list. Warehouse create failure root cause confirmed as plan-limit 409 with silent UI on deployed build; local code has error handling. Other module deep tests still pending.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -119,6 +119,11 @@
       "task": "Warehouse create failure root cause (live)",
       "status": "CONFIRMED BUG",
       "evidence": "POST /api/warehouses 409 Plan limit reached; modal closed silently; local code has saveError handling but deployed behavior differs"
+    },
+    {
+      "task": "PR create draft (live UI)",
+      "status": "PASS",
+      "evidence": "POST /api/pr 201 returned PR-00010; PR-00010 visible in list"
     }
   ],
   "blocked": [
@@ -160,9 +165,9 @@
     }
   ],
   "next_tasks": [
-    "Deploy local fix to verify warehouse plan-limit error display on live (owner approval required)",
-    "Continue sequential deep CRUD tests for remaining modules (PR, Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping, remaining)",
-    "Complete remaining SI executable checks (print/export confirmation, attachment preview/delete) where possible",
-    "Keep Super Admin/approval/camera/OCR blocked with evidence"
+    "Continue deep CRUD for Gate Entry, GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
+    "Remaining SI executable checks (print/export confirmation, attachment preview/delete)",
+    "End-to-end workflows where data/permissions allow",
+    "Keep blocked items blocked with evidence"
   ]
 }
