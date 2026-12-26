@@ -175,29 +175,3 @@ export function PrintWrapper({ title, printContent }: { title: string; printCont
 
   return <iframe ref={iframeRef} style={{ display: 'none' }} />;
 }
-
-/****
- * Usage:
- * 
- * const printContent = `
- *   <div class="container">
- *     <h1>Daily Material Register</h1>
- *     <div class="grid grid-2">
- *       <div><b>Doc No:</b> ${docNo}</div><div><b>Date:</b> ${date}</div>
- *     </div>
- *     <table>
- *       <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
- *       <tbody>${rows.map(r => `<tr><td>${r.name}</td><td class="text-center">${r.qty}</td><td class="text-right">${r.rate}</td><td class="text-right">${r.total}</td></tr>`).join('')}</tbody>
- *     </table>
- *   </div>
- * `;
- * 
- * const printRef = usePrint({ title: docNo, printContent });
- * 
- * return (
- *   <div>
- *     <button onClick={() => printRef.current?.click()} ...>Print</button>
- *     {/* iframe is hidden, clicking doesn't affect UI */}
- *   </div>
- * );
- *****/
