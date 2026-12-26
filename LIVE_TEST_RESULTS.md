@@ -171,3 +171,20 @@
 | Open /suppliers | PASS | H1 "Suppliers", table present, Add Supplier button |
 | Add Supplier modal opens | PASS | Modal opened; fields visible (Name/Email/Phone/City/Country/State/Postal/GST/PAN/Address) |
 | Create supplier | PASS | Created "QA Auto Supplier 20261226" (email/phone/GST/PAN filled); saved; name visible on list after save; no server error; 0 page errors |
+
+## Warehouses - Functional Test (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /warehouses | PASS | H1 "Warehouses", table present, Add Warehouse button |
+| Add Warehouse modal opens | PASS | Modal opened; fields include Warehouse Name/Code/Location/Manager/Capacity/Address etc. |
+| Create warehouse attempt | FAIL/NEEDS INVESTIGATION | Filled name/code/location/manager and selected dropdowns; clicked Add Warehouse; modal closed but "QA Auto Warehouse 20261226" not found in list/search after save (0 matching rows). No server error shown. Possible silent validation or missing required field. |
+
+## Products - Functional Test (Live, 2026-12-26)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /products | PASS | H1 "Product Management", table present, Add Product button |
+| Add Product modal opens | PASS | Modal opened; fields for name/category/type/tax/hsn/price/unit/description |
+| Create product | PASS | Created "QA Auto Product 20261226" (qty/rate/hsn filled, selects chosen); saved; name visible on list; no server error |
+
+## Warehouses - Note
+- Create attempt did not persist (see earlier entry) — needs investigation (possible missing required field/validation).
