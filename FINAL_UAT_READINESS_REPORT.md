@@ -27,7 +27,7 @@ Live site: https://stock-inventory-erp-v1.vercel.app
 - `tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --lib DOM,ES2022 lib/printDocument.ts lib/dmrImportAccess.ts`: exit 0.
 - TypeScript transpilation of modified DMR page and import route: zero syntax diagnostics.
 - Full current checkout, all 122 existing tests, complete typecheck/build and cross-browser native print tests: NOT RUN locally; the available local dependency tree is an older snapshot.
-- New build and smoke tests must be checked after GitHub main deployment. This report records baseline observations and targeted local evidence before the patch is deployed.
+- New production deployment and targeted live smoke checks are recorded below.
 
 ### Remaining acceptance blockers
 - Supplier Invoices: GST submitted/stored mismatch on SI-00019; approved/paid invoices with missing payables; attachment counts mismatch; unsafe mark-paid eligibility; draft correction, classification and contractor/labour GUI gaps. These were observed in prior UAT and have not been fixed by this DMR patch.
@@ -36,3 +36,14 @@ Live site: https://stock-inventory-erp-v1.vercel.app
 - Schema drift/nullability remains a residual risk requiring verification; no schema changes made.
 
 No credentials stored in this report. No production data deletion, credential rotation, manual deployment command or migration performed. No independent subagent review; checks performed sequentially.
+
+### Live verification of the new release
+- Verified code commit: 44e10d49536b61280e8012b9534717047d6709c2 (main).
+- Vercel deployment: HBrFenoMdaK2KmLNCNDwtgtkAPtc. GitHub Vercel combined status: success. Automatic deployment followed the main branch push, without CLI authentication.
+- PASS: online DMR register reload, two existing entries visible, no print frame on initial load/reload.
+- PASS: disabled Import Excel button absent from the register; Import DMR sidebar item absent. New DMR Entry, Export Excel, Export PDF remain visible. No manual record created in this check.
+- PASS: DMR-00130 details displayed correct visible quantity 1, rate 7.00, tax 1.26, total 8.26; no print frame before click.
+- PASS (browser DOM): deliberate detail Print click creates one same-page print iframe; URL remains /dmr, no visible print error. Reload removes the frame. Native print dialog appearance, correct print preview content and physical output remain unverified; mock regression verifies content and repeat print cleanup.
+- PASS: direct /dmr/import remains denied with correct ERP layout and company-specific message. Back to DMR Register navigates toward the permitted register.
+- Backend denied import POST and both enabled/disabled import scenarios are covered by targeted entitlement/source tests; no live upload/import was attempted. Full runtime security/role matrix is still pending.
+- This evidence update is documentation-only; no changes to deployed application source.
