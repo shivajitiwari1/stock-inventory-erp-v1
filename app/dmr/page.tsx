@@ -3,6 +3,7 @@ import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 import GstSlabSelect from '@/components/GstSlabSelect';
 import { useAuth } from '@/components/AuthContext';
+import { isDmrMaker } from '@/lib/dmrApproval';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -40,6 +41,7 @@ interface DmrDetail extends DmrEntryRow {
   remarks: string | null; subtotal: string; discountAmount: string; taxableAmount: string;
   freightAmount: string; createdByName: string | null; rejectionReason: string | null;
   supplierId: string | null;
+  createdBy?: string | null; updatedBy?: string | null; submittedBy?: string | null;
   items: DmrItem[]; documents: DocItem[];
   history: Array<{ id: string; action: string; userName: string | null; timestamp: string; details: string | null }>;
 }
@@ -107,7 +109,7 @@ const fmtDate = (v: unknown) => (v ? String(v).slice(0, 10) : '—');
 /* ── Page ───────────────────────────────────────────────────────────────── */
 
 export default function DmrRegisterPage() {
-  const { canDo } = useAuth();
+  const { canDo, user } = useAuth();
   const [tab, setTab] = useState<'entries' | 'imported'>('entries');
 
   /* Manual entries */
@@ -1197,7 +1199,10 @@ export default function DmrRegisterPage() {
                     <button onClick={() => void openEdit(detail.id)} className="px-3 py-1.5 text-xs font-semibold bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg border border-gray-200 dark:border-slate-600 inline-flex items-center gap-1"><FiEdit2 className="w-3 h-3" /> Edit</button>
                   </>
                 )}
-                {detail.status === 'SUBMITTED' && canDo('dmr', 'approve') && (
+                {detail.status === 'SUBMITTED' && user && isDmrMaker(detail, user.id) && (
+                  <span className="text-xs text-gray-600 dark:text-slate-300">Awaiting another authorized approver (maker-checker).</span>
+                )}
+                {detail.status === 'SUBMITTED' && user && !isDmrMaker(detail, user.id) && canDo('dmr', 'approve') && (
                   <>
                     <button disabled={acting !== ''} onClick={() => void act('approve')} className="px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg disabled:opacity-50">{acting === 'approve' ? 'Approving...' : 'Approve'}</button>
                     <button disabled={acting !== ''} onClick={() => setRejectOpen(true)} className="px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg disabled:opacity-50">Reject</button>

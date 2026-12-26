@@ -103,3 +103,9 @@ test('a failed list response releases the loader and provides a retry instead of
   assert.match(read('components/PageLoader.tsx'), /role="alert"/);
   assert.match(read('components/PageLoader.tsx'), /window.location.reload\(\)/);
 });
+
+test('removed physical receipt route preserves safe GRN redirect and shows page loader', () => {
+  const source = read('app/upload-receipt/page.tsx');
+  assert.match(source, /router\.replace\('\/grn'\)/);
+  assert.match(source, /return <PageLoader/);
+});

@@ -1,14 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import PageLoader, { PageLoadError } from '@/components/PageLoader';
 import { useAuth } from '@/components/AuthContext';
-import { FiEdit, FiX, FiLoader, FiSearch, FiBox } from 'react-icons/fi';
-
-interface AttributeQuantityRule {
-  key: string;
-  value: string;
-  quantity: number;
-}
+import { FiEdit, FiX, FiSearch, FiBox } from 'react-icons/fi';
+import Link from 'next/link';
 
 interface InventoryItem {
   id: string;
@@ -18,6 +14,7 @@ interface InventoryItem {
   sku: string;
   category: string;
   warehouseName: string;
+  projectName: string;
   warehouseArchived: boolean;
   availableQuantity: number;
   reservedQuantity: number;
@@ -26,88 +23,61 @@ interface InventoryItem {
   lostQuantity: number;
   minQuantity: number;
   supplierName: string;
-  attributeQuantityRules: AttributeQuantityRule[];
 }
 
-const CACHE_KEY = 'erp-stock-management';
-
-function readCache(): InventoryItem[] | null {
-  try {
-    const raw = null as string|null;
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+type RawInventory = { id: string; productId: string; warehouseId: string; totalQuantity?: number | string; availableQuantity?: number | string; reservedQuantity?: number | string; damagedQuantity?: number | string; lostQuantity?: number | string };
+type Product = { id: string; name?: string; sku?: string; category?: string; minQuantity?: number | string; supplierName?: string };
+type Warehouse = { id: string; name?: string; status?: string; projectName?: string; shared?: number | string | boolean };
+function enrich(raw: RawInventory[], products: Product[], warehouses: Warehouse[]): InventoryItem[] {
+  const byProduct = new Map(products.map(p => [p.id, p]));
+  const byWarehouse = new Map(warehouses.map(w => [w.id, w]));
+  return raw.map(item => {
+    const product = byProduct.get(item.productId);
+    const warehouse = byWarehouse.get(item.warehouseId);
+    return {
+      id: item.id, productId: item.productId, warehouseId: item.warehouseId,
+      totalQuantity: Number(item.totalQuantity ?? 0),
+      availableQuantity: Number(item.availableQuantity ?? 0),
+      reservedQuantity: Number(item.reservedQuantity ?? 0),
+      damagedQuantity: Number(item.damagedQuantity ?? 0),
+      lostQuantity: Number(item.lostQuantity ?? 0),
+      productName: product?.name || item.productId, sku: product?.sku || '-',
+      category: product?.category || '-', warehouseName: warehouse?.name || item.warehouseId,
+      projectName: warehouse?.projectName || (Number(warehouse?.shared) === 1 ? 'Shared warehouse' : 'Unassigned'),
+      warehouseArchived: warehouse?.status === 'ARCHIVED',
+      minQuantity: Number(product?.minQuantity ?? 0), supplierName: product?.supplierName || '',
+    };
+  });
 }
 
-function writeCache(list: InventoryItem[]) {
-  try { void list; } catch {}
-}
-
-type SortKey = 'productName' | 'warehouseName' | 'supplierName' | 'availableQuantity' | 'reservedQuantity' | 'totalQuantity' | 'minQuantity' | 'status';
+type SortKey = 'productName' | 'warehouseName' | 'projectName' | 'supplierName' | 'availableQuantity' | 'reservedQuantity' | 'totalQuantity' | 'minQuantity' | 'status';
 type SortDir = 'asc' | 'desc';
 
 export default function StockManagementPage() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  const { canDo } = useAuth();
+  const { canDo, user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [showArchivedWh, setShowArchivedWh] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('productName');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   useEffect(() => {
-    fetchInventory();
-  }, []);
-
-  const enrich = (raw: any[], products: any[], warehouses: any[]): InventoryItem[] =>
-    raw.map((item) => {
-      const product = products.find((p: any) => p.id === item.productId) || {};
-      const warehouse = warehouses.find((w: any) => w.id === item.warehouseId) || {};
-      return {
-        id: item.id,
-        productId: item.productId,
-        warehouseId: item.warehouseId,
-        totalQuantity: item.totalQuantity || 0,
-        availableQuantity: item.availableQuantity || 0,
-        reservedQuantity: item.reservedQuantity || 0,
-        damagedQuantity: item.damagedQuantity || 0,
-        lostQuantity: item.lostQuantity || 0,
-        productName: product.name || item.productId,
-        sku: product.sku || '-',
-        category: product.category || '-',
-        warehouseName: warehouse.name || item.warehouseId,
-        warehouseArchived: warehouse.status === 'ARCHIVED',
-        minQuantity: product.minQuantity || 0,
-        supplierName: product.supplierName || '',
-        attributeQuantityRules: product.attributeQuantityRules || [],
-      };
-    });
-
-  const fetchInventory = async () => {
-    try {
-      const [invRes, prodRes, whRes] = await Promise.all([
-        fetch('/api/inventory'),
-        fetch('/api/products'),
-        fetch('/api/warehouses'),
-      ]);
-      const [invData, products, warehouses] = await Promise.all([
-        invRes.json(), prodRes.json(), whRes.json(),
-      ]);
-      const enrichedList = enrich(invData || [], products || [], warehouses || []);
-      writeCache(enrichedList);
-      setInventory(enrichedList);
-    } catch (error) {
-      console.error('Failed to fetch inventory:', error);
-    } finally {
-      setLoading(false);
+    const controller = new AbortController();
+    async function fetchInventory() {
+      try {
+        const responses = await Promise.all(['/api/inventory','/api/products','/api/warehouses?includeArchived=1'].map(path => fetch(path,{signal:controller.signal})));
+        if (responses.some(r => !r.ok)) throw new Error('Failed to load inventory');
+        const [raw,products,warehouses] = await Promise.all(responses.map(r => r.json()));
+        if (![raw,products,warehouses].every(Array.isArray)) throw new Error('Invalid inventory response');
+        if (!controller.signal.aborted) setInventory(enrich(raw,products,warehouses));
+      } catch { if (!controller.signal.aborted) setLoadError(true); }
+      finally { if (!controller.signal.aborted) setLoading(false); }
     }
-  };
-
-  const totalStock = inventory.reduce((s, i) => s + i.totalQuantity, 0);
-  const availableStock = inventory.reduce((s, i) => s + i.availableQuantity, 0);
-  const reservedStock = inventory.reduce((s, i) => s + i.reservedQuantity, 0);
-  const lowStockCount = inventory.filter(i => i.availableQuantity > 0 && i.availableQuantity <= i.minQuantity).length;
-  const outOfStockCount = inventory.filter(i => i.availableQuantity === 0).length;
+    void fetchInventory();
+    return () => controller.abort();
+  }, []);
 
   const handleSort = (key: SortKey) => {
     if (key === sortKey) {
@@ -130,7 +100,7 @@ export default function StockManagementPage() {
     const filtered = term
       ? base.filter(i =>
           i.productName.toLowerCase().includes(term) ||
-          i.warehouseName.toLowerCase().includes(term)
+          i.warehouseName.toLowerCase().includes(term) || i.projectName.toLowerCase().includes(term)
         )
       : base;
 
@@ -152,13 +122,8 @@ export default function StockManagementPage() {
     });
   })();
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-12 w-12 animate-spin rounded-full border-2 border-blue-500/25 border-t-blue-500"></div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
+  if (loadError) return <PageLoadError />;
 
   return (
     <div className="space-y-6">
@@ -185,7 +150,7 @@ export default function StockManagementPage() {
           <FiSearch />
           <input
             type="text"
-            placeholder="Search by product or warehouse..."
+            placeholder="Search by product, warehouse or project..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             className="w-full rounded-xl border border-gray-200 bg-white py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100 dark:placeholder:text-slate-500"
@@ -204,7 +169,7 @@ export default function StockManagementPage() {
         <div className="erp-panel-head">
           <div>
             <h2 className="erp-panel-title">Inventory Details</h2>
-            <p className="erp-panel-sub">Adjust available and reserved quantities per warehouse</p>
+            <p className="erp-panel-sub">View stock balances. Use Stock Adjustment to make audited corrections.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="erp-pill erp-pill-good"><span className="h-1.5 w-1.5 rounded-full bg-current" /> Healthy</span>
@@ -220,6 +185,7 @@ export default function StockManagementPage() {
                   [
                     { key: 'productName', label: 'Product', align: 'left', cls: '' },
                     { key: 'warehouseName', label: 'Warehouse', align: 'left', cls: 'hidden sm:table-cell' },
+                    { key: 'projectName', label: 'Project Name', align: 'left', cls: '' },
                     { key: 'supplierName', label: 'Supplier', align: 'left', cls: 'hidden lg:table-cell' },
                     { key: 'availableQuantity', label: 'Available', align: 'right', cls: '' },
                     { key: 'reservedQuantity', label: 'Reserved', align: 'right', cls: 'hidden md:table-cell' },
@@ -245,7 +211,7 @@ export default function StockManagementPage() {
             <tbody>
               {displayInventory.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-4">
+                  <td colSpan={10} className="px-6 py-4">
                     <div className="erp-empty">
                       <div className="erp-empty-icon"><FiBox className="h-5 w-5" /></div>
                       <p className="erp-empty-title">No inventory records found</p>
@@ -277,6 +243,7 @@ export default function StockManagementPage() {
                         {item.warehouseArchived && <span className="erp-pill erp-pill-warn">ARCHIVED</span>}
                       </div>
                     </td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-slate-300">{item.projectName}</td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 lg:table-cell">{item.supplierName || '—'}</td>
                     <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.availableQuantity}</td>
                     <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.reservedQuantity}</td>
@@ -288,14 +255,10 @@ export default function StockManagementPage() {
                       </span>
                     </td>
                     <td className="px-5 py-4 text-center">
-                      {canDo('stock-management', 'edit') && (
-                        <button
-                          onClick={() => setEditingItem(item)}
-                          className="erp-icon-btn info"
-                          title="Adjust stock"
-                        >
+                      {!item.warehouseArchived && user?.modules?.includes('adjustments') && canDo('stock-management', 'edit') && canDo('stock-management', 'post') && (
+                        <Link href="/stock-adjustment" className="erp-icon-btn info" title="Open Stock Adjustment" aria-label="Open Stock Adjustment">
                           <FiEdit className="h-4 w-4" />
-                        </button>
+                        </Link>
                       )}
                     </td>
                   </tr>
@@ -306,191 +269,6 @@ export default function StockManagementPage() {
         </div>
       </div>
 
-      {editingItem && (
-        <StockAdjustmentModal
-          item={editingItem}
-          onClose={() => setEditingItem(null)}
-          onSave={(updated) => {
-            setInventory(prev => {
-              const newList = prev.map(i => i.id === updated.id ? updated : i);
-              writeCache(newList);
-              return newList;
-            });
-            setEditingItem(null);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function StockAdjustmentModal({ item, onClose, onSave }: {
-  item: InventoryItem;
-  onClose: () => void;
-  onSave: (updated: InventoryItem) => void;
-}) {
-  const [availableQuantity, setAvailable] = useState(item.availableQuantity);
-  const [reservedQuantity, setReserved] = useState(item.reservedQuantity);
-  const [saving, setSaving] = useState(false);
-  const [variantQtys, setVariantQtys] = useState<AttributeQuantityRule[]>(
-    item.attributeQuantityRules.map(r => ({ ...r }))
-  );
-
-  const hasVariants = variantQtys.length > 0;
-  const variantTotal = variantQtys.reduce((s, v) => s + v.quantity, 0);
-  const totalQuantity = availableQuantity + reservedQuantity;
-  const variantMismatch = hasVariants && variantTotal !== availableQuantity;
-
-  // Auto-distribute remaining qty proportionally across variants
-  const autoBalance = () => {
-    if (!hasVariants || availableQuantity === 0) return;
-    const total = variantQtys.reduce((s, v) => s + v.quantity, 0) || variantQtys.length;
-    let remaining = availableQuantity;
-    const balanced = variantQtys.map((v, i) => {
-      if (i === variantQtys.length - 1) return { ...v, quantity: remaining };
-      const share = Math.round((v.quantity / total) * availableQuantity);
-      remaining -= share;
-      return { ...v, quantity: share };
-    });
-    setVariantQtys(balanced);
-  };
-
-  const updateVariant = (i: number, qty: number) => {
-    const updated = [...variantQtys];
-    updated[i] = { ...updated[i], quantity: Math.max(0, qty) };
-    setVariantQtys(updated);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const invRes = await fetch(`/api/inventory/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: item.productId,
-          warehouseId: item.warehouseId,
-          availableQuantity,
-          reservedQuantity,
-          totalQuantity,
-          damagedQuantity: item.damagedQuantity,
-          lostQuantity: item.lostQuantity,
-        }),
-      });
-
-      if (!invRes.ok) return;
-      const saved = await invRes.json();
-
-      if (hasVariants) {
-        await fetch(`/api/products/${item.productId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ attributeQuantityRules: variantQtys }),
-        });
-      }
-
-      // Build the fully updated enriched item — keep all non-inventory fields from the original
-      onSave({
-        ...item,
-        availableQuantity: saved.availableQuantity,
-        reservedQuantity: saved.reservedQuantity,
-        totalQuantity: saved.totalQuantity,
-        damagedQuantity: saved.damagedQuantity,
-        lostQuantity: saved.lostQuantity,
-        attributeQuantityRules: variantQtys,
-      });
-    } catch (error) {
-      console.error('Failed to update inventory:', error);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-[#111c2e] rounded-2xl shadow-2xl w-full max-w-lg p-6 sm:p-8 max-h-[90vh] overflow-y-auto border border-gray-200 dark:border-white/10">
-        <div className="flex items-center justify-between mb-1">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Adjust Stock</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
-            <FiX className="w-5 h-5" />
-          </button>
-        </div>
-        <p className="text-sm text-gray-500 mb-6">{item.productName} — {item.warehouseName}</p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Available Qty</label>
-              <input type="number" value={availableQuantity} min="0"
-                onChange={e => setAvailable(Math.max(0, parseInt(e.target.value) || 0))}
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Reserved Qty</label>
-              <input type="number" value={reservedQuantity} min="0"
-                onChange={e => setReserved(Math.max(0, parseInt(e.target.value) || 0))}
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            </div>
-          </div>
-
-          <div className="bg-gray-50 px-4 py-2.5 rounded-lg flex justify-between text-sm font-medium">
-            <span className="text-gray-500">Total Quantity</span>
-            <span className="text-gray-900">{totalQuantity}</span>
-          </div>
-
-          {hasVariants && (
-            <div className="border border-purple-200 rounded-xl p-4 bg-purple-50 space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-purple-800">Variant Distribution</p>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                    variantMismatch ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
-                  }`}>
-                    {variantMismatch
-                      ? `${variantTotal} ≠ ${availableQuantity} available`
-                      : `✓ Balanced (${variantTotal})`}
-                  </span>
-                  {variantMismatch && (
-                    <button type="button" onClick={autoBalance}
-                      className="text-xs text-purple-700 underline hover:text-purple-900">
-                      Auto-balance
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {variantQtys.map((rule, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="text-sm text-purple-700 font-medium w-36 shrink-0">
-                    {rule.key}: {rule.value}
-                  </span>
-                  <input type="number" value={rule.quantity} min="0"
-                    onChange={e => updateVariant(i, parseInt(e.target.value) || 0)}
-                    className="flex-1 px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-purple-400 bg-white text-sm" />
-                  <span className="text-xs text-gray-400 w-10 text-right shrink-0">
-                    {availableQuantity > 0 ? `${Math.round((rule.quantity / availableQuantity) * 100)}%` : '0%'}
-                  </span>
-                </div>
-              ))}
-              <p className="text-xs text-purple-500">
-                Variant quantities must sum to Available ({availableQuantity}). Use Auto-balance to distribute proportionally.
-              </p>
-            </div>
-          )}
-
-          <div className="flex gap-3 pt-1">
-            <button type="submit" disabled={saving || (hasVariants && variantMismatch)}
-              className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg hover:bg-blue-700 font-medium disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-              {saving ? <><FiLoader className="w-4 h-4 animate-spin" />Saving...</> : 'Update Stock'}
-            </button>
-            <button type="button" onClick={onClose}
-              className="flex-1 bg-gray-200 text-gray-700 py-2.5 rounded-lg hover:bg-gray-300 font-medium">
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 }

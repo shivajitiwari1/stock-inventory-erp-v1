@@ -160,6 +160,10 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
     [companyId, invoiceId]
   ))[0]);
 
+  // Aggregate repeated invoice products before comparing with remaining
+  // receipt quantity: two individually-valid rows must not overbill together.
+  const invoiceQtyByProduct = new Map<string, number>();
+  for (const item of items) invoiceQtyByProduct.set(item.productId, (invoiceQtyByProduct.get(item.productId) ?? 0) + Number(item.quantity));
   const lines: MatchLine[] = items.map((item) => {
     const flags: string[] = [];
     const invoiceQty = Number(item.quantity);
@@ -180,7 +184,7 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
     const poTaxPercent = poApproved && poLine ? Number(poLine.tax.toFixed(4)) : null;
 
     if (grn && !grnLine) flags.push('PRODUCT_NOT_IN_GRN');
-    if (remainingBillableQty !== null && invoiceQty > remainingBillableQty + 1e-9) flags.push('QTY_OVER_GRN');
+    if (remainingBillableQty !== null && (invoiceQtyByProduct.get(item.productId) ?? 0) > remainingBillableQty + 1e-9) flags.push('QTY_OVER_GRN');
     if (!po) flags.push('NO_PO');
     else if (!poApproved) flags.push('PO_NOT_APPROVED');
     else if (linePoRate === null) flags.push('NO_PO_RATE');
@@ -209,8 +213,12 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
   const warnings: MatchBlocker[] = [];
   if (!grn) blockers.push({ code: 'NO_GRN', message: 'No GRN is linked to this invoice.' });
   else if (grn.status !== 'POSTED') blockers.push({ code: 'GRN_NOT_POSTED', message: `Linked GRN ${grn.docNo} is ${grn.status}, not POSTED.` });
+  if (grn && header.poId && String(grn.poId ?? '') !== String(header.poId)) {
+    blockers.push({ code: 'PO_GRN_MISMATCH', message: 'The linked GRN does not belong to the invoice purchase order.' });
+  }
   if (!po) blockers.push({ code: 'NO_PO', message: 'No purchase order is linked (directly or through the GRN).' });
   else if (!poApproved) blockers.push({ code: 'PO_NOT_APPROVED', message: `Purchase order ${po.docNo} is ${po.status}; its rate is not approved for matching.` });
+  if (!header.supplierId) blockers.push({ code: 'NO_SUPPLIER', message: 'The invoice must identify its supplier.' });
   if (grn && header.supplierId && grn.supplierId && header.supplierId !== grn.supplierId) {
     blockers.push({ code: 'SUPPLIER_MISMATCH', message: 'The invoice supplier differs from the GRN supplier.' });
   }
@@ -231,7 +239,7 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
   if (!lines.length) blockers.push({ code: 'NO_LINES', message: 'The invoice has no line items.' });
   for (const line of lines) {
     if (line.flags.includes('PRODUCT_NOT_IN_GRN')) blockers.push({ code: 'PRODUCT_NOT_IN_GRN', message: `${line.productName}: no accepted quantity on the linked GRN.` });
-    if (line.flags.includes('QTY_OVER_GRN')) blockers.push({ code: 'QTY_OVER_GRN', message: `${line.productName}: invoice qty ${line.invoiceQty} exceeds remaining billable ${line.remainingBillableQty}.` });
+    if (line.flags.includes('QTY_OVER_GRN')) blockers.push({ code: 'QTY_OVER_GRN', message: `${line.productName}: total invoice qty ${invoiceQtyByProduct.get(line.productId) ?? line.invoiceQty} exceeds remaining billable ${line.remainingBillableQty}.` });
     if (line.flags.includes('NO_PO_RATE')) blockers.push({ code: 'NO_PO_RATE', message: `${line.productName}: no approved PO rate found.` });
     if (line.flags.includes('RATE_DIFF')) blockers.push({ code: 'RATE_DIFF', message: `${line.productName}: invoice rate ${line.invoiceRate} differs from approved PO rate ${line.poRate}.` });
     if (line.flags.includes('TAX_DIFF')) warnings.push({ code: 'TAX_DIFF', message: `${line.productName}: invoice tax ${line.invoiceTaxPercent}% differs from PO tax ${line.poTaxPercent}%.` });

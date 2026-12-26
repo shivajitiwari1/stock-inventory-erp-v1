@@ -34,10 +34,15 @@ const clean = (v: unknown): string | null => {
  * Throws { status: 400 } on unknown ids or inconsistent project/department.
  * Returns the normalized values (null for empty).
  */
-export async function validateClassification(query: QueryFn, companyId: string, input: Classification): Promise<Classification> {
+export async function validateClassification(query: QueryFn, companyId: string, input: Classification, options: { requireProjectWarehouse?: boolean } = {}): Promise<Classification> {
   const values: Classification = {};
   for (const field of Object.keys(CLASSIFICATION_TABLES) as ClassificationField[]) {
     if (input[field] !== undefined) values[field] = clean(input[field]);
+  }
+
+  if (options.requireProjectWarehouse) {
+    if (!values.projectId) throw Object.assign(new Error('Project is required'), { status: 400 });
+    if (!values.warehouseId) throw Object.assign(new Error('Warehouse is required'), { status: 400 });
   }
 
   const rows: Partial<Record<ClassificationField, Record<string, unknown>>> = {};
@@ -54,6 +59,20 @@ export async function validateClassification(query: QueryFn, companyId: string, 
   }
 
   const projectId = values.projectId;
+  if (options.requireProjectWarehouse) {
+    const project = rows.projectId;
+    const warehouse = rows.warehouseId;
+    if (String(project?.status ?? 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+      throw Object.assign(new Error('Selected project is not active'), { status: 400 });
+    }
+    if (String(warehouse?.status ?? 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+      throw Object.assign(new Error('Selected warehouse is not active'), { status: 400 });
+    }
+    const shared = warehouse?.shared === true || Number(warehouse?.shared) === 1;
+    if (!shared && String(warehouse?.projectId ?? '') !== projectId) {
+      throw Object.assign(new Error('Warehouse does not belong to the selected project'), { status: 400 });
+    }
+  }
   if (projectId) {
     const dept = rows.departmentId;
     if (dept && dept.projectId && String(dept.projectId) !== String(projectId)) {

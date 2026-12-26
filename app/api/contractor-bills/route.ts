@@ -14,9 +14,9 @@ async function runGET(request: NextRequest) {
     const rows = await d1Query<Record<string, unknown>>(
       `SELECT b.*, w.woNo AS woNo, p.name AS projectName, d.name AS departmentName
          FROM contractor_bills b
-         LEFT JOIN work_orders w ON w.id = b.woId
-         LEFT JOIN projects p ON p.id = b.projectId
-         LEFT JOIN departments d ON d.id = b.departmentId
+         LEFT JOIN work_orders w ON w.id = b.woId AND w.companyId = b.companyId
+         LEFT JOIN projects p ON p.id = b.projectId AND p.companyId = b.companyId
+         LEFT JOIN departments d ON d.id = b.departmentId AND d.companyId = b.companyId
         WHERE b.companyId = ?
         ORDER BY b.billDate DESC, b.createdAt DESC`,
       [user.companyId]

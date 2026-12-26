@@ -29,7 +29,12 @@ test.describe('Procurement chain MREQ -> PR -> RFQ -> Quotation -> PO', () => {
       const suppliers = await request.get('/api/suppliers').then((r) => r.json());
       const productId = (Array.isArray(products) ? products : products.rows ?? [])[0]?.id;
       const supplierId = (Array.isArray(suppliers) ? suppliers : suppliers.rows ?? [])[0]?.id;
-      test.skip(!productId || !supplierId, 'product or supplier missing');
+      const projects = await request.get('/api/projects/context').then((r) => r.json());
+      const warehouses = await request.get('/api/warehouses').then((r) => r.json());
+      const projectId = projects.projects?.find((p: { status: string }) => p.status === 'ACTIVE')?.id;
+      const warehouseId = (Array.isArray(warehouses) ? warehouses : warehouses.rows ?? []).find((w: { projectId: string; shared: number; status: string }) =>
+        w.status === 'ACTIVE' && (w.projectId === projectId || Number(w.shared) === 1))?.id;
+      test.skip(!productId || !supplierId || !projectId || !warehouseId, 'test masters missing');
 
       const mreq = await post('/api/mreq', { purpose: marker, items: [{ productId, requestedQty: 4 }] });
       expect(mreq.status, JSON.stringify(mreq.body)).toBe(201);
@@ -37,7 +42,7 @@ test.describe('Procurement chain MREQ -> PR -> RFQ -> Quotation -> PO', () => {
       const mreqDetail = await request.get(`/api/mreq/${ids.mreq}`).then((r) => r.json());
 
       const pr = await post('/api/pr', {
-        projectSite: 'QA site',
+        projectSite: 'QA site', projectId,
         items: [{ productId, requestedQty: 4, estimatedRate: 10, mreqId: ids.mreq, mreqItemId: mreqDetail.items[0].id }],
       });
       expect(pr.status, JSON.stringify(pr.body)).toBe(201);
@@ -61,7 +66,7 @@ test.describe('Procurement chain MREQ -> PR -> RFQ -> Quotation -> PO', () => {
       const submitQtn = await post(`/api/quotations/${ids.qtn}`, { action: 'submit' });
       expect(submitQtn.status, JSON.stringify(submitQtn.body)).toBe(200);
 
-      const po = await post('/api/po', { supplierId, quotationId: ids.qtn });
+      const po = await post('/api/po', { supplierId, quotationId: ids.qtn, projectId, warehouseId });
       expect(po.status, JSON.stringify(po.body)).toBe(201);
       ids.po = po.body.id;
       const poDetail = await request.get(`/api/po/${ids.po}`).then((r) => r.json());
@@ -70,7 +75,7 @@ test.describe('Procurement chain MREQ -> PR -> RFQ -> Quotation -> PO', () => {
       expect(poDetail.items[0].quotationItemId).toBeTruthy();
 
       // The same quotation cannot be converted twice beyond its remaining quantity.
-      const duplicate = await post('/api/po', { supplierId, quotationId: ids.qtn });
+      const duplicate = await post('/api/po', { supplierId, quotationId: ids.qtn, projectId, warehouseId });
       expect(duplicate.status, JSON.stringify(duplicate.body)).toBe(409);
     } finally {
       const s = process.env.QA_TENANT_SCHEMA || 'erp_tenant_acme_5ocv0_6c5bc454';

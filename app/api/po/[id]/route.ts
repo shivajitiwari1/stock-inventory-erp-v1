@@ -4,6 +4,7 @@ import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
+import { validateClassification } from '@/lib/classification';
 import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 
 async function runGET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -55,6 +56,10 @@ async function runPOST(request: NextRequest, { params }: { params: Promise<{ id:
       if (action === 'submit') {
         requirePermission(user, 'po', 'edit');
         if (doc.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be submitted'), { status: 409 });
+        await validateClassification(async (sql, params) => {
+          const [rows] = await conn.query<RowDataPacket[]>(sql, params);
+          return rows;
+        }, user.companyId, { projectId: doc.projectId ?? null, warehouseId: doc.warehouseId ?? null }, { requireProjectWarehouse: true });
         await submitForApproval(conn, {
           companyId: user.companyId, docType: 'PO', docId: id,
           requestedBy: user.id, requestedByName: user.name,

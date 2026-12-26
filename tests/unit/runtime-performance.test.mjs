@@ -86,10 +86,11 @@ test('lookups parse array and paginated responses and use uncached cancellable r
 for(const page of ['po','grn','mreq','pr']){
   test(page+' initial list has no artificial delay or create lookups',()=>{
     const src=read('app/'+page+'/page.tsx');
-    assert.match(src,/if \(!search.trim\(\)\) \{ void fetchRows\(\); return; \}/);
+    if (page === 'po') assert.match(src,/setTimeout\(fetchRows, search.trim\(\) \? 250 : 0\)/);
+    else assert.match(src,/if \(!search.trim\(\)\) \{ void fetchRows\(\); return; \}/);
     assert.match(src,/if \(!showCreate\) return;/);
     assert.match(src,/controller.abort\(\)/);
-    assert.match(src,/disabled=\{saving \|\| lookupState !== 'ready'\}/);
+    assert.match(src,/disabled=\{saving \|\| lookupState !== 'ready'(?: \|\| !form.projectId \|\| !form.warehouseId)?\}/);
     assert.match(src,/setLookupState\('error'\)/);
     assert.doesNotMatch(src,/fetch\('\/api\/(products|suppliers|warehouses)'\)/);
   });

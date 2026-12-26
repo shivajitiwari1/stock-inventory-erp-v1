@@ -23,19 +23,20 @@ async function runGET(request: NextRequest) {
     if (status) { conditions.push('p.status = ?'); params.push(status); }
     const search = asString(sp.get('search'), 100);
     if (search) {
-      conditions.push('(p.docNo LIKE ? OR p.supplierName LIKE ? OR p.projectSite LIKE ?)');
+      conditions.push('(p.docNo LIKE ? OR p.supplierName LIKE ? OR p.projectSite LIKE ? OR pr.name LIKE ? OR w.name LIKE ?)');
       const pattern = `%${search}%`;
-      params.push(pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern, pattern);
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
+    const joins = 'LEFT JOIN projects pr ON pr.id = p.projectId AND pr.companyId = p.companyId LEFT JOIN warehouses w ON w.id = p.warehouseId AND w.companyId = p.companyId';
     const [[{ total }], rows] = await Promise.all([
-      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM purchase_orders p ${where}`, params),
+      d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM purchase_orders p ${joins} ${where}`, params),
       d1Query(
-      `SELECT p.*, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.poId = p.id) AS itemCount,
+      `SELECT p.*, COALESCE(pr.name,p.projectSite) AS projectName, w.name AS warehouseName, (SELECT COUNT(*) FROM purchase_order_items i WHERE i.poId = p.id) AS itemCount,
               (SELECT COALESCE(SUM(i.orderedQty),0) FROM purchase_order_items i WHERE i.poId = p.id) AS orderedTotal,
               (SELECT COALESCE(SUM(i.receivedQty),0) FROM purchase_order_items i WHERE i.poId = p.id) AS receivedTotal
-       FROM purchase_orders p ${where} ORDER BY p.createdAt DESC LIMIT ? OFFSET ?`,
+       FROM purchase_orders p ${joins} ${where} ORDER BY p.createdAt DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
     ),
     ]);
@@ -54,7 +55,13 @@ async function runPOST(request: NextRequest) {
     const body = await request.json();
     const supplierId = asId(body.supplierId);
     const quotationId = asId(body.quotationId);
+    const requestedProjectId = asId(body.projectId);
+    const requestedWarehouseId = asId(body.warehouseId);
     if (!supplierId && !quotationId) return NextResponse.json({ error: 'supplierId is required (or provide quotationId)' }, { status: 400 });
+    if (!requestedWarehouseId) return NextResponse.json({ error: 'Warehouse is required' }, { status: 400 });
+    if (!requestedProjectId && !quotationId && !asId(body.rfqId)) {
+      return NextResponse.json({ error: 'Project is required' }, { status: 400 });
+    }
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
     if ((!rawItems.length || rawItems.length > 100) && !quotationId) {
       return NextResponse.json({ error: 'Provide 1-100 line items (or select a quotation to prefill)' }, { status: 400 });
@@ -82,7 +89,7 @@ async function runPOST(request: NextRequest) {
       let quotation: Record<string, unknown> | null = null;
       if (quotationId) {
         const [qRows] = await conn.query<RowDataPacket[]>(
-          `SELECT * FROM supplier_quotations WHERE id = ? AND companyId = ?`,
+          `SELECT * FROM supplier_quotations WHERE id = ? AND companyId = ? FOR UPDATE`,
           [quotationId, user.companyId]
         );
         const q = qRows[0];
@@ -96,8 +103,8 @@ async function runPOST(request: NextRequest) {
         resolvedRfqId = q.rfqId ? String(q.rfqId) : null;
 
         const [qItems] = await conn.query<RowDataPacket[]>(
-          `SELECT id, productId, quantity, rate, taxPercent FROM quotation_items WHERE quotationId = ? ORDER BY id`,
-          [quotationId]
+          `SELECT qi.id, qi.productId, qi.quantity, qi.rate, qi.taxPercent FROM quotation_items qi JOIN supplier_quotations q ON q.id = qi.quotationId WHERE q.id = ? AND q.companyId = ? ORDER BY qi.id`,
+          [quotationId, user.companyId]
         );
         if (!qItems.length) throw Object.assign(new Error('Selected quotation has no lines'), { status: 400 });
 
@@ -107,9 +114,9 @@ async function runPOST(request: NextRequest) {
            FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.poId
            WHERE po.companyId = ? AND po.status NOT IN ('CANCELLED', 'REJECTED')
              AND poi.quotationItemId IS NOT NULL
-             AND poi.quotationItemId IN (SELECT id FROM quotation_items WHERE quotationId = ?)
+             AND poi.quotationItemId IN (SELECT qi.id FROM quotation_items qi JOIN supplier_quotations q ON q.id = qi.quotationId WHERE q.id = ? AND q.companyId = ?)
            GROUP BY poi.quotationItemId`,
-          [user.companyId, quotationId]
+          [user.companyId, quotationId, user.companyId]
         );
         const used = new Map(usedRows.map((r) => [String(r.quotationItemId), Number(r.used)]));
         const remaining = new Map(qItems.map((qi) => [String(qi.id), Number(qi.quantity) - (used.get(String(qi.id)) ?? 0)]));
@@ -153,11 +160,15 @@ async function runPOST(request: NextRequest) {
         const [rows] = await conn.query<RowDataPacket[]>(sql, params);
         return rows as Record<string, unknown>[];
       };
-      // Inherit classification from the source RFQ / quotation (explicit PO values win).
+      // Inherit classification from the source RFQ / quotation (explicit PO values win),
+      // while preserving the source RFQ project.
       const rfqParent = resolvedRfqId
         ? (await q('SELECT projectId, departmentId, workLocationId, costCentreId FROM rfqs WHERE id = ? AND companyId = ?', [resolvedRfqId, user.companyId]))[0]
         : null;
       if (resolvedRfqId && !rfqParent) throw Object.assign(new Error('Unknown RFQ for this company'), { status: 400 });
+      if (rfqParent?.projectId && requestedProjectId && String(rfqParent.projectId) !== requestedProjectId) {
+        throw Object.assign(new Error('PO project must match the source RFQ project'), { status: 400 });
+      }
       const quotationParent = quotation
         ? {
             projectId: quotation.projectId ? String(quotation.projectId) : null,
@@ -168,9 +179,9 @@ async function runPOST(request: NextRequest) {
         : null;
       const parent = inheritClassification(rfqParent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], quotationParent ?? {});
       const classification = await validateClassification(q, user.companyId, inheritClassification(parent, ['projectId', 'departmentId', 'workLocationId', 'costCentreId'], {
-        projectId: body.projectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
-        warehouseId: body.warehouseId,
-      }));
+        projectId: requestedProjectId, departmentId: body.departmentId, workLocationId: body.workLocationId, costCentreId: body.costCentreId,
+        warehouseId: requestedWarehouseId,
+      }), { requireProjectWarehouse: true });
       const nameOf = async (table: string, id: string | null | undefined) =>
         id ? String((await q(`SELECT name FROM ${table} WHERE id = ? AND companyId = ?`, [id, user.companyId]))[0]?.name ?? '') : '';
       const projectName = await nameOf('projects', classification.projectId ?? undefined);
@@ -213,7 +224,7 @@ async function runPOST(request: NextRequest) {
             projectId, departmentId, workLocationId, costCentreId, taxProfileId, paymentTermsId, taxSnapshot, paymentTermSnapshot)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [poId, user.companyId, docNo, resolvedSupplierId, resolvedSupplierName || supplier[0].name, resolvedRfqId, quotationId,
-         classification.warehouseId ?? asId(body.warehouseId), projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100),
+         classification.warehouseId, projectName || asString(body.projectSite, 100), departmentName || asString(body.department, 100),
          asDateString(body.orderDate), asDateString(body.expectedDate),
          paymentTermsText, asString(body.deliveryTerms, 255),
          user.id, asString(body.remarks, 1000),

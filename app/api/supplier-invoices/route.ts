@@ -110,6 +110,12 @@ async function runPOST(request: NextRequest) {
           supplierId = grnSupplierId;
           supplierName = grnSupplierName;
         }
+        if (poId && String(grnRows[0].poId ?? '') !== poId) {
+          throw Object.assign(new Error('The invoice PO does not match the linked GRN purchase order'), { status: 400 });
+        }
+        if (projectId && grnRows[0].projectId && projectId !== String(grnRows[0].projectId)) {
+          throw Object.assign(new Error('The invoice project does not match the GRN project'), { status: 400 });
+        }
         if (!poId && grnRows[0].poId) poId = String(grnRows[0].poId);
         // Inherit classification from GRN (explicit values win).
         if (!projectId && grnRows[0].projectId) projectId = String(grnRows[0].projectId);
@@ -118,11 +124,18 @@ async function runPOST(request: NextRequest) {
         if (!costCentreId && grnRows[0].costCentreId) costCentreId = String(grnRows[0].costCentreId);
       }
       if (poId) {
-        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, projectId, departmentId, workLocationId, costCentreId, supplierId FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
+        const [poRows] = await conn.query<RowDataPacket[]>('SELECT id, projectId, departmentId, workLocationId, costCentreId, supplierId, supplierName FROM purchase_orders WHERE id = ? AND companyId = ?', [poId, user.companyId]);
         const po = poRows[0];
         if (!po) throw Object.assign(new Error('Unknown purchase order'), { status: 400 });
         if (supplierId && po.supplierId && String(po.supplierId) !== supplierId) {
-          throw Object.assign(new Error('The purchase order belongs to a different supplier'), { status: 400 });
+          throw Object.assign(new Error('The invoice supplier does not match the purchase order supplier'), { status: 400 });
+        }
+        if (projectId && po.projectId && projectId !== String(po.projectId)) {
+          throw Object.assign(new Error('The invoice project does not match the purchase order project'), { status: 400 });
+        }
+        if (!supplierId && po.supplierId) {
+          supplierId = String(po.supplierId);
+          supplierName = String(po.supplierName ?? '');
         }
         if (!projectId && po.projectId) projectId = String(po.projectId);
         if (!departmentId && po.departmentId) departmentId = String(po.departmentId);
