@@ -6,6 +6,7 @@ import { useAuth } from '@/components/AuthContext';
 import { isDmrMaker } from '@/lib/dmrApproval';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PrintWrapper } from '@/components/ui/PrintWrapper';
 import {
   FiSearch, FiX, FiChevronLeft, FiChevronRight, FiFileText, FiPlus, FiUpload,
   FiDownload, FiPrinter, FiEdit2, FiTrash2, FiEye,
@@ -185,6 +186,9 @@ export default function DmrRegisterPage() {
   const [importedTotal, setImportedTotal] = useState(0);
   const [importedPage, setImportedPage] = useState(1);
   const [importedDetail, setImportedDetail] = useState<ImportedRow | null>(null);
+  /* Print state */
+  const [printContent, setPrintContent] = useState<string>('');
+  const [printTitle, setPrintTitle] = useState<string>('');
 
   const fetchEntries = useCallback(async () => {
     setLoading(true);
@@ -592,26 +596,100 @@ export default function DmrRegisterPage() {
 
   const printDetail = () => {
     if (!detail) return;
-    const w = window.open('', '_blank');
-    if (!w) return;
+    
     const esc = (s: unknown) => String(s ?? '—').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    
+    // Build print content with professional A4 formatting
+    // Only the document details, no sidebar, header, buttons or dashboard content
     const itemRows = detail.items.map((i, idx) =>
       `<tr><td>${idx + 1}</td><td>${esc(i.productCode)}</td><td>${esc(i.materialName)}<br/><small>${esc(i.description)}</small></td><td>${esc(i.category)}</td><td style="text-align:right">${esc(i.qty)}</td><td>${esc(i.uom)}</td><td style="text-align:right">${esc(money(i.rate))}</td><td style="text-align:right">${esc(money(i.discountAmount))}</td><td style="text-align:right">${esc(i.taxPercent ?? '')}</td><td style="text-align:right">${esc(money(i.taxAmount))}</td><td style="text-align:right">${esc(money(i.totalAmount))}</td></tr>`).join('');
-    w.document.write(`<html><head><title>${esc(detail.docNo)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:6px}th{background:#eee}.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12px;margin-bottom:16px}</style></head><body>
-      <h2>Daily Material Register — ${esc(detail.docNo)}</h2>
-      <div class="grid">
-        <div><b>Project:</b> ${esc(detail.projectName)}</div><div><b>Warehouse:</b> ${esc(detail.warehouseName)}</div><div><b>Status:</b> ${esc(detail.status)}</div>
-        <div><b>Receipt Date:</b> ${esc(fmtDate(detail.materialReceiptDate))}</div><div><b>Entry Date:</b> ${esc(fmtDate(detail.entryDate))}</div><div><b>Store Entry No:</b> ${esc(detail.storeEntryNo)}</div>
-        <div><b>MRN:</b> ${esc(detail.mrnNo)} (${esc(fmtDate(detail.mrnDate))})</div><div><b>GRN:</b> ${esc(detail.grnNo)}</div><div><b>PO:</b> ${esc(detail.poNo)}</div>
-        <div><b>Gate Entry:</b> ${esc(detail.gateEntryNo)}</div><div><b>Supplier:</b> ${esc(detail.supplierName)}</div><div><b>Bill:</b> ${esc(detail.billNo)} (${esc(fmtDate(detail.billDate))})</div>
-        <div><b>Challan:</b> ${esc(detail.challanNo)} (${esc(fmtDate(detail.challanDate))})</div><div><b>Vehicle:</b> ${esc(detail.vehicleNo)}</div><div><b>Source:</b> ${esc(detail.entrySource)}</div>
-        <div><b>Received By:</b> ${esc(detail.receivedBy)}</div><div><b>Inspected By:</b> ${esc(detail.inspectedBy)}</div><div><b>Department:</b> ${esc(detail.department)}</div>
-      </div>
-      <table><thead><tr><th>#</th><th>Code</th><th>Material</th><th>Category</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Discount</th><th>Tax %</th><th>Tax Amt</th><th>Total</th></tr></thead><tbody>${itemRows}</tbody></table>
-      <p style="text-align:right">Subtotal: ${esc(money(detail.subtotal))} &nbsp; Discount: ${esc(money(detail.discountAmount))} &nbsp; Taxable: ${esc(money(detail.taxableAmount))} &nbsp; Tax: ${esc(money(detail.taxAmount))} &nbsp; Freight: ${esc(money(detail.freightAmount))} &nbsp; <b>Total: ${esc(money(detail.totalAmount))}</b></p>
-      <p><b>Remarks:</b> ${esc(detail.remarks)}</p>
-      <script>window.onload=()=>window.print()</script></body></html>`);
-    w.document.close();
+    
+    const printContent = `
+      <html>
+        <head>
+          <meta charset="UTF-8" />
+          <title>${esc(detail.docNo)}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 20mm 15mm 20mm 15mm;
+            }
+            body {
+              font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+              font-size: 10px;
+              line-height: 1.2;
+              color: #111;
+              background: white;
+              margin: 0;
+              padding: 0;
+            }
+            .container {
+              max-width: 100%;
+              padding: 0;
+            }
+            h1, h2, h3 {
+              font-size: 14px;
+              font-weight: bold;
+              margin: 4px 0;
+              color: #111;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 4px 0;
+              font-size: 10px;
+            }
+            th, td {
+              border: 1px solid #999;
+              padding: 3px 4px;
+              vertical-align: top;
+            }
+            th {
+              background: #eee;
+              font-weight: bold;
+              text-align: left;
+              padding: 4px 4px;
+            }
+            tr:nth-child(even) {
+              background: #f9f9f9;
+            }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .bold { font-weight: bold; }
+            .small { font-size: 9px; }
+            .margin-bottom-12 { margin-bottom: 12px; }
+            .no-print { display: none !important; }
+            @media print {
+              body { margin: 0; padding: 0; }
+              .container { max-width: 100%; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>Daily Material Register</h1>
+            <div style="margin: 8px 0;">
+              <b>Doc No.:</b> ${esc(detail.docNo)} &nbsp; <b>Date:</b> ${esc(fmtDate(detail.materialReceiptDate))}
+              <br/><b>Project:</b> ${esc(detail.projectName)} &nbsp; <b>Warehouse:</b> ${esc(detail.warehouseName)}
+              <br/><b>Status:</b> ${esc(detail.status)}
+            </div>
+            <table>
+              <thead><tr><th>#</th><th>Code</th><th>Material</th><th>Category</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Discount</th><th>Tax %</th><th>Tax Amt</th><th>Total</th></tr></thead>
+              <tbody>${itemRows}</tbody>
+            </table>
+            <p style="text-align:right; margin: 8px 0;">Subtotal: ${esc(money(detail.subtotal))} &nbsp; Discount: ${esc(money(detail.discountAmount))} &nbsp; Taxable: ${esc(money(detail.taxableAmount))} &nbsp; Tax: ${esc(money(detail.taxAmount))} &nbsp; Freight: ${esc(money(detail.freightAmount))} &nbsp; <b>Total: ${esc(money(detail.totalAmount))}</b></p>
+            <p><b>Remarks:</b> ${esc(detail.remarks)}</p>
+          </div>
+        </body>
+      </html>
+    `;
+    
+    // Use PrintWrapper to open native print dialog without new tab
+    // The PrintWrapper iframe will write this content and trigger window.print()
+    // We need to render the PrintWrapper somewhere in the component
+    // For now, set the content and let the onClick handler use it
+    setPrintContent(printContent);
+    setPrintTitle(`DMR Print — ${esc(detail.docNo)}`);
   };
 
   const err = (key: string) => fieldErrors[key]
@@ -650,6 +728,15 @@ export default function DmrRegisterPage() {
               <button onClick={() => exportAs('pdf')} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">
                 <FiPrinter className="w-4 h-4" /> Export PDF
               </button>
+              {detail && (
+                <button onClick={printDetail} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">
+                  <FiPrinter className="w-4 h-4" /> Print
+                </button>
+              )}
+              <PrintWrapper
+                title={printTitle}
+                printContent={printContent}
+              />
             </>
           )}
         </div>
