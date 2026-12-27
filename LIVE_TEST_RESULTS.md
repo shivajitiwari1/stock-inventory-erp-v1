@@ -208,3 +208,53 @@
 | Open /gate-entry | PASS | H1 "Gate Entry", table present, New Gate Entry button |
 | New Gate Entry modal opens | PASS | Fields visible (project/supplier/vehicle/driver/transporter/challan/bill/date/material/remarks) |
 | Create gate entry | PASS | POST /api/gate-entries => 201 {"docNo":"GE-00001","vehicleNo":"GJ01QA1234"...}; GE-00001 visible in list; no server error |
+
+## GRN - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /grn | PASS | H1 "Goods Receipt Notes", table present, New GRN button |
+| New GRN modal opens | PASS | Fields visible (project/supplier/PO/date/bill/challan/vehicle) + Create Draft |
+| Create GRN without line items | PASS (validation) / UX ISSUE | POST /api/grn => 400 {"error":"Provide 1-100 line items"}; modal remained open but no visible error message shown to user (silent API error) |
+
+## RFQ - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /rfq | PASS | H1 "Request for Quotation (RFQ)", table, New RFQ button |
+| New RFQ modal opens | PASS | Modal opened |
+| Create RFQ without items/PR lines | PASS (validation) / UX ISSUE | POST /api/rfqs => 400 {"error":"Provide items or a PR with lines"}; no visible error message captured (same silent-API-error pattern) |
+
+## Reports / Users - Functional Tests (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /reports | PASS | H1 "Inventory Reports"; selects=1; no export/download buttons detected |
+| Open /users | PASS | H1 "User Management"; 6 rows |
+| Add User modal opens | PASS | Fields visible (name/email/role/warehouse/password/confirm) |
+| Create user attempt | NOT CONFIRMED | Filled form and clicked Add User; no POST /api/* captured; name appeared in page text but may be from open form (inconclusive) |
+
+## GRN / Quotations / Contractors - Probes (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| GRN full form probe | BLOCKED (prereq) | After selecting project, PO dropdown showed "Against PO..." with no selectable PO; no line-item inputs/buttons visible; cannot complete GRN without PO/lines. |
+| Quotation create attempt | PASS (validation) / BLOCKED (prereq) | Modal opened; POST /api/quotations => 400 {"error":"Provide 1-100 line items"}; needs RFQ/items context. |
+| Contractor create attempt | NOT CONFIRMED | Add Contractor modal opened (many fields, mostly no placeholders). Fill attempt did not trigger POST /api/*; likely client-side validation; not saved. |
+
+## Work Orders - Probe (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /work-orders | PASS | H1 "Work Orders & Contractor Bills", New Work Order button |
+| New Work Order modal opens | PASS | Fields visible (date/project/contractor/description/UOM/qty/rate, Add line) |
+| Create work order attempt | NOT CONFIRMED | Filled description/qty/rate and selected dropdowns generically; no POST /api/* captured; no success/error visible |
+
+## DMR Mapping - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /dmr/mapping | PASS | H1 "MRN / GRN Mapping", 3 rows, filters/selects present |
+| Export page CSV | PASS | Download captured: dmr-mrn-mapping.csv |
+| Table columns | PASS | Headers: Legacy MRN, Supplier, Date, Lines, Qty, Bill amount, MRN match, System MRN, GRN |
+
+## Stock Issues (MIS) - Functional Test (Live, 2026-12-27)
+| Test | Result | Evidence |
+|---|---|---|
+| Open /stock-issues | PASS | H1 "Material Issues (MIS)", 6 rows, Issue Material/Previous/Next |
+| Issue Material modal opens | PASS | Modal opened; fields/selects/date/qty present; Post Material Issue button |
+| Post with insufficient stock | PASS (validation) | POST /api/stock-issues => 409 {"error":"Insufficient stock: available 0, requested 1"}; no server error |

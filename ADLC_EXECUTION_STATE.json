@@ -1,9 +1,9 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-27T01:00:00Z",
+  "last_updated": "2026-12-27T03:45:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Sequential live testing continued. Gate Entry: created GE-00001 via live UI (POST /api/gate-entries 201). PR-00010 also created earlier. Products/Suppliers created. Warehouse create blocked by plan limit (409) with silent UI on deployed build (local fix exists). SI/DMR partial. Many modules remain for deep CRUD/workflow coverage.",
+  "summary": "Stock Issues deep check: modal opens and insufficient-stock validation enforced (POST /api/stock-issues 409). DMR mapping export CSV PASS. Cumulative coverage still partial; 62-module deep coverage and 4 workflows incomplete.",
   "verified": [
     {
       "task": "TypeScript check",
@@ -129,6 +129,46 @@
       "task": "Gate Entry create (live UI)",
       "status": "PASS",
       "evidence": "POST /api/gate-entries 201 returned GE-00001; visible in list; no server error"
+    },
+    {
+      "task": "GRN validation (live)",
+      "status": "PASS(validation)/UX ISSUE",
+      "evidence": "POST /api/grn 400 'Provide 1-100 line items'; modal stayed open; no visible error message shown"
+    },
+    {
+      "task": "RFQ validation (live)",
+      "status": "PASS(validation)/UX OBSERVATION",
+      "evidence": "POST /api/rfqs 400 'Provide items or a PR with lines'; no visible error captured"
+    },
+    {
+      "task": "Reports page load (live)",
+      "status": "PASS",
+      "evidence": "H1 Inventory Reports loaded; no export buttons detected"
+    },
+    {
+      "task": "Users page load/modal (live)",
+      "status": "PASS",
+      "evidence": "H1 User Management, 6 rows; Add User modal opened with expected fields"
+    },
+    {
+      "task": "Quotation validation probe (live)",
+      "status": "PASS(validation)/BLOCKED(prereq)",
+      "evidence": "POST /api/quotations 400 'Provide 1-100 line items'"
+    },
+    {
+      "task": "GRN prerequisite probe (live)",
+      "status": "BLOCKED",
+      "evidence": "No selectable PO options; no line item inputs visible without PO/lines"
+    },
+    {
+      "task": "DMR mapping export CSV (live)",
+      "status": "PASS",
+      "evidence": "Export page CSV downloaded as dmr-mrn-mapping.csv; table headers verified"
+    },
+    {
+      "task": "Stock Issues insufficient-stock validation (live)",
+      "status": "PASS",
+      "evidence": "POST /api/stock-issues 409 'Insufficient stock: available 0, requested 1'"
     }
   ],
   "blocked": [
@@ -170,9 +210,9 @@
     }
   ],
   "next_tasks": [
-    "Continue deep CRUD for GRN, RFQ, Quotations, Inventory, Stock Issues, Material Return, Work Orders, Payables, Contractors, Labour Billing, Reports, Users, Notifications, DMR mapping",
-    "Remaining SI executable checks (print/export confirmation, attachment preview/delete)",
-    "End-to-end workflows where data/permissions allow",
+    "Continue module-by-module deep CRUD with correct form-specific selectors",
+    "Complete remaining SI executable checks (print/export confirmation, attachment preview/delete)",
+    "Run end-to-end workflows when prerequisites exist",
     "Keep blocked items blocked with evidence"
   ]
 }

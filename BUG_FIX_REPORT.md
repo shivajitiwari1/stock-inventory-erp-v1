@@ -104,3 +104,10 @@ All bug fix documentation is preserved in:
 - **Fix status:** Local code appears correct; **deployment required** to confirm on live. No business-rule weakening.
 - **Regression test:** Not added (UI behavior; needs deployed/live e2e). 
 - **Status:** OPEN ON LIVE / FIX PRESENT LOCALLY (pending deploy verification).
+
+## GRN-SILENT-VALIDATION (2026-12-27) - LIVE OBSERVATION (needs visual confirm)
+- **Symptom (live):** Creating GRN without line items returns API 400 but UI shows no visible error message.
+- **Evidence (live, Playwright):** POST /api/grn => 400 {"error":"Provide 1-100 line items"}; modal remained open; no error text captured.
+- **Impact:** User gets no feedback on why save failed.
+- **Local source:** `app/grn/page.tsx` sets `setMessage(data.error ?? 'Create failed')` on non-ok response (handler appears correct).
+- **Status:** NEEDS VISUAL CONFIRMATION (message may render outside captured selectors); not confirmed as code bug.
