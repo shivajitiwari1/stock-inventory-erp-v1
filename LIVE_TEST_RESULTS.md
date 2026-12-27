@@ -1,4 +1,4 @@
-# Live Website Test Results (2026-12-26)
+﻿# Live Website Test Results (2026-12-26)
 
 ## Test Environment
 - **URL**: https://stock-inventory-erp-v1.vercel.app
@@ -56,7 +56,7 @@
 
 ## Print Fix Verification (live)
 - Reloaded /dmr 3 times
-- `window.print` was NOT called (printCalled: false) ✅
+- `window.print` was NOT called (printCalled: false) âœ…
 - No automatic print dialog on page refresh
 
 ## Access Denied Verification (live)
@@ -75,7 +75,7 @@
 | Open /supplier-invoices | PASS | Page loaded, H1 "Supplier Invoices", table 1, 8 rows initially |
 | New Invoice modal opens | PASS | Clicked "New Invoice" -> modal "New Supplier Invoice" visible |
 | Validation: empty submit | PASS | Errors shown: "Select a supplier", "Add at least one line" |
-| Create invoice (draft) | PASS | Selected supplier + product, qty 1, rate 100; clicked Create Invoice; message "Created SI-00021 · total ₹100"; modal closed |
+| Create invoice (draft) | PASS | Selected supplier + product, qty 1, rate 100; clicked Create Invoice; message "Created SI-00021 Â· total â‚¹100"; modal closed |
 | Persistence after create | PASS | Reloaded list: 9 rows; SI-00021 present |
 | Filter by status DRAFT | PASS | 5 rows shown; SI-00021 present |
 | Search by invoice number | PASS | Search "SI-00021" -> 1 row shown |
@@ -187,7 +187,7 @@
 | Create product | PASS | Created "QA Auto Product 20261226" (qty/rate/hsn filled, selects chosen); saved; name visible on list; no server error |
 
 ## Warehouses - Note
-- Create attempt did not persist (see earlier entry) — needs investigation (possible missing required field/validation).
+- Create attempt did not persist (see earlier entry) â€” needs investigation (possible missing required field/validation).
 
 ## Warehouses - Root Cause (Live, 2026-12-27)
 | Test | Result | Evidence |
@@ -259,14 +259,14 @@
 | Issue Material modal opens | PASS | Modal opened; fields/selects/date/qty present; Post Material Issue button |
 | Post with insufficient stock | PASS (validation) | POST /api/stock-issues => 409 {"error":"Insufficient stock: available 0, requested 1"}; no server error |
 
-## Supplier Invoices — Deep Live Lifecycle Suite (Live, 2026-12-27, deployed Vercel build observed)
+## Supplier Invoices â€” Deep Live Lifecycle Suite (Live, 2026-12-27, deployed Vercel build observed)
 Environment: Playwright headless Chromium desktop 1440x900 + mobile 390x844; live company admin account; synthetic records only; no payment performed. Created synthetic draft **SI-00022** / supplier bill `QA-LIVE-DRAFT-1798349009333` and submitted it; no existing/real customer records modified.
 
 | Test | Result | Evidence |
 |---|---|---|
 | List, status counters, filters load | PASS | H1 "Supplier Invoices"; counters Total 9, Draft 4, Submitted 2, Approved 1, Paid 1; rows rendered; project filter options All projects / Main Project |
 | Create modal fields incl classification & GST/terms | PASS | 13 labelled fields present: Supplier, Supplier Invoice Number, Remarks, Invoice Date, Payment Due Date, Linked GRN, Linked Purchase Order, GST Slab, Payment Terms, Project, Department, Work Location, Cost Centre; line item grid present; Invoice Attachment disabled until GRN linked (disabled=true) |
-| GST preview calculation 2 × ₹100 @18% | PASS | Preview: Subtotal ₹200, GST ₹36, Total ₹236 |
+| GST preview calculation 2 Ã— â‚¹100 @18% | PASS | Preview: Subtotal â‚¹200, GST â‚¹36, Total â‚¹236 |
 | Positive GST blocked when tax location unresolved (fail-closed) | PASS | POST /api/supplier-invoices => 400 `GST cannot be calculated: configure valid supplier and company GSTIN/state (place of supply), then create this invoice again. No invoice was saved.`; visible alert in active modal; modal stays open; no record created (search returned "No supplier invoices yet") |
 | Positive GST persistence (CGST/SGST/IGST snapshots) | BLOCKED (prerequisite) | Live company row has company GSTIN/state null and test supplier state/GSTIN incomplete; API correctly rejects positive-GST new invoices. Legacy SI-00020 (created before fix) still has unresolved snapshot; Submit disabled with "Correct unresolved GST before submission" and match blocker GST_UNRESOLVED displayed. Requires company/supplier tax master data configured before positive test |
 | Duplicate supplier bill number | PASS | Reusing QA-UAT-SI-20261226-RETEST-GST => 409 `Invoice number ... is already used by SI-00020`; error shown in modal |
@@ -275,7 +275,7 @@ Environment: Playwright headless Chromium desktop 1440x900 + mobile 390x844; liv
 | Cancel create modal | PASS | Modal closes, no record created |
 | Stale modal state after Cancel/reopen | CONFIRMED BUG (live) | After Cancel from a failed due-date test, reopening New Invoice retained previous field values and the old due-date error alert; fixed locally in `openCreate` reset (pending deploy verify) |
 | Create valid draft SI-00022 with classification/payment terms | PASS | POST 201 => docNo SI-00022, subtotal 150, tax 0, total 150, dueDate 2027-01-11; detail auto-opened |
-| Persistence: classification, remarks, payment-term derived due date | PASS (API) | GET detail: projectId prj_…2pj0nc, departmentId dep_…tavvge, workLocationId wor_…85hfjx, costCentreId cos_…cgxkh6, paymentTermsId pay_…4ja7xn, remarks saved, totalAmount 150, taxAmount 0, paymentTermSnapshot dueDate 2027-01-11 |
+| Persistence: classification, remarks, payment-term derived due date | PASS (API) | GET detail: projectId prj_â€¦2pj0nc, departmentId dep_â€¦tavvge, workLocationId wor_â€¦85hfjx, costCentreId cos_â€¦cgxkh6, paymentTermsId pay_â€¦4ja7xn, remarks saved, totalAmount 150, taxAmount 0, paymentTermSnapshot dueDate 2027-01-11 |
 | Detail displays saved classification & remarks | FAIL (UI gap, live) | Detail modal text did not show Main Project, department civil, work location, cost centre, or invoice remarks; fixed locally by adding Classification & Remarks panel (pending deploy verify) |
 | Draft detail controls: Submit | PASS | Submit button enabled (title "Submit invoice") since no unresolved GST; buttons visible: Submit, Upload File, Capture Photo |
 | Draft edit / cancel / print / export | FAIL (missing features, live) | No Edit, Cancel Draft, Print, or Export controls/actions exist for draft invoices; matches prior UAT acceptance gap for edit/correct controls. Not implemented without approved feature scope; recorded as open acceptance gap |
@@ -286,23 +286,25 @@ Environment: Playwright headless Chromium desktop 1440x900 + mobile 390x844; liv
 | Attachment download | PASS (content) / OBSERVATION | Download captured; file content 68 bytes matches uploaded 68-byte PNG. Suggested filename was prefixed with storage hash: `3f79f30e358dbd5c-qa-si-live-1798349009333.png` instead of original name; fixed locally via original fileName Content-Disposition (pending deploy verify) |
 | Attachment delete with confirmation | PASS | Confirmation modal shown; DELETE /api/documents => 200; Supporting Documents (0); card removed |
 | Camera capture intake | PASS (simulated) / PARTIAL | Input has `capture="environment"`; selecting synthetic image added "Captured photo preview (1)" with Confirm Upload/Discard; Discard cleared it. Real hardware camera capture unavailable in headless Chromium |
-| Draft → Submitted | PASS | POST detail action submit => 200 {"status":"SUBMITTED"}; header badge SUBMITTED |
+| Draft â†’ Submitted | PASS | POST detail action submit => 200 {"status":"SUBMITTED"}; header badge SUBMITTED |
 | Maker-checker self-approval guard | PASS | Detail after submit shows "Awaiting another approver - self-approval is not allowed"; Approve/Reject buttons absent for creator |
 | Attachment editing locked after submit | PASS | Upload File button absent after submission |
-| Persistence after reload/search | PASS | Reload + search SI-00022 returned row: Main Project, 1 item, ₹150, SUBMITTED |
+| Persistence after reload/search | PASS | Reload + search SI-00022 returned row: Main Project, 1 item, â‚¹150, SUBMITTED |
 | Legacy approved invoice payment block | PASS | SI-00005 (APPROVED, matching failed): Mark paid disabled, Payment reference input disabled, alert "Payment blocked: PO/GRN/invoice matching or tax validation failed." |
 | PO-GRN linkage and zero remaining billable | PASS | Selecting GRN-00017 auto-selected PO-00017 (RECEIVED) and showed "0 billable product(s) remaining." |
 | Over-billing protection | PASS | Manual line qty 1 for product on fully invoiced GRN => 409 `Invoice qty 1 exceeds remaining billable qty 0 for product ...`; record not created |
 | Project filter | PASS (within single project) / PARTIAL | Filtering Main Project shows SI-00022; only Main Project exists in test company, so exclusion against a second project and cross-company tenant test not executable live |
 | Light/Dark theme toggle | PASS | Default dark (`html.dark` true); toggle switched to light and SI table rendered; toggled back |
-| Mobile 390×844 list + create modal | PASS | H1 Supplier Invoices; no page horizontal overflow (scrollWidth 390 = innerWidth 390); Create modal fits (x=15, width=360); Create Invoice visible |
-| Mobile 390×844 detail | PASS | SI-00022 detail opens and fits viewport (x=8, width=375, height=760) |
-| Approve/reject → payable creation → synthetic payment tracking | BLOCKED (prerequisite/role) | Maker-checker forbids self-approval; no second approver credential available; no posted GRN with remaining billable quantity eligible for a matched positive invoice; positive GST also blocked by missing tax location. Not attempted to avoid unsafe/real payment |
+| Mobile 390Ã—844 list + create modal | PASS | H1 Supplier Invoices; no page horizontal overflow (scrollWidth 390 = innerWidth 390); Create modal fits (x=15, width=360); Create Invoice visible |
+| Mobile 390Ã—844 detail | PASS | SI-00022 detail opens and fits viewport (x=8, width=375, height=760) |
+| Approve/reject â†’ payable creation â†’ synthetic payment tracking | BLOCKED (prerequisite/role) | Maker-checker forbids self-approval; no second approver credential available; no posted GRN with remaining billable quantity eligible for a matched positive invoice; positive GST also blocked by missing tax location. Not attempted to avoid unsafe/real payment |
 | Console / runtime errors | PASS | Only expected browser console "Failed to load resource" for deliberate 400/409 validation probes; 0 page errors |
 
-### Local fixes implemented after this live evidence (pending commit, build and deploy verification)
-1. `app/supplier-invoices/page.tsx`: reset create-modal form, lines, attachment, GRN lines and validation errors each time New Invoice opens (fixes stale values/errors after Cancel/reopen); added `role="alert"` to line validation errors.
-2. `app/supplier-invoices/page.tsx`: detail now displays persisted Project, Department, Work Location, Cost Centre and Remarks.
-3. `app/api/files/[...path]/route.ts`: for transaction documents, download Content-Disposition uses saved original `fileName` instead of storage-key basename (keeps company-scoped ownership checks unchanged).
+### Deployed verification (commit 8d03cc8, Vercel status success 2026-12-27T05:30:18Z, live Playwright retest PASS)
+1. `app/supplier-invoices/page.tsx`: reset create-modal form, lines, attachment, GRN lines and validation errors each time New Invoice opens (fixes stale values/errors after Cancel/reopen); added `role="alert"` to line validation errors. VERIFIED LIVE: reopened modal after due-date validation error => supplier/invoiceNo/remarks/due/product all empty, 0 alerts, stale error absent.
+2. `app/supplier-invoices/page.tsx`: detail now displays persisted Project, Department, Work Location, Cost Centre and Remarks. VERIFIED LIVE on new synthetic SI-00023: Project, Department (civil), Work Location, Cost Centre and remarks all rendered.
+3. `app/api/files/[...path]/route.ts`: for transaction documents, download Content-Disposition uses saved original `fileName` instead of storage-key basename (keeps company-scoped ownership checks unchanged). VERIFIED LIVE: uploaded qa-retest-attach PNG on SI-00023, downloaded suggested filename equals original name and 68-byte content; delete cleanup PASS.
+4. `app/warehouses/page.tsx` (already in merged origin main): Warehouse create plan-limit error VERIFIED LIVE after deployment: POST /api/warehouses => 409 "Plan limit reached", modal stayed open and displayed the error banner (no silent close).
 4. `tests/unit/supplier-invoice-ui-regression.test.mjs`: 3 new regression tests; `tests/unit/live-qa-regressions.test.mjs`: loader resolves relative TS imports for `lib/supplierInvoiceMatch.ts`. Unit suite now 134/134 PASS; `npx tsc --noEmit` exit 0.
+
 
