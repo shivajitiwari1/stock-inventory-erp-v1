@@ -5,7 +5,8 @@ import GstSlabSelect from '@/components/GstSlabSelect';
 import { useAuth } from '@/components/AuthContext';
 import { isDmrMaker } from '@/lib/dmrApproval';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createDmrWithAttachments, DmrSaveError, type SavedDmrDraft } from '@/lib/dmrAttachmentSave';
 import { printHtmlDocument } from '@/lib/printDocument';
 import { isDmrExcelImportEnabled } from '@/lib/dmrImportAccess';
 import {
@@ -181,6 +182,9 @@ export default function DmrRegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const [savedDraft, setSavedDraft] = useState<SavedDmrDraft | null>(null);
+  const [creationUncertain, setCreationUncertain] = useState(false);
 
   /* Imported history */
   const [importedRows, setImportedRows] = useState<ImportedRow[]>([]);
@@ -282,6 +286,8 @@ export default function DmrRegisterPage() {
   /* ── Form helpers ─────────────────────────────────────────────────────── */
 
   const openCreate = () => {
+    setSavedDraft(null);
+    setCreationUncertain(false);
     setEditingId(null);
     const f = emptyForm();
     if (projects.length === 1) f.projectId = String(projects[0].id);
@@ -299,6 +305,8 @@ export default function DmrRegisterPage() {
     const res = await fetch(`/api/dmr/entries/${id}`);
     if (!res.ok) { setError('Could not open this entry for editing.'); return; }
     const d: DmrDetail = await res.json();
+    setSavedDraft(null);
+    setCreationUncertain(false);
     setEditingId(id);
     setForm({
       projectId: String(d.projectId ?? ''), warehouseId: String(d.warehouseId ?? ''),
@@ -499,46 +507,65 @@ export default function DmrRegisterPage() {
     })),
   });
 
+  const closeForm = () => {
+    if (saveLock.current || docUploading) return;
+    if (savedDraft && pendingFiles.length && !window.confirm('The DMR draft is already saved. Close and discard only the remaining local files?')) return;
+    if (savedDraft || creationUncertain) {
+      setNotice(savedDraft ? 'DMR ' + savedDraft.docNo + ' remains saved. Reopen it to check attachments and status.' : 'Create result unknown. Verify the register before creating another DMR.');
+      void fetchEntries();
+    }
+    setShowForm(false);
+  };
+
   const saveForm = async (submit: boolean) => {
+    if (saveLock.current || creationUncertain || docUploading) return;
+    saveLock.current = true;
     setSaving(true);
     setFormError('');
     setFieldErrors({});
+    let saved = savedDraft;
     try {
       const payload = buildPayload();
-      const res = editingId
-        ? await fetch(`/api/dmr/entries/${editingId}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-        : await fetch('/api/dmr/entries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, submit }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (data.fieldErrors) setFieldErrors(data.fieldErrors);
-        throw new Error(data.error || 'Save failed');
-      }
-      const savedId = editingId || data.id;
-
-      // Upload locally-queued attachments only after the record exists.
-      if (pendingFiles.length && savedId) {
-        for (const file of pendingFiles) {
-          const fd = new FormData();
-          fd.append('entityType', 'dmr');
-          fd.append('entityId', savedId);
-          fd.append('category', docCategory);
-          fd.append('file', file);
-          const up = await fetch('/api/documents', { method: 'POST', body: fd });
-          if (!up.ok) {
-            const ud = await up.json().catch(() => ({}));
-            throw new Error(ud.error || `Attachment upload failed for ${file.name}`);
-          }
+      let savedId: string;
+      let notice: string;
+      if (editingId) {
+        const res = await fetch(`/api/dmr/entries/${editingId}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (data.fieldErrors) setFieldErrors(data.fieldErrors);
+          throw new Error(data.error || 'Save failed');
         }
+        savedId = editingId;
+        notice = 'DMR entry updated.';
+      } else {
+        const result = await createDmrWithAttachments({
+          payload, submit, files: pendingFiles, category: docCategory,
+          canEdit: canDo('dmr', 'edit'), existingDraft: saved,
+          onSavedDraft: (draft) => { saved = draft; setSavedDraft(draft); },
+          onUploaded: (file) => setPendingFiles((remaining) => {
+            const index = remaining.indexOf(file);
+            return index < 0 ? remaining : remaining.filter((_, i) => i !== index);
+          }),
+        });
+        savedId = result.id;
+        notice = 'DMR entry ' + result.docNo + (result.status === 'SUBMITTED' ? ' submitted.' : ' saved as draft.');
       }
       setPendingFiles([]);
+      setSavedDraft(null);
       setShowForm(false);
-      setNotice(editingId ? 'DMR entry updated.' : `DMR entry ${data.docNo ?? ''} created.`);
+      setNotice(notice);
       setPage(1);
       await fetchEntries();
-      if (savedId) await loadDetail(savedId);
+      await loadDetail(savedId);
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Save failed');
+      if (e instanceof DmrSaveError) {
+        if (e.fieldErrors) setFieldErrors(e.fieldErrors);
+        if (e.creationUncertain) setCreationUncertain(true);
+      }
+      const message = e instanceof Error ? e.message : 'Save failed';
+      setFormError(saved ? 'DMR ' + saved.docNo + ' was already saved. ' + message + ' Retry only the remaining files or close and reopen the record.' : message);
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
@@ -932,19 +959,21 @@ export default function DmrRegisterPage() {
 
       {/* ── Create / Edit form ─────────────────────────────────────────── */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4 lg:pl-80 overflow-y-auto" onClick={() => !saving && setShowForm(false)}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4 lg:pl-80 overflow-y-auto" onClick={closeForm}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800 rounded-t-2xl z-10">
               <div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">{editingId ? 'Edit DMR Entry' : 'New DMR Entry'}</h2>
+                <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">{savedDraft ? 'Finish DMR ' + savedDraft.docNo : editingId ? 'Edit DMR Entry' : 'New DMR Entry'}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Manual entry — no Excel import required. Stock is not posted from DMR.</p>
               </div>
-              <button onClick={() => !saving && setShowForm(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button onClick={closeForm} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
 
             <div className="p-6 space-y-6">
               {formError && <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-400/25 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{formError}</div>}
 
+              {savedDraft && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Draft {savedDraft.docNo} already exists. Retry only the remaining attachments; record fields are locked in this form.</p>}
+              <fieldset disabled={saving || !!savedDraft || creationUncertain} className="min-w-0 space-y-6 border-0 p-0">
               <section>
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-3">Project and Location</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1202,6 +1231,7 @@ export default function DmrRegisterPage() {
                 </div>
               </section>
 
+              </fieldset>
               <section>
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-2">Supporting Documents</h3>
                 {editingId ? (
@@ -1225,17 +1255,17 @@ export default function DmrRegisterPage() {
                   </>
                 ) : (
                   <div>
-                    <p className="text-[11px] text-gray-400 mb-2">Files are queued locally and uploaded to this record right after it is saved. Cancelling discards them.</p>
+                    <p className="text-[11px] text-gray-400 mb-2">{savedDraft ? 'Only files not confirmed attached are listed here.' : 'Files are queued locally and uploaded to this record after the draft is saved.'}</p>
                     <div className="flex flex-wrap gap-2">
                       <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white cursor-pointer">
                         <FiUpload className="w-3.5 h-3.5" /> Upload File
                         <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden"
-                          onChange={queuePendingFiles} />
+                          disabled={saving || creationUncertain || !canDo('dmr', 'edit')} onChange={queuePendingFiles} />
                       </label>
                       <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white cursor-pointer">
                         Capture Photo
                         <input type="file" accept="image/*" capture="environment" className="hidden"
-                          onChange={queuePendingFiles} />
+                          disabled={saving || creationUncertain || !canDo('dmr', 'edit')} onChange={queuePendingFiles} />
                       </label>
                     </div>
                     {pendingFiles.length > 0 && (
@@ -1243,7 +1273,7 @@ export default function DmrRegisterPage() {
                         {pendingFiles.map((f, i) => (
                           <li key={`${f.name}-${i}`} className="text-[11px] text-gray-600 dark:text-slate-300 flex items-center justify-between gap-2 max-w-md">
                             <span className="truncate">{f.name}</span>
-                            <button type="button" onClick={() => setPendingFiles(pendingFiles.filter((_, x) => x !== i))} className="text-red-500">Remove</button>
+                            <button type="button" disabled={saving || creationUncertain} onClick={() => setPendingFiles(pendingFiles.filter((_, x) => x !== i))} className="text-red-500">Remove</button>
                           </li>
                         ))}
                       </ul>
@@ -1253,16 +1283,16 @@ export default function DmrRegisterPage() {
               </section>
 
               <div className="flex flex-wrap gap-3 pt-2 sticky bottom-0 bg-white dark:bg-slate-800 pb-2">
-                <button disabled={saving} onClick={() => void saveForm(false)} className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
-                  {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Draft'}
+                <button disabled={saving || docUploading || creationUncertain} onClick={() => void saveForm(false)} className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                  {saving ? 'Saving...' : savedDraft ? 'Finish as Draft' : editingId ? 'Save Changes' : 'Save Draft'}
                 </button>
                 {!editingId && (
-                  <button disabled={saving} onClick={() => void saveForm(true)} className="px-5 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
-                    Save &amp; Submit
+                  <button disabled={saving || creationUncertain || (!!savedDraft && !canDo('dmr', 'edit'))} onClick={() => void saveForm(true)} className="px-5 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
+                    {savedDraft ? 'Finish & Submit' : 'Save & Submit'}
                   </button>
                 )}
-                <button disabled={saving} onClick={() => setShowForm(false)} className="px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 text-sm font-semibold border border-gray-200 dark:border-slate-600">
-                  Cancel
+                <button disabled={saving || docUploading} onClick={closeForm} className="px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 text-sm font-semibold border border-gray-200 dark:border-slate-600">
+                  {savedDraft || creationUncertain ? 'Close' : 'Cancel'}
                 </button>
               </div>
             </div>

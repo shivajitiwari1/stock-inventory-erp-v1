@@ -37,6 +37,11 @@ async function runPOST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     const body = await request.json();
+    // Manual payables must never impersonate a workflow-generated obligation.
+    // System-generated links are written only by their source approval flow.
+    if ((body.sourceType != null && body.sourceType !== 'MANUAL') || (body.sourceId != null && body.sourceId !== '')) {
+      return NextResponse.json({ error: 'Source-linked payables must be created by their source approval workflow.' }, { status: 400 });
+    }
     const partyName = String(body.partyName ?? '').trim();
     const billDate = String(body.billDate ?? '').slice(0, 10);
     if (!partyName) return NextResponse.json({ error: 'Party name is required' }, { status: 400 });
@@ -77,7 +82,7 @@ async function runPOST(request: NextRequest) {
                                billDate, billAmount, taxAmount, retentionAmount, advanceRecovery, deductions, approvedAmount, netPayable, paidAmount,
                                dueDate, scheduledDate, paymentTermId, paymentTermSnapshot, approvalStatus, holdFlag, cancelledFlag, notes, createdBy, createdAt, updatedAt)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, 'PENDING', 0, 0, ?, ?, ?, ?)`,
-        [id, user.companyId, String(body.sourceType ?? 'MANUAL'), body.sourceId ?? null, body.sourceNo ?? null,
+        [id, user.companyId, 'MANUAL', null, body.sourceNo ?? null,
          String(body.partyType ?? 'SUPPLIER'), body.partyId ?? null, partyName, body.projectId ?? null, body.departmentId ?? null,
          billDate, Number(body.billAmount ?? 0), Number(body.taxAmount ?? 0), Number(body.retentionAmount ?? 0),
          Number(body.advanceRecovery ?? 0), Number(body.deductions ?? 0), body.approvedAmount != null && body.approvedAmount !== '' ? Number(body.approvedAmount) : null,

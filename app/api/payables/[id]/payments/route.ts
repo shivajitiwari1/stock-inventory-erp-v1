@@ -5,6 +5,8 @@ import { RowDataPacket } from '@/lib/sql-types';
 import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
 import { applyPayment } from '@/lib/accountsPayable';
+import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
+import { invoicePaymentBlockReason, invoicePayableLinkBlockReason } from '@/lib/supplierInvoiceControls';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -20,12 +22,42 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     const mode = ['BANK', 'CASH', 'UPI', 'CHEQUE', 'NEFT', 'RTGS'].includes(String(body.mode)) ? String(body.mode) : 'BANK';
 
     const result = await withTransaction(async (conn) => {
+      // Discover the immutable source identity before taking locks. For an
+      // invoice-backed payable use the same lock order as invoice mark-paid:
+      // invoice -> GRN -> payable. Recheck identity under the final row lock.
+      const [sourceRows] = await conn.query<RowDataPacket[]>(
+        'SELECT sourceType, sourceId FROM payables WHERE id = ? AND companyId = ?', [id, user.companyId]
+      );
+      const source = sourceRows[0];
+      if (!source) throw Object.assign(new Error('Payable not found'), { status: 404 });
+      let invoice: Record<string, unknown> | undefined;
+      if (source.sourceType === 'SUPPLIER_INVOICE') {
+        if (!source.sourceId) throw Object.assign(new Error('Linked supplier invoice is missing'), { status: 409 });
+        const [invoices] = await conn.query<RowDataPacket[]>(
+          'SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE', [source.sourceId, user.companyId]
+        );
+        invoice = invoices[0] as Record<string, unknown> | undefined;
+        if (!invoice || invoice.status !== 'APPROVED') throw Object.assign(new Error('Linked supplier invoice must be approved'), { status: 409 });
+        if (invoice.grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [invoice.grnId, user.companyId]);
+        }
+      }
       const [rows] = await conn.query<RowDataPacket[]>(
         'SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus, sourceType, sourceId FROM payables WHERE id = ? AND companyId = ? FOR UPDATE',
         [id, user.companyId]
       );
       const bill = rows[0];
       if (!bill) throw Object.assign(new Error('Payable not found'), { status: 404 });
+      if (bill.sourceType !== source.sourceType || (bill.sourceId ?? null) !== (source.sourceId ?? null)) {
+        throw Object.assign(new Error('Payable source changed; retry after verifying the source.'), { status: 409 });
+      }
+      if (bill.sourceType === 'SUPPLIER_INVOICE') {
+        const linkError = invoicePayableLinkBlockReason(invoice, bill);
+        if (linkError) throw Object.assign(new Error(linkError), { status: 409 });
+        const match = await computeInvoiceMatch(conn, user.companyId, String(bill.sourceId));
+        const reason = invoicePaymentBlockReason(match.ok, bill);
+        if (reason) throw Object.assign(new Error(reason), { status: 409 });
+      }
       if (String(bill.approvalStatus ?? '') !== 'APPROVED') throw Object.assign(new Error('Only approved bills can be paid'), { status: 409 });
       let applied: { paidAmount: string; outstanding: string };
       try {
