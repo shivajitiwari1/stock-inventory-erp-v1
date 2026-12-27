@@ -73,13 +73,17 @@ export function netPayableOf(input: {
 
 /** Validates a (partial) payment and returns the new paid amount. */
 export function applyPayment(p: Pick<PayableAmounts, 'netPayable' | 'paidAmount'> & { holdFlag?: unknown; cancelledFlag?: unknown }, amount: number | string): { paidAmount: string; outstanding: string } {
-  if (statusOf(p) === 'CANCELLED') throw new Error('Cannot pay a cancelled bill');
+  if (Number(p.cancelledFlag ?? 0) !== 0) throw new Error('Cannot pay a cancelled bill');
+  if (Number(p.holdFlag ?? 0) !== 0) throw new Error('Cannot pay a bill on hold');
+  const net = toPaise(p.netPayable);
+  const previouslyPaid = toPaise(p.paidAmount);
+  if (net < BigInt(0) || previouslyPaid < BigInt(0) || previouslyPaid > net) throw new Error('Payable amounts are invalid');
   const amt = toPaise(amount);
   if (amt <= BigInt(0)) throw new Error('Payment amount must be positive');
-  const outstanding = toPaise(p.netPayable) - toPaise(p.paidAmount);
+  const outstanding = net - previouslyPaid;
   if (amt > outstanding) throw new Error(`Payment exceeds outstanding (${formatPaise(outstanding)})`);
-  const paid = toPaise(p.paidAmount) + amt;
-  return { paidAmount: formatPaise(paid), outstanding: formatPaise(toPaise(p.netPayable) - paid) };
+  const paid = previouslyPaid + amt;
+  return { paidAmount: formatPaise(paid), outstanding: formatPaise(net - paid) };
 }
 
 export type AgingBucket = 'CURRENT' | '1-30' | '31-60' | '61-90' | '90+';

@@ -6,7 +6,8 @@ import { d1Query, d1Run, getPool, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
-import { invoicePaymentBlockReason, unresolvedInvoiceTax } from '@/lib/supplierInvoiceControls';
+import { invoicePaymentBlockReason, invoicePayableLinkBlockReason, unresolvedInvoiceTax } from '@/lib/supplierInvoiceControls';
+import { applyPayment, outstandingOf } from '@/lib/accountsPayable';
 import { finalizeSupplierInvoiceApproval } from '@/lib/supplierInvoiceApproval';
 import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 
@@ -32,7 +33,7 @@ async function runGET(request: NextRequest, context: RouteContext) {
         "SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1",
         [user.companyId, id]
       );
-      paymentBlockReason = invoicePaymentBlockReason(matchResult.ok, payable);
+      paymentBlockReason = invoicePayableLinkBlockReason(header, payable) ?? invoicePaymentBlockReason(matchResult.ok, payable);
     }
     return NextResponse.json({ ...header, items, matchResult, paymentBlockReason });
   } catch (err) {
@@ -178,24 +179,26 @@ async function runPOST(request: NextRequest, context: RouteContext) {
           [user.companyId, id]
         );
         const payable = pRows[0] as Record<string, unknown> | undefined;
-        const blockReason = invoicePaymentBlockReason(match.ok, payable);
+        const blockReason = invoicePayableLinkBlockReason(doc, payable) ?? invoicePaymentBlockReason(match.ok, payable);
         if (blockReason || !payable) throw Object.assign(new Error(blockReason ?? 'Linked payable is missing'), { status: 409 });
-        if (payable) {
-          if (String(payable.approvalStatus ?? '') !== 'APPROVED') throw Object.assign(new Error('Linked payable must be approved before payment'), { status: 409 });
-          const net = Number(payable.netPayable ?? 0);
-          const paid = Number(payable.paidAmount ?? 0);
-          const outstanding = Math.max(0, +(net - paid).toFixed(2));
-          if (outstanding > 0) {
-            const paymentId = `pp_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
-            const nowIso = new Date().toISOString();
-            await conn.query(
-              `INSERT INTO payable_payments (id, companyId, payableId, amount, mode, reference, paidOn, notes, createdBy, createdAt)
-               VALUES (?, ?, ?, ?, 'BANK', ?, ?, ?, ?, ?)`,
-              [paymentId, user.companyId, String(payable.id), outstanding, paymentRef, nowIso.slice(0,10), 'Auto-synced from supplier invoice mark-paid', user.id, nowIso]
-            );
-            await conn.query('UPDATE payables SET paidAmount = ?, updatedAt = ? WHERE id = ? AND companyId = ?', [net, nowIso, String(payable.id), user.companyId]);
-          }
+        // Same paise-precision arithmetic as the Accounts Payable endpoint.
+        const amounts = { netPayable: payable.netPayable as string | number, paidAmount: payable.paidAmount as string | number, holdFlag: payable.holdFlag, cancelledFlag: payable.cancelledFlag };
+        let outstanding: string;
+        let applied: { paidAmount: string; outstanding: string };
+        try {
+          outstanding = outstandingOf(amounts);
+          applied = applyPayment(amounts, outstanding);
+        } catch (error) {
+          throw Object.assign(new Error((error as Error).message), { status: 409 });
         }
+        const paymentId = `pp_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+        const nowIso = new Date().toISOString();
+        await conn.query(
+          `INSERT INTO payable_payments (id, companyId, payableId, amount, mode, reference, paidOn, notes, createdBy, createdAt)
+           VALUES (?, ?, ?, ?, 'BANK', ?, ?, ?, ?, ?)`,
+          [paymentId, user.companyId, String(payable.id), outstanding, paymentRef, nowIso.slice(0,10), 'Auto-synced from supplier invoice mark-paid', user.id, nowIso]
+        );
+        await conn.query('UPDATE payables SET paidAmount = ?, updatedAt = ? WHERE id = ? AND companyId = ?', [applied.paidAmount, nowIso, String(payable.id), user.companyId]);
         await conn.query(`UPDATE supplier_invoices SET status = 'PAID', paymentRef = ? WHERE id = ?`, [paymentRef, id]);
         return { status: 'PAID' };
       }
