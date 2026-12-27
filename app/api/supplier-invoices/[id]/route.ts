@@ -6,6 +6,8 @@ import { d1Query, d1Run, getPool, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
+import { invoicePaymentBlockReason, unresolvedInvoiceTax } from '@/lib/supplierInvoiceControls';
+import { finalizeSupplierInvoiceApproval } from '@/lib/supplierInvoiceApproval';
 import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -24,7 +26,15 @@ async function runGET(request: NextRequest, context: RouteContext) {
     const items = await d1Query<RowDataPacket>('SELECT * FROM supplier_invoice_items WHERE invoiceId = ? ORDER BY productName', [id]);
     const matchResult = await computeInvoiceMatch(getPool(), user.companyId, id);
 
-    return NextResponse.json({ ...header, items, matchResult });
+    let paymentBlockReason: string | null = null;
+    if (header.status === 'APPROVED') {
+      const [payable] = await d1Query<RowDataPacket>(
+        "SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1",
+        [user.companyId, id]
+      );
+      paymentBlockReason = invoicePaymentBlockReason(matchResult.ok, payable);
+    }
+    return NextResponse.json({ ...header, items, matchResult, paymentBlockReason });
   } catch (err) {
     return handleApiError(err);
   }
@@ -47,6 +57,8 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       if (action === 'submit') {
         requirePermission(user, 'po', 'edit');
         if (doc.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be submitted'), { status: 409 });
+        const [taxRows] = await conn.query<RowDataPacket[]>('SELECT taxSnapshot FROM supplier_invoice_items WHERE invoiceId = ?', [id]);
+        if (taxRows.some((line) => unresolvedInvoiceTax(line.taxSnapshot))) throw Object.assign(new Error('GST location/split is unresolved. Correct the invoice before submission.'), { status: 409 });
         await submitForApproval(conn, {
           companyId: user.companyId, docType: 'SI', docId: id,
           requestedBy: user.id, requestedByName: user.name,
@@ -102,36 +114,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
         if (decision.status === 'APPROVED') {
           const match = await computeInvoiceMatch(conn, user.companyId, id);
-          await conn.query(
-            `UPDATE supplier_invoices SET status = 'APPROVED', matchSummary = ? WHERE id = ?`,
-            [JSON.stringify({ approvedBy: user.name, at: new Date().toISOString(), lines: match.lines.map((l) => ({ productId: l.productId, invoiceQty: l.invoiceQty, grnAcceptedQty: l.grnAcceptedQty, remainingBillableQty: l.remainingBillableQty, poRate: l.poRate, invoiceRate: l.invoiceRate, flags: l.flags })) }), id]
-          );
-          // Auto-create/ensure Accounts Payable entry for the approved supplier invoice (idempotent).
-          // No catch: a payable failure must abort the approval, never leave an APPROVED invoice without AP.
-          const [existingPayable] = await conn.query<RowDataPacket[]>(
-            'SELECT id FROM payables WHERE companyId = ? AND sourceType = ? AND sourceId = ? LIMIT 1',
-            [user.companyId, 'SUPPLIER_INVOICE', id]
-          );
-          if (!existingPayable[0]) {
-            const inv = doc as Record<string, unknown>;
-            const payableId = `pay_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
-            const nowIso = new Date().toISOString();
-            const net = Number(inv.totalAmount ?? 0);
-            await conn.query(
-              `INSERT INTO payables (id, companyId, sourceType, sourceId, sourceNo, partyType, partyId, partyName, projectId, departmentId,
-                 billDate, billAmount, taxAmount, retentionAmount, advanceRecovery, deductions, approvedAmount, netPayable, paidAmount,
-                 dueDate, scheduledDate, paymentTermId, paymentTermSnapshot, approvalStatus, holdFlag, cancelledFlag, notes, createdBy, createdAt, updatedAt)
-               VALUES (?, ?, 'SUPPLIER_INVOICE', ?, ?, 'SUPPLIER', ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, 0, ?, NULL, ?, ?, 'APPROVED', 0, 0, ?, ?, ?, ?)`,
-              [payableId, user.companyId, id, String(inv.docNo ?? ''), inv.supplierId ?? null, String(inv.supplierName ?? ''),
-               inv.projectId ?? null, inv.departmentId ?? null,
-               inv.invoiceDate ? String(inv.invoiceDate).slice(0,10) : nowIso.slice(0,10),
-               Number(inv.subtotal ?? 0), Number(inv.taxAmount ?? 0), net, net,
-               inv.dueDate ? String(inv.dueDate).slice(0,10) : null,
-               inv.paymentTermsId ?? null, inv.paymentTermSnapshot ?? null,
-               inv.remarks ?? null, user.id, nowIso, nowIso]
-            );
-            await conn.query('UPDATE supplier_invoices SET payableId = ? WHERE id = ?', [payableId, id]);
-          }
+          await finalizeSupplierInvoiceApproval(conn, user.companyId, doc, user, match);
         } else if (decision.status === 'REJECTED') {
           await conn.query(`UPDATE supplier_invoices SET status = 'REJECTED' WHERE id = ?`, [id]);
         }
@@ -186,11 +169,17 @@ async function runPOST(request: NextRequest, context: RouteContext) {
         // Sync to Accounts Payable ledger (source of truth for payments).
         // No catch/fallback here: on PostgreSQL a failed statement aborts the
         // transaction, so swallowing it would only hide the error until COMMIT.
+        if (doc.grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [doc.grnId, user.companyId]);
+        }
+        const match = await computeInvoiceMatch(conn, user.companyId, id);
         const [pRows] = await conn.query<RowDataPacket[]>(
-          "SELECT id, netPayable, paidAmount, status, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
+          "SELECT id, netPayable, paidAmount, holdFlag, cancelledFlag, approvalStatus FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
           [user.companyId, id]
         );
         const payable = pRows[0] as Record<string, unknown> | undefined;
+        const blockReason = invoicePaymentBlockReason(match.ok, payable);
+        if (blockReason || !payable) throw Object.assign(new Error(blockReason ?? 'Linked payable is missing'), { status: 409 });
         if (payable) {
           if (String(payable.approvalStatus ?? '') !== 'APPROVED') throw Object.assign(new Error('Linked payable must be approved before payment'), { status: 409 });
           const net = Number(payable.netPayable ?? 0);

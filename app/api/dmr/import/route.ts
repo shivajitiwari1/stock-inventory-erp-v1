@@ -8,6 +8,7 @@ import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { tenantActor } from '@/lib/session';
 import { documentKey, putObject, removeObject } from '@/lib/storage';
 import { DMR_COLUMNS, normHeader } from '@/lib/dmrColumns';
+import { isDmrExcelImportEnabled } from '@/lib/dmrImportAccess';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_DATA_ROWS = 10000;
@@ -299,10 +300,11 @@ async function readWorkbook(file: File, sheetName: string | null, override: Reco
 async function runPOST(request: NextRequest) {
   try {
     const ctx = await tenantActor(request);
-    if (!ctx.modules.includes('dmr')) {
-      return NextResponse.json({ error: 'DMR module is not enabled' }, { status: 403 });
+    if (!isDmrExcelImportEnabled(ctx.modules)) {
+      return NextResponse.json({ error: 'DMR Excel Import is not enabled for this company' }, { status: 403 });
     }
     const user = await getAuthUser(request);
+    requirePermission(user, 'dmr', 'import');
     const formData = await request.formData();
     const mode = String(formData.get('mode') ?? 'preview');
     requirePermission(user, 'dmr', mode === 'commit' ? 'edit' : 'view');

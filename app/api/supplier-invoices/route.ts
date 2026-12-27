@@ -10,6 +10,7 @@ import { roundMoney, mulQtyRate } from '@/lib/money';
 import { gstSplit, supplyTypeFor, taxSnapshot as gstTaxSnapshot, isRateApplicable } from '@/lib/gst';
 import { isUnionTerritory } from '@/lib/finance';
 import { dueDateFor, paymentTermSnapshot } from '@/lib/paymentTerms';
+import { requireInvoiceTaxLocation } from '@/lib/supplierInvoiceControls';
 
 const round2 = (n: number) => Number(roundMoney(n));
 
@@ -241,6 +242,8 @@ async function runPOST(request: NextRequest) {
         if (!prodRows[0]) throw Object.assign(new Error(`Unknown product: ${productId}`), { status: 400 });
         const explicitTax = r.taxPercent === undefined ? null : asNonNegativeNumber(r.taxPercent);
         const ratePercent = explicitTax ?? (taxProfile ? Number(taxProfile.ratePercent ?? 0) : 0);
+        if (r.taxPercent !== undefined && explicitTax === null) throw Object.assign(new Error('Invalid line GST rate'), { status: 400 });
+        requireInvoiceTaxLocation(ratePercent, String(taxProfile?.taxCategory ?? 'TAXABLE'), intraState);
         const amount = Number(mulQtyRate(quantity, rate));
         subtotal = round2(subtotal + amount);
 
@@ -263,7 +266,7 @@ async function runPOST(request: NextRequest) {
             // the rate stays in the snapshot as unresolved for correction.
             lineTax = 0; igstAmount = 0; cgstAmount = 0; sgstAmount = 0; utgstAmount = 0;
           }
-          lineSnapshot = JSON.stringify({ ...gstTaxSnapshot({ ...(taxProfile ?? {}), id: taxProfileId ?? undefined, ratePercent } as never, split), note: split.note ?? null, supplyResolution: supply.reason, taxStatus: split.supplyType === 'NONE' ? 'UNRESOLVED' : 'SPLIT' });
+          lineSnapshot = JSON.stringify({ ...gstTaxSnapshot({ ...(taxProfile ?? {}), id: taxProfileId ?? undefined, ratePercent } as never, split), note: split.note ?? null, supplyResolution: supply.reason, taxStatus: split.supplyType === 'NONE' ? 'NOT_CHARGED' : 'SPLIT' });
         }
         taxAmount = round2(taxAmount + lineTax);
         totalCgst = round2(totalCgst + cgstAmount);

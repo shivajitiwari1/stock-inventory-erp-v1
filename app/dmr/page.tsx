@@ -6,7 +6,8 @@ import { useAuth } from '@/components/AuthContext';
 import { isDmrMaker } from '@/lib/dmrApproval';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { PrintWrapper } from '@/components/ui/PrintWrapper';
+import { printHtmlDocument } from '@/lib/printDocument';
+import { isDmrExcelImportEnabled } from '@/lib/dmrImportAccess';
 import {
   FiSearch, FiX, FiChevronLeft, FiChevronRight, FiFileText, FiPlus, FiUpload,
   FiDownload, FiPrinter, FiEdit2, FiTrash2, FiEye,
@@ -186,9 +187,6 @@ export default function DmrRegisterPage() {
   const [importedTotal, setImportedTotal] = useState(0);
   const [importedPage, setImportedPage] = useState(1);
   const [importedDetail, setImportedDetail] = useState<ImportedRow | null>(null);
-  /* Print state */
-  const [printContent, setPrintContent] = useState<string>('');
-  const [printTitle, setPrintTitle] = useState<string>('');
 
   const fetchEntries = useCallback(async () => {
     setLoading(true);
@@ -684,12 +682,11 @@ export default function DmrRegisterPage() {
       </html>
     `;
     
-    // Use PrintWrapper to open native print dialog without new tab
-    // The PrintWrapper iframe will write this content and trigger window.print()
-    // We need to render the PrintWrapper somewhere in the component
-    // For now, set the content and let the onClick handler use it
-    setPrintContent(printContent);
-    setPrintTitle(`DMR Print — ${esc(detail.docNo)}`);
+    try {
+      printHtmlDocument(`<!DOCTYPE html>${printContent}`);
+    } catch {
+      setError('Could not open print preview. Please try again.');
+    }
   };
 
   const err = (key: string) => fieldErrors[key]
@@ -715,7 +712,7 @@ export default function DmrRegisterPage() {
               <FiPlus className="w-4 h-4" /> New DMR Entry
             </button>
           )}
-          {modules.includes('dmr') && canDo('dmr', 'import') && (
+          {isDmrExcelImportEnabled(modules) && canDo('dmr', 'import') && (
             <a href="/dmr/import" className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700">
               <FiUpload className="w-4 h-4" /> Import Excel
             </a>
