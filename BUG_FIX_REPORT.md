@@ -111,3 +111,31 @@ All bug fix documentation is preserved in:
 - **Impact:** User gets no feedback on why save failed.
 - **Local source:** `app/grn/page.tsx` sets `setMessage(data.error ?? 'Create failed')` on non-ok response (handler appears correct).
 - **Status:** NEEDS VISUAL CONFIRMATION (message may render outside captured selectors); not confirmed as code bug.
+
+## SI-UI-DETAIL-CLASSIFICATION (2026-12-27) - CONFIRMED LIVE BUG / FIX IN LOCAL SOURCE
+- **Symptom (live):** Supplier invoice detail modal did not display saved Project, Department, Work Location, Cost Centre or Remarks, even though API persistence confirmed all values for synthetic SI-00022.
+- **Evidence (live, Playwright):** GET `/api/supplier-invoices/:id` returned projectId/departmentId/workLocationId/costCentreId/remarks; detail modal text lacked Main Project, civil, QA Site Work Area, QA Civil Construction and remarks.
+- **Fix:** Added Classification & Remarks panel in `app/supplier-invoices/page.tsx` detail view; extended `InvDetail` typing.
+- **Regression test:** `tests/unit/supplier-invoice-ui-regression.test.mjs` (detail renders saved classification and remarks).
+- **Status:** FIX PRESENT LOCALLY — pending commit/deploy/live retest.
+
+## SI-MODAL-STALE-STATE (2026-12-27) - CONFIRMED LIVE UX BUG / FIX IN LOCAL SOURCE
+- **Symptom (live):** After closing New Supplier Invoice with Cancel after a failed validation, reopening retained previous inputs, lines and old validation alert (e.g., due-date error) from the prior attempt.
+- **Evidence (live, Playwright):** Reopened modal in subsequent test showed stale "Due date cannot be before the invoice date." alert and previous due date, causing a new attempt to be blocked until fields were cleared.
+- **Fix:** `openCreate` now resets form, lines, attachment, GRN line preview and form errors; shared EMPTY constants used on open and after create. Line-level errors now have `role="alert"`.
+- **Regression test:** `tests/unit/supplier-invoice-ui-regression.test.mjs` (modal reset assertions).
+- **Status:** FIX PRESENT LOCALLY — pending commit/deploy/live retest.
+
+## SI-DOWNLOAD-FILENAME-PREFIX (2026-12-27) - CONFIRMED LIVE BUG / FIX IN LOCAL SOURCE
+- **Symptom (live):** Downloading a supplier-invoice attachment saved it as `<storage-hash>-<original-name>.png` instead of the original filename, because `/api/files/[...path]` used storage key basename in Content-Disposition.
+- **Evidence (live, Playwright):** Suggested download filename `3f79f30e358dbd5c-qa-si-live-1798349009333.png`; content 68 bytes matched upload. Original uploaded name was `qa-si-live-1798349009333.png`.
+- **Fix:** For company-scoped `transaction_documents`, select saved `fileName` and use sanitized basename in Content-Disposition; ownership/key validation unchanged.
+- **Regression test:** `tests/unit/supplier-invoice-ui-regression.test.mjs` (filename source + ownership checks).
+- **Status:** FIX PRESENT LOCALLY — pending commit/deploy/live retest.
+
+## SI-ACCEPTANCE-GAPS (live, 2026-12-27) - OPEN (not implemented)
+- **Draft edit/cancel:** No edit-draft or cancel-draft API/UI exists; detail exposes only Submit on DRAFT. Requires approved feature scope/API contract.
+- **Print/Export:** No print or export control exists on Supplier Invoices page/detail.
+- **Warehouse classification:** Invoice create/detail supports Project, Department, Work Location, Cost Centre but no Warehouse field.
+- **Positive GST/payable/payment E2E:** Live company has null GSTIN/state, test supplier tax data incomplete for new positive GST; and no posted GRN with remaining billable qty. Fail-closed blocks were verified instead (positive GST rejected 400; overbilling rejected 409; legacy approved SI-00005 payment disabled with reason). Positive approval→payable→payment requires properly configured tax masters, a billable posted GRN, and a second authorized approver.
+

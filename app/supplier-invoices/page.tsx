@@ -37,6 +37,8 @@ interface InvDetail extends InvRow {
   items: InvItem[]; matchResult: MatchResult; subtotal: string; taxAmount: string;
   grnId: string | null; poId: string | null; createdBy?: string | null;
   invoiceDate?: string | null; dueDate?: string | null; paymentBlockReason?: string | null;
+  projectId?: string | null; departmentId?: string | null; workLocationId?: string | null;
+  costCentreId?: string | null; remarks?: string | null;
 }
 interface GrnBillableLine { productId: string; productName: string; unit: string; poRate: number | null; taxPercent: number | null; grnAcceptedQty: number; returnedQty: number; previouslyInvoicedQty: number; remainingBillableQty: number }
 interface GrnLinesInfo { grn: { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null }; po: { id: string; docNo: string; status: string; approved: boolean } | null; lines: GrnBillableLine[] }
@@ -46,6 +48,12 @@ interface TaxRateOption extends Option { ratePercent: string; taxCategory?: stri
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierId: string | null; supplierName: string | null; status: string }
 
 interface DraftLine { productId: string; productName: string; quantity: string; rate: string; taxPercent: string }
+
+const EMPTY_INVOICE_FORM = {
+  supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '',
+  taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '',
+};
+const EMPTY_DRAFT_LINE: DraftLine = { productId: '', productName: '', quantity: '', rate: '', taxPercent: '' };
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
@@ -158,13 +166,13 @@ export default function SupplierInvoicesPage() {
   const [products, setProducts] = useState<Option[]>([]);
   const [grns, setGrns] = useState<GrnOption[]>([]);
   const [pos, setPos] = useState<{ id: string; docNo: string; supplierId: string | null; supplierName: string | null; status: string }[]>([]);
-  const [form, setForm] = useState({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
+  const [form, setForm] = useState({ ...EMPTY_INVOICE_FORM });
   const [taxRates, setTaxRates] = useState<TaxRateOption[]>([]);
   const [terms, setTerms] = useState<Option[]>([]);
   const [departments, setDepartments] = useState<Option[]>([]);
   const [workLocations, setWorkLocations] = useState<Option[]>([]);
   const [costCentres, setCostCentres] = useState<Option[]>([]);
-  const [lines, setLines] = useState<DraftLine[]>([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
+  const [lines, setLines] = useState<DraftLine[]>([{ ...EMPTY_DRAFT_LINE }]);
   const [saving, setSaving] = useState(false);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [paymentRef, setPaymentRef] = useState('');
@@ -197,6 +205,11 @@ export default function SupplierInvoicesPage() {
 
   const openCreate = async () => {
     setMessage('');
+    setForm({ ...EMPTY_INVOICE_FORM });
+    setLines([{ ...EMPTY_DRAFT_LINE }]);
+    setInvoiceFile(null);
+    setGrnLinesInfo(null);
+    setFormErrors({});
     setShowCreate(true);
     if (!suppliers.length) {
       const data = await fetch('/api/suppliers').then((r) => r.json()).catch(() => []);
@@ -403,8 +416,8 @@ export default function SupplierInvoicesPage() {
       setMessage(`Created ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}${uploadNote}`);
       setShowCreate(false);
       setFormErrors({});
-      setLines([{ productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }]);
-      setForm({ supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
+      setLines([{ ...EMPTY_DRAFT_LINE }]);
+      setForm({ ...EMPTY_INVOICE_FORM });
       setInvoiceFile(null);
       fetchRows();
       openDetail(data.id);
@@ -643,22 +656,22 @@ export default function SupplierInvoicesPage() {
                               <option value="">Select product…</option>
                               {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
-                            {formErrors[`line-${idx}-product`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-product`]}</p>}
+                            {formErrors[`line-${idx}-product`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-product`]}</p>}
                           </div>
                           <div>
                             <input aria-label={`Quantity for line ${idx + 1} (required)`} type="number" min="0.0001" step="any" placeholder="Qty" value={l.quantity}
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={`${input} w-full`} />
-                            {formErrors[`line-${idx}-qty`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-qty`]}</p>}
+                            {formErrors[`line-${idx}-qty`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-qty`]}</p>}
                           </div>
                           <div>
                             <input aria-label={`Unit rate for line ${idx + 1} (required)`} type="number" min="0" step="any" placeholder="Rate" value={l.rate}
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={`${input} w-full`} />
-                            {formErrors[`line-${idx}-rate`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-rate`]}</p>}
+                            {formErrors[`line-${idx}-rate`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-rate`]}</p>}
                           </div>
                           <div>
                             <input aria-label={`GST percent for line ${idx + 1}`} type="number" min="0" max="100" step="any" placeholder="GST %" value={l.taxPercent}
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={`${input} w-full`} />
-                            {formErrors[`line-${idx}-tax`] && <p className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-tax`]}</p>}
+                            {formErrors[`line-${idx}-tax`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-tax`]}</p>}
                           </div>
                           <div className="pt-2 text-right text-sm tabular-nums text-gray-700 dark:text-slate-300">{lineAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</div>
                           <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded" aria-label={`Remove line ${idx + 1}`}><FiX /></button>
@@ -770,6 +783,15 @@ export default function SupplierInvoicesPage() {
                 </div>
                 <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Invoice Status</p><p className="mt-0.5 text-gray-800 dark:text-slate-200">{detail.status}</p></div>
                 <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Matching Status</p><p className={`mt-0.5 font-semibold ${badge.tone === 'good' ? 'text-green-600' : badge.tone === 'warn' ? 'text-amber-600' : 'text-red-600'}`}>{badge.label}</p></div>
+              </div>
+
+              {/* Classification & remarks */}
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-100 p-3 text-sm sm:grid-cols-2 lg:grid-cols-5 dark:border-slate-700">
+                <div><p className="text-[10px] uppercase text-gray-400">Project</p><p className="mt-0.5 font-medium text-gray-800 dark:text-slate-200">{projects.find((p) => p.id === detail.projectId)?.name ?? 'Unassigned'}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">Department</p><p className="mt-0.5 font-medium text-gray-800 dark:text-slate-200">{departments.find((d) => d.id === detail.departmentId)?.name ?? '—'}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">Work Location</p><p className="mt-0.5 font-medium text-gray-800 dark:text-slate-200">{workLocations.find((w) => w.id === detail.workLocationId)?.name ?? '—'}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">Cost Centre</p><p className="mt-0.5 font-medium text-gray-800 dark:text-slate-200">{costCentres.find((c) => c.id === detail.costCentreId)?.name ?? '—'}</p></div>
+                <div><p className="text-[10px] uppercase text-gray-400">Remarks</p><p className="mt-0.5 font-medium text-gray-800 dark:text-slate-200 break-words">{detail.remarks || '—'}</p></div>
               </div>
 
               {/* Totals */}

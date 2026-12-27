@@ -5,10 +5,24 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const read = p => fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-function loadTS(path, deps = {}) {
- const src = ts.transpileModule(read(path), {compilerOptions:{module: ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+function loadTS(path, deps = {}, cache = new Map()) {
+ const resolved = path.replace(/\\/g,'/').replace(/\.ts$/,'').replace(/^\.\//,'') + '.ts';
+ if (cache.has(resolved)) return cache.get(resolved);
  const mod = {exports:{}};
- new Function('require','module','exports',src)(key=>key in deps ? deps[key] : require(key),mod,mod.exports);
+ cache.set(resolved, mod.exports);
+ const src = ts.transpileModule(read(resolved), {compilerOptions:{module: ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+ const dir = resolved.slice(0, resolved.lastIndexOf('/') + 1);
+ const localRequire = key => {
+  if (key in deps) return deps[key];
+  if (key.startsWith('./') || key.startsWith('../')) {
+    const base = key.replace(/^\.\//,'');
+    const depPath = key.startsWith('./') ? dir + base.replace(/\.ts$/,'') + '.ts' : dir + base;
+    if (fs.existsSync(new URL('../../'+depPath, import.meta.url))) return loadTS(depPath, deps, cache);
+  }
+  return require(key);
+ };
+ new Function('require','module','exports',src)(localRequire,mod,mod.exports);
+ cache.set(resolved, mod.exports);
  return mod.exports;
 }
 const {isDmrMaker} = loadTS('lib/dmrApproval.ts');

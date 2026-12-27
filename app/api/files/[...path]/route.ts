@@ -29,6 +29,11 @@ async function runGET(
     const ext = path.extname(key).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+    let downloadName = path.basename(key).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const uploadName = (value: unknown) => {
+      const base = path.basename(String(value || '')).replace(/[^a-zA-Z0-9._-]/g, '_');
+      return base && base !== '.' && base !== '..' ? base : null;
+    };
     const prefix = segments[1];
     if (prefix === 'receipts') {
       const [receipt] = await d1Query('select id from supply_receipts where receiptFile = ? and companyId = ?', ['/api/files/' + key, user.companyId]);
@@ -47,9 +52,10 @@ async function runGET(
       if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     } else if (prefix) {
       // Generic transaction documents (supplier-invoice/po/dmr/etc.) stored under company-scoped keys.
-      const [doc] = await d1Query('SELECT id FROM transaction_documents WHERE storedPath = ? AND companyId = ?', [key, user.companyId]).catch(() => [null]);
+      const [doc] = await d1Query<{ id: string; fileName?: string | null }>('SELECT id, fileName FROM transaction_documents WHERE storedPath = ? AND companyId = ?', [key, user.companyId]).catch(() => [null]);
       const [legacyGate] = doc ? [null] : await d1Query('SELECT id FROM gate_entry_attachments WHERE storedPath = ? AND companyId = ?', [key, user.companyId]).catch(() => [null]);
       if (!doc && !legacyGate) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      downloadName = uploadName(doc?.fileName) ?? downloadName;
     } else {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
@@ -65,7 +71,7 @@ async function runGET(
         'Content-Type': mimeFor(ext),
         'Content-Length': String(data.length),
         'X-Content-Type-Options': 'nosniff',
-        'Content-Disposition': `inline; filename="${path.basename(key).replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+        'Content-Disposition': `inline; filename="${downloadName}"`,
         'Cache-Control': 'private, no-store',
       },
     });

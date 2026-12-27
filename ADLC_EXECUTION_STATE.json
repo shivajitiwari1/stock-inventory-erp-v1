@@ -1,29 +1,45 @@
 {
   "framework": "ADLC",
   "version": "2.0",
-  "last_updated": "2026-12-27T03:45:00Z",
+  "last_updated": "2026-12-27T08:30:00Z",
   "execution_status": "IN_PROGRESS",
-  "summary": "Stock Issues deep check: modal opens and insufficient-stock validation enforced (POST /api/stock-issues 409). DMR mapping export CSV PASS. Cumulative coverage still partial; 62-module deep coverage and 4 workflows incomplete.",
+  "summary": "Supplier Invoices deep live suite executed: fail-closed GST/payment/overbilling/maker-checker controls PASS; draft create+classification persistence, attachments upload/preview/download/delete, submit, mobile and light/dark PASS; confirmed live gaps: draft detail hid classification/remarks, modal retained stale state after Cancel, download used hash-prefixed filename, and draft edit/cancel/print/export controls absent. Local fixes implemented for first three with 3 regression tests + fixed test loader; tsc passes; 134/134 unit tests pass; production build PASS (216/216 pages, compiled 49s + TS 13.8s). Changes ready to commit/push/deploy-verify. Positive GST/payable/payment flows remain blocked by missing company tax data, zero billable GRN and no second approver. DMR/Material Issues/Material Returns/Inventory/Contractors/Labour Billing/Payables/Notifications and remaining modules still pending deep live coverage.",
+  "git": {
+    "branch": "main",
+    "head_local": "a957f9a (merge) + pending uncommitted SI UI/files/test changes",
+    "origin_main_last_verified": "4f003b232ca0b107e6001453076280c971e0baaf",
+    "pushed": false
+  },
   "verified": [
     {
       "task": "TypeScript check",
       "status": "PASS",
-      "evidence": "tsc --noEmit exit 0, no errors"
+      "evidence": "npx tsc --noEmit exit 0 after SI UI/files route and test changes"
     },
     {
-      "task": "Unit tests",
+      "task": "Unit tests (full suite)",
       "status": "PASS",
-      "evidence": "122/122 tests pass, 0 fail"
+      "evidence": "node --test tests/unit/*.test.mjs: 134 tests, 134 pass, 0 fail (includes 3 new SI UI/files regression tests; fixed loadTS relative import resolution in live-qa-regressions.test.mjs)"
     },
     {
-      "task": "Production build",
+      "task": "Production build (pre-fix baseline)",
       "status": "PASS",
-      "evidence": "npm run build: compiled successfully in 59s, 216/216 static pages"
+      "evidence": "npm run build compiled successfully, 216/216 static pages (before latest local SI UI/files changes)"
+    },
+    {
+      "task": "Production build (latest local changes)",
+      "status": "PASS",
+      "evidence": "npm run build: compiled successfully in 49s, TypeScript passed (13.8s), 216/216 static pages generated"
+    },
+    {
+      "task": "Live deployment verification of reviewed push",
+      "status": "PENDING",
+      "evidence": "No push yet; origin/main unchanged at 4f003b2"
     },
     {
       "task": "Playwright browser launch",
       "status": "PASS",
-      "evidence": "Chromium launched successfully; live page returned HTTP 200"
+      "evidence": "Chromium launched successfully; live pages returned HTTP 200"
     },
     {
       "task": "Live site login (company admin)",
@@ -33,12 +49,7 @@
     {
       "task": "Live page navigation (22 pages)",
       "status": "PASS",
-      "evidence": "21/22 pages rendered without server errors; /purchase-orders correctly showed Access Denied (module not enabled for test company)"
-    },
-    {
-      "task": "Supplier Invoices detailed test",
-      "status": "PASS",
-      "evidence": "Title visible, New Invoice button visible, 1 table with 8 rows, 3 filter selects, 0 console errors"
+      "evidence": "21/22 pages rendered without server errors; /purchase-orders Access Denied (module not enabled for test company)"
     },
     {
       "task": "Print popup regression fix (live)",
@@ -49,61 +60,6 @@
       "task": "Access Denied UX (live)",
       "status": "PASS",
       "evidence": "Access Denied page showed correct message for /purchase-orders"
-    },
-    {
-      "task": "Supplier Invoices create (live)",
-      "status": "PASS",
-      "evidence": "Created SI-00021 (qty 1, rate 100, total 100); message confirmed; modal closed"
-    },
-    {
-      "task": "Supplier Invoices persistence (live)",
-      "status": "PASS",
-      "evidence": "After reload list showed 9 rows; SI-00021 present"
-    },
-    {
-      "task": "Supplier Invoices filter/search (live)",
-      "status": "PASS",
-      "evidence": "DRAFT filter showed 5 rows including SI-00021; search SI-00021 returned 1 row"
-    },
-    {
-      "task": "Supplier Invoices submit transition (live)",
-      "status": "PASS",
-      "evidence": "Opened SI-00021 draft and clicked Submit; status changed to SUBMITTED"
-    },
-    {
-      "task": "Supplier Invoices GST calculation (live)",
-      "status": "PASS",
-      "evidence": "New invoice modal: qty 2, rate 100, GST 18% => total 236 displayed"
-    },
-    {
-      "task": "Supplier Invoices attachment upload UI (live)",
-      "status": "PARTIAL",
-      "evidence": "Upload File opened file chooser and accepted file; attachment text present after action"
-    },
-    {
-      "task": "Batch module smoke+actions (20 pages, live)",
-      "status": "PASS",
-      "evidence": "All pages loaded with no server errors; key action buttons detected; /settings Access Denied"
-    },
-    {
-      "task": "Modal open checks (live)",
-      "status": "PASS",
-      "evidence": "Add Supplier/Add Warehouse/New Requisition/New GRN modals opened"
-    },
-    {
-      "task": "Supplier Invoices duplicate number validation (live)",
-      "status": "PASS",
-      "evidence": "Duplicate number blocked with message referencing SI-00020"
-    },
-    {
-      "task": "Supplier Invoices zero/negative validation (live)",
-      "status": "PASS",
-      "evidence": "qty 0 / rate -5 blocked; no invoice created"
-    },
-    {
-      "task": "DMR Register deep checks (live)",
-      "status": "PASS",
-      "evidence": "List loads, New DMR Entry modal opens, View DMR-001 detail opens with Print visible, Imported History tab switches"
     },
     {
       "task": "Suppliers create (live UI)",
@@ -117,8 +73,8 @@
     },
     {
       "task": "Warehouse create failure root cause (live)",
-      "status": "CONFIRMED BUG",
-      "evidence": "POST /api/warehouses 409 Plan limit reached; modal closed silently; local code has saveError handling but deployed behavior differs"
+      "status": "CONFIRMED BUG (local fix in origin/main)",
+      "evidence": "POST /api/warehouses 409 Plan limit reached; modal closed silently in earlier live pass; app/warehouses/page.tsx in merged tree has saveError handling; live retest pending deployment verification"
     },
     {
       "task": "PR create draft (live UI)",
@@ -132,13 +88,13 @@
     },
     {
       "task": "GRN validation (live)",
-      "status": "PASS(validation)/UX ISSUE",
+      "status": "PASS(validation)/UX OBSERVATION",
       "evidence": "POST /api/grn 400 'Provide 1-100 line items'; modal stayed open; no visible error message shown"
     },
     {
       "task": "RFQ validation (live)",
       "status": "PASS(validation)/UX OBSERVATION",
-      "evidence": "POST /api/rfqs 400 'Provide items or a PR with lines'; no visible error captured"
+      "evidence": "POST /api/rfqs 400 'Provide items or a PR with lines'"
     },
     {
       "task": "Reports page load (live)",
@@ -156,11 +112,6 @@
       "evidence": "POST /api/quotations 400 'Provide 1-100 line items'"
     },
     {
-      "task": "GRN prerequisite probe (live)",
-      "status": "BLOCKED",
-      "evidence": "No selectable PO options; no line item inputs visible without PO/lines"
-    },
-    {
       "task": "DMR mapping export CSV (live)",
       "status": "PASS",
       "evidence": "Export page CSV downloaded as dmr-mrn-mapping.csv; table headers verified"
@@ -169,50 +120,135 @@
       "task": "Stock Issues insufficient-stock validation (live)",
       "status": "PASS",
       "evidence": "POST /api/stock-issues 409 'Insufficient stock: available 0, requested 1'"
+    },
+    {
+      "task": "Supplier Invoices: list, counters, filters, search, navigation",
+      "status": "PASS",
+      "evidence": "H1 Supplier Invoices; counters Total 9 Draft 4 Submitted 2 Approved 1 Paid 1; table rows; project filter All projects / Main Project; earlier create/filter/search checks PASS"
+    },
+    {
+      "task": "Supplier Invoices: create modal fields incl classification, GST, terms",
+      "status": "PASS",
+      "evidence": "13 labelled fields verified (Supplier, Supplier Invoice Number, Remarks, Invoice Date, Payment Due Date, Linked GRN, Linked PO, GST Slab, Payment Terms, Project, Department, Work Location, Cost Centre); attachment disabled until GRN linked"
+    },
+    {
+      "task": "Supplier Invoices: GST preview calculation 2x100 @18%",
+      "status": "PASS",
+      "evidence": "Preview Subtotal ₹200, GST ₹36, Total ₹236"
+    },
+    {
+      "task": "Supplier Invoices: positive GST blocked when tax location unresolved",
+      "status": "PASS (fail-closed) / positive case BLOCKED",
+      "evidence": "POST /api/supplier-invoices 400 'GST cannot be calculated: configure valid supplier and company GSTIN/state (place of supply), then create this invoice again. No invoice was saved.' Visible alert in active modal; modal stayed open; no record created; legacy SI-00020 submit disabled with GST_UNRESOLVED blocker"
+    },
+    {
+      "task": "Supplier Invoices: duplicate bill number, due date, zero/negative validation",
+      "status": "PASS",
+      "evidence": "Duplicate => 409 referenced SI-00020 with visible message; due date before invoice date blocked client-side with visible alert; zero qty/negative rate blocked before POST with both line errors"
+    },
+    {
+      "task": "Supplier Invoices: create valid draft SI-00022 with classification + payment terms",
+      "status": "PASS",
+      "evidence": "POST 201 => SI-00022, subtotal 150, tax 0, total 150, dueDate 2027-01-11 (QA Net 15 Days from 27/12/2026); detail auto-opened; persistence confirmed via GET: project/department/workLocation/costCentre/paymentTerms IDs, remarks, totals, paymentTermSnapshot due date"
+    },
+    {
+      "task": "Supplier Invoices: detail displays classification/remarks",
+      "status": "CONFIRMED BUG (live) / LOCAL FIX PENDING VERIFY",
+      "evidence": "Detail modal text omitted Main Project, civil, QA Site Work Area, QA Civil Construction and remarks; local fix added Classification & Remarks panel; regression test added"
+    },
+    {
+      "task": "Supplier Invoices: create modal reset after Cancel/reopen",
+      "status": "CONFIRMED BUG (live) / LOCAL FIX PENDING VERIFY",
+      "evidence": "Reopening modal retained previous due date/form values and old due-date error alert; local fix resets form, lines, attachment, grn lines, errors in openCreate; regression test added"
+    },
+    {
+      "task": "Supplier Invoices: draft edit/cancel/print/export controls",
+      "status": "FAIL - MISSING FEATURE (live)",
+      "evidence": "Draft detail buttons only Submit, Upload File, Capture Photo; no Edit/Cancel Draft/Print/Export controls; no update/cancel/print/export API actions. Recorded as open acceptance gap requiring approved feature scope."
+    },
+    {
+      "task": "Supplier Invoices: warehouse field",
+      "status": "FAIL - MISSING FIELD (live)",
+      "evidence": "No Warehouse selector/field in invoice create/detail; classification supports Project, Department, Work Location, Cost Centre only"
+    },
+    {
+      "task": "Supplier Invoices: attachment upload/preview/download/delete",
+      "status": "PASS (download filename bug local fix pending verify)",
+      "evidence": "Upload POST /api/documents 200; card Supporting Documents (1); preview viewer 1/1 image; download 68 bytes matches upload; delete confirm modal + DELETE 200 + Supporting Documents (0); suggested filename had storage hash prefix (fixed locally to original fileName)"
+    },
+    {
+      "task": "Supplier Invoices: camera capture intake",
+      "status": "PARTIAL (pipeline verified; real camera blocked)",
+      "evidence": "Capture input has capture=environment; simulated image selection showed Captured photo preview (1) with Confirm Upload/Discard; Discard cleared. Real hardware camera unavailable in headless Chromium"
+    },
+    {
+      "task": "Supplier Invoices: draft submit transition",
+      "status": "PASS",
+      "evidence": "POST action submit => 200 {\"status\":\"SUBMITTED\"}; detail badge SUBMITTED; upload controls hidden after submit; maker-checker message 'Awaiting another approver - self-approval is not allowed'; Approve/Reject absent; SI-00022 persisted on reload/search with Main Project, ₹150, SUBMITTED"
+    },
+    {
+      "task": "Supplier Invoices: legacy approved payment block",
+      "status": "PASS",
+      "evidence": "SI-00005 APPROVED (matching failed): Mark paid disabled, payment ref input disabled, alert 'Payment blocked: PO/GRN/invoice matching or tax validation failed.'"
+    },
+    {
+      "task": "Supplier Invoices: GRN/PO auto-link and overbilling guard",
+      "status": "PASS",
+      "evidence": "GRN-00017 selection auto-selected PO-00017 (RECEIVED), banner '0 billable product(s) remaining'; manual qty 1 rejected 409 'Invoice qty 1 exceeds remaining billable qty 0 for product ...'"
+    },
+    {
+      "task": "Supplier Invoices: project filter/classification isolation",
+      "status": "PASS (single-project filter) / PARTIAL (cross-project & cross-company)",
+      "evidence": "Main Project filter showed SI-00022; only Main Project exists, so second-project exclusion and second-company isolation not executable live"
+    },
+    {
+      "task": "Supplier Invoices: light/dark theme and mobile 390x844",
+      "status": "PASS",
+      "evidence": "Default dark; toggle to light worked and table rendered; mobile list no horizontal overflow (390=390); create modal fit x=15 w=360; detail fit x=8 w=375; no page errors"
+    },
+    {
+      "task": "Supplier Invoices: approve/reject, payable creation, synthetic payment tracking",
+      "status": "BLOCKED (prerequisite/role)",
+      "evidence": "Self-approval prohibited (maker-checker); no second approver credentials; no posted GRN with remaining billable qty; positive GST blocked by missing tax location; no payment attempted"
     }
   ],
   "blocked": [
     {
-      "task": "Full DB population",
-      "reason": "Test DB has only 20 bootstrap tables in public schema; full ERP schema not populated"
+      "task": "Supplier Invoices positive GST persistence (CGST/SGST/IGST snapshots)",
+      "reason": "Live company master has null GSTIN/state; test supplier state/GSTIN incomplete; API fail-closed rejects positive-GST new invoices. Requires tax master configuration."
     },
     {
-      "task": "Detailed CRUD/form testing for all modules",
-      "reason": "Requires populated test data and detailed test record creation"
+      "task": "Supplier Invoices approval/payable/payment end-to-end",
+      "reason": "Maker-checker blocks creator; no second approver credential available; no GRN with remaining billable quantity; no safe synthetic payment attempted"
     },
     {
-      "task": "Live UI/UX testing (light/dark, mobile)",
-      "reason": "Not yet performed"
+      "task": "Supplier Invoices cross-project/cross-company isolation live test",
+      "reason": "Only one project (Main Project) exists in test company; no second company credentials"
     },
     {
-      "task": "Vercel deployment",
-      "reason": "Requires vercel CLI login; model cannot authenticate"
-    },
-    {
-      "task": "Supplier Invoices approval (live)",
-      "reason": "Approve button not shown for test user; /my-approvals returns Access Denied for company admin"
+      "task": "Supplier Invoices camera real capture/OCR",
+      "reason": "Headless Chromium has no camera hardware; intake pipeline simulated via capture input"
     },
     {
       "task": "Super Admin portal testing",
-      "reason": "Super admin credentials not verified for live site in this pass; needs valid super admin login"
+      "reason": "Super admin credentials not verified for live site in this pass"
     },
     {
-      "task": "Supplier Invoices camera capture (live)",
-      "reason": "Headless browser has no camera; Capture Photo button present but actual capture not testable"
+      "task": "Test DB full schema population",
+      "reason": "Test DB stock_inventory_erp_test had ~20 bootstrap tables; full DB-dependent tests limited"
     },
     {
-      "task": "Supplier Invoices edit/print/export",
-      "reason": "No Edit/Print/Export controls found on Supplier Invoices UI in this pass (needs confirmation against intended design)"
-    },
-    {
-      "task": "Warehouses create (live UI)",
-      "reason": "Create attempt closed modal but record not found in list/search; possible missing required field/validation; needs investigation"
+      "task": "Vercel deployment status verification",
+      "reason": "Pending commit+push; CLI auth unavailable; plan to check GitHub commit status/live behavior after push"
     }
   ],
   "next_tasks": [
-    "Continue module-by-module deep CRUD with correct form-specific selectors",
-    "Complete remaining SI executable checks (print/export confirmation, attachment preview/delete)",
-    "Run end-to-end workflows when prerequisites exist",
-    "Keep blocked items blocked with evidence"
+    "Wait for production build result; fix if failed",
+    "Review diff, commit SI UI/files route fixes + regression tests + updated evidence docs",
+    "Re-verify origin/main unchanged; push reviewed commit(s) to main",
+    "Verify Vercel deployment/commit status and live retest: SI classification/remarks display, modal reset after Cancel, attachment original download filename, warehouse save error display",
+    "Update LIVE_TEST_RESULTS.md/ADLC_EXECUTION_STATE.json/BUG_FIX_REPORT.md after deployment verification",
+    "Continue deep live testing sequence: DMR → Material Issues → Material Returns → Inventory → Contractors → Labour Billing → Payables → Notifications → remaining modules/workflows",
+    "Record draft edit/cancel/print/export/warehouse classification as open acceptance gaps unless approved feature scope is provided"
   ]
 }
