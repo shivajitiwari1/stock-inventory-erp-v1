@@ -344,6 +344,14 @@ export default function DmrRegisterPage() {
     }
   };
 
+  // Snapshot files before clearing the input: React may run a deferred state
+  // updater after this handler returns, when e.target.files is already empty.
+  const queuePendingFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length) setPendingFiles((p) => [...p, ...files]);
+    e.target.value = '';
+  };
+
   const uploadDocs = async (files: File[], category: string) => {
     const targetId = detail && !showForm ? detail.id : editingId || detail?.id;
     if (!targetId) return;
@@ -1222,12 +1230,12 @@ export default function DmrRegisterPage() {
                       <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white cursor-pointer">
                         <FiUpload className="w-3.5 h-3.5" /> Upload File
                         <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden"
-                          onChange={(e) => { if (e.target.files?.length) setPendingFiles((p) => [...p, ...Array.from(e.target.files!)]); e.target.value = ''; }} />
+                          onChange={queuePendingFiles} />
                       </label>
                       <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white cursor-pointer">
                         Capture Photo
                         <input type="file" accept="image/*" capture="environment" className="hidden"
-                          onChange={(e) => { if (e.target.files?.length) setPendingFiles((p) => [...p, ...Array.from(e.target.files!)]); e.target.value = ''; }} />
+                          onChange={queuePendingFiles} />
                       </label>
                     </div>
                     {pendingFiles.length > 0 && (

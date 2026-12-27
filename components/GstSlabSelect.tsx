@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { gstSplit, isRateApplicable, type TaxRateConfig } from '@/lib/gst';
+import { gstSplit, isRateApplicable, resolveGstSlabSelection, type TaxRateConfig } from '@/lib/gst';
 
 /**
  * Single GST slab dropdown with read-only tax breakup.
@@ -45,6 +45,11 @@ export default function GstSlabSelect({
 
   const today = new Date().toISOString().slice(0, 10);
   const applicable = useMemo(() => rates.filter((r) => isRateApplicable(r, today)), [rates, today]);
+  // Sync the dropdown with a stored slab id / legacy rate percent (edit forms).
+  useEffect(() => {
+    if (!loaded) return;
+    setSelectedId((prev) => resolveGstSlabSelection(applicable, value, prev));
+  }, [loaded, value, applicable]);
   const selected = applicable.find((r) => String(r.id) === selectedId) ?? null;
 
   const split = useMemo(() => {

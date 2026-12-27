@@ -124,3 +124,24 @@ test('3-way match blocks aggregate overbilling and a different GRN purchase orde
  assert.equal((await computeInvoiceMatch(mockInvoiceDb({quantities:[2,3]}),'co','si1')).ok,true);
  assert.match(read('app/api/supplier-invoices/route.ts'),/invoice PO does not match the linked GRN/);
 });
+
+const { resolveGstSlabSelection } = loadTS('lib/gst.ts');
+test('GST slab dropdown syncs with saved rate percent / slab id (legacy DMR edit rows)', () => {
+ const rates = [{ id: 'gst18', ratePercent: '18.0000', name: 'GST 18%' }, { id: 'gst12', ratePercent: '12.0000', name: 'GST 12%' }];
+ assert.equal(resolveGstSlabSelection(rates, '18.0000', ''), 'gst18');
+ assert.equal(resolveGstSlabSelection(rates, 'gst12', ''), 'gst12');
+ assert.equal(resolveGstSlabSelection(rates, '', 'gst18'), '');
+ assert.equal(resolveGstSlabSelection(rates, '5', 'gst18'), '');
+ assert.equal(resolveGstSlabSelection(rates, 'not-a-rate', 'gst18'), '');
+ assert.equal(resolveGstSlabSelection([{ id: 'a', ratePercent: 18 }, { id: 'b', ratePercent: 18 }], '18', 'b'), 'b');
+ const ui = read('components/GstSlabSelect.tsx');
+ assert.match(ui, /resolveGstSlabSelection\(applicable, value, prev\)/);
+ assert.match(ui, /useEffect\(\(\) => \{[\s\S]*?setSelectedId/);
+});
+
+test('DMR create attachments snapshot picked files before clearing the input', () => {
+ const page = read('app/dmr/page.tsx');
+ assert.match(page, /const queuePendingFiles = \(e: React\.ChangeEvent<HTMLInputElement>\) => \{[\s\S]*?const files = Array\.from\(e\.target\.files \?\? \[\]\);[\s\S]*?setPendingFiles\(\(p\) => \[\.\.\.p, \.\.\.files\]\);[\s\S]*?e\.target\.value = '';/);
+ assert.equal((page.match(/onChange=\{queuePendingFiles\}/g) || []).length, 2);
+ assert.doesNotMatch(page, /setPendingFiles\(\(p\) => \[\.\.\.p, \.\.\.Array\.from\(e\.target\.files!\)\]\)/);
+});

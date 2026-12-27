@@ -84,6 +84,31 @@ export function isRateApplicable(rate: TaxRateConfig, onDate: string): boolean {
   return true;
 }
 
+/**
+ * Resolve which configured slab a stored value refers to.
+ * Accepts a slab id or a legacy rate percent (e.g. "18.0000" saved on DMR rows).
+ * Keeps the current selection when it still matches, so duplicate slabs that
+ * share a rate are not silently swapped.
+ */
+export function resolveGstSlabSelection(
+  rates: TaxRateConfig[],
+  value: string,
+  currentId = '',
+): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const current = rates.find((r) => String(r.id) === currentId);
+  if (current && (String(current.id) === raw || Number(current.ratePercent) === Number(raw))) {
+    return currentId;
+  }
+  const byId = rates.find((r) => String(r.id) === raw);
+  if (byId) return String(byId.id);
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) return '';
+  const byRate = rates.find((r) => Number(r.ratePercent) === numeric);
+  return byRate ? String(byRate.id) : '';
+}
+
 /** GSTIN state code = first two characters (e.g. 27 = Maharashtra). */
 export function gstinState(gstin?: string | null): string | null {
   const g = String(gstin ?? '').trim().toUpperCase();
