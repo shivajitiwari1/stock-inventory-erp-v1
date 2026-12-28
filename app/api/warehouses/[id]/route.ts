@@ -6,6 +6,7 @@ import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
 import { readWarehouseSummary } from '@/lib/warehouseReadModel';
 
 type RouteContext = { params: Promise<{ id: string }> };
+const WAREHOUSE_TYPES = ['MAIN', 'STORE', 'SITE', 'TRANSIT', 'SCRAP', 'QUARANTINE'];
 
 async function runGET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
@@ -32,6 +33,28 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const [current] = await d1Query<Record<string, unknown>>('SELECT * FROM warehouses WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!current) {
       return NextResponse.json({ error: 'Warehouse not found' }, { status: 404 });
+    }
+
+    // Omitted fields (for example, a status-only restore) are not edits.
+    const currentCode = String(current.code ?? '').trim().toUpperCase();
+    const requestedCode = body.code !== undefined ? String(body.code ?? '').trim().toUpperCase() : currentCode;
+    if (body.code !== undefined && !requestedCode && currentCode) {
+      return NextResponse.json({ error: 'Warehouse code cannot be empty' }, { status: 400 });
+    }
+    const requestedType = body.warehouseType !== undefined ? String(body.warehouseType) : String(current.warehouseType ?? 'MAIN');
+    if (body.warehouseType !== undefined && !WAREHOUSE_TYPES.includes(requestedType)) {
+      return NextResponse.json({ error: 'Unknown warehouse type' }, { status: 400 });
+    }
+    const codeChanged = requestedCode !== currentCode;
+    const typeChanged = requestedType !== String(current.warehouseType ?? 'MAIN');
+    const identityChanged = codeChanged || typeChanged;
+    const code = codeChanged ? requestedCode : current.code;
+    const warehouseType = typeChanged ? requestedType : current.warehouseType;
+    if (codeChanged) {
+      // tenantHandler holds the company registry write lock for the entire
+      // request; POST and PUT cannot race one another on this duplicate check.
+      const duplicate = await d1Query('SELECT id FROM warehouses WHERE companyId = ? AND code = ? AND id <> ?', [user.companyId, code, id]);
+      if (duplicate.length) return NextResponse.json({ error: 'Warehouse code already exists' }, { status: 409 });
     }
 
     const now = new Date().toISOString();
@@ -61,13 +84,15 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       if (!proj.length) return NextResponse.json({ error: 'Unknown project for this company' }, { status: 400 });
     }
     const ownershipChanged = Number(current.shared ?? 0) !== shared || String(current.projectId ?? '') !== String(projectId ?? '');
-    if (ownershipChanged) {
+    // Preserve the identity of warehouses with stock/history; the old route
+    // never changed either identity field. Permit edits to unused warehouses.
+    if (ownershipChanged || identityChanged) {
       const alloc = await d1Query<{ n: number }>(
         'SELECT COUNT(*) AS n FROM stock_allocations WHERE companyId = ? AND warehouseId = ?',
         [user.companyId, id]
       );
       if (Number(alloc[0]?.n ?? 0) > 0) {
-        return NextResponse.json({ error: 'This warehouse has project stock allocations. Release them before changing its project or shared setting.' }, { status: 409 });
+        return NextResponse.json({ error: identityChanged ? 'This warehouse has project stock allocations. Release them before changing its code or type.' : 'This warehouse has project stock allocations. Release them before changing its project or shared setting.' }, { status: 409 });
       }
       const held = await d1Query<{ n: number }>(
         `SELECT COUNT(*) AS n FROM inventory WHERE warehouseId = ? AND companyId = ?
@@ -76,7 +101,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       );
       const ledger = await d1Query<{ n: number }>('SELECT COUNT(*) AS n FROM stock_ledger WHERE warehouseId = ? AND companyId = ?', [id, user.companyId]);
       if (Number(held[0]?.n ?? 0) > 0 || Number(ledger[0]?.n ?? 0) > 0) {
-        return NextResponse.json({ error: 'This warehouse has stock or transaction history. Use an authorized migration workflow to change its project.' }, { status: 409 });
+        return NextResponse.json({ error: identityChanged ? 'This warehouse has stock or transaction history. Use an authorized migration workflow to change its code or type.' : 'This warehouse has stock or transaction history. Use an authorized migration workflow to change its project.' }, { status: 409 });
       }
     }
 
@@ -85,9 +110,9 @@ async function runPUT(request: NextRequest, context: RouteContext) {
 
     await d1Run(
       `UPDATE warehouses
-       SET name = ?, location = ?, address = ?, manager = ?, capacity = ?, capacityUnit = ?, capacityMode = ?, warningThreshold = ?, enforcement = ?, status = ?, archivedAt = ?, projectId = ?, shared = ?, binTracking = ?, updatedAt = ?
+       SET name = ?, code = ?, warehouseType = ?, location = ?, address = ?, manager = ?, capacity = ?, capacityUnit = ?, capacityMode = ?, warningThreshold = ?, enforcement = ?, status = ?, archivedAt = ?, projectId = ?, shared = ?, binTracking = ?, updatedAt = ?
        WHERE id = ? AND companyId = ?`,
-      [name, location, address, manager, capacity, body.capacityUnit ?? current.capacityUnit ?? 'UNITS', capMode, warningThreshold, enforcement,
+      [name, code, warehouseType, location, address, manager, capacity, body.capacityUnit ?? current.capacityUnit ?? 'UNITS', capMode, warningThreshold, enforcement,
        status, archivedAt, projectId, shared, binTracking, now, id, user.companyId]
     );
 

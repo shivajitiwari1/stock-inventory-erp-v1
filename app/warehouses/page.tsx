@@ -560,7 +560,7 @@ function WarehouseModal({ warehouse, projects = [], onClose, onSave }: {
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input type="text" placeholder="Warehouse Name *" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required />
-            <input type="text" placeholder="Warehouse Code (auto if empty)" value={formData.code ?? ''} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <input type="text" placeholder={warehouse?.code ? "Warehouse Code *" : "Warehouse Code (auto on create)"} required={Boolean(warehouse?.code)} value={formData.code ?? ''} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <select value={formData.projectId ?? ''} onChange={(e) => setFormData({ ...formData, projectId: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required>
               <option value="">Select Project *</option>
               {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}

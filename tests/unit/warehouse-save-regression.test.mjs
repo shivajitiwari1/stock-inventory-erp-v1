@@ -28,7 +28,7 @@ function fixture() {
   db.exec(`
     CREATE TABLE projects (id TEXT, companyId TEXT, name TEXT, code TEXT, PRIMARY KEY(id, companyId));
     CREATE TABLE warehouses (
-      id TEXT, companyId TEXT, name TEXT, code TEXT, warehouseType TEXT, location TEXT,
+      id TEXT, companyId TEXT, name TEXT, code TEXT COLLATE NOCASE, warehouseType TEXT, location TEXT,
       address TEXT, manager TEXT, capacity REAL, capacityUnit TEXT, capacityMode TEXT,
       warningThreshold INTEGER, enforcement TEXT, currentUsage REAL, binTracking INTEGER,
       status TEXT, projectId TEXT, shared INTEGER, createdAt TEXT, updatedAt TEXT, archivedAt TEXT,
@@ -36,6 +36,8 @@ function fixture() {
     );
     CREATE TABLE inventory (warehouseId TEXT, companyId TEXT, availableQuantity REAL, reservedQuantity REAL,
       damagedQuantity REAL, lostQuantity REAL, totalQuantity REAL);
+    CREATE TABLE stock_allocations (warehouseId TEXT, companyId TEXT);
+    CREATE TABLE stock_ledger (warehouseId TEXT, companyId TEXT);
     INSERT INTO projects VALUES ('p1', 'co', 'Main Project', 'P1'), ('p1', 'other', 'Foreign Project', 'P2');
   `);
   const d1 = {
@@ -164,3 +166,82 @@ test('UI uses the allowlist both on form initialization and submission; tenant s
   assert.match(ui, /body: JSON\.stringify\(warehouseFormValues\(formData\)\)/);
   assert.match(read('lib/tenantHandler.ts'), /'companyId' in body\|\|'tenantId' in body\|\|'portal' in body\|\|'database' in body/);
 });
+
+test('PUT persists normalized code and type for an unused warehouse, and omission preserves them', async () => {
+  const f = fixture();
+  try {
+    const original = await f.create();
+    const updated = await f.individual.PUT(f.request({ code: '  qa-new  ', warehouseType: 'SITE' }), f.context(original.id));
+    assert.equal(updated.status, 200, await updated.clone().text());
+    const row = await updated.json();
+    assert.equal(row.code, 'QA-NEW');
+    assert.equal(row.warehouseType, 'SITE');
+    const reread = await f.individual.GET({}, f.context(original.id));
+    assert.equal((await reread.json()).code, 'QA-NEW');
+    const partial = await f.individual.PUT(f.request({ manager: 'QA' }), f.context(original.id));
+    assert.equal(partial.status, 200);
+    const saved = await partial.json();
+    assert.equal(saved.code, 'QA-NEW');
+    assert.equal(saved.warehouseType, 'SITE');
+  } finally { f.db.close(); }
+});
+
+test('PUT rejects duplicate code including archived records, permits same code in another company, and preserves fields on rejection', async () => {
+  const f = fixture();
+  try {
+    const original = await f.create();
+    f.db.prepare("INSERT INTO warehouses (id,companyId,code,status) VALUES (?,?,?,?)").run('other-warehouse', 'co', 'TAKEN', 'ARCHIVED');
+    f.db.prepare("INSERT INTO warehouses (id,companyId,code,status) VALUES (?,?,?,?)").run('foreign-warehouse', 'other', 'FOREIGN', 'ACTIVE');
+    const duplicate = await f.individual.PUT(f.request({ code: 'taken', warehouseType: 'SITE' }), f.context(original.id));
+    assert.equal(duplicate.status, 409);
+    assert.equal((await duplicate.json()).error, 'Warehouse code already exists');
+    const unchanged = await (await f.individual.GET({}, f.context(original.id))).json();
+    assert.equal(unchanged.code, original.code);
+    assert.equal(unchanged.warehouseType, original.warehouseType);
+    const valid = await f.individual.PUT(f.request({ code: 'foreign', warehouseType: 'SITE' }), f.context(original.id));
+    assert.equal(valid.status, 200);
+    assert.equal((await valid.json()).code, 'FOREIGN');
+    const same = await f.individual.PUT(f.request({ code: 'foreign' }), f.context(original.id));
+    assert.equal(same.status, 200);
+  } finally { f.db.close(); }
+});
+
+test('PUT rejects an invalid type or erasing an existing warehouse code, and rejects foreign warehouse target', async () => {
+  const f = fixture();
+  try {
+    const original = await f.create();
+    for (const patch of [{ code: '   ' }, { warehouseType: 'UNKNOWN' }, { warehouseType: null }]) {
+      const result = await f.individual.PUT(f.request(patch), f.context(original.id));
+      assert.equal(result.status, 400, await result.clone().text());
+    }
+    f.db.prepare("INSERT INTO warehouses (id,companyId,code,status) VALUES (?,?,?,?)").run('foreign-only', 'other', 'FOREIGN', 'ACTIVE');
+    assert.equal((await f.individual.PUT(f.request({ code: 'NEW' }), f.context('foreign-only'))).status, 404);
+    assert.equal(f.db.prepare("SELECT code FROM warehouses WHERE id = 'foreign-only'").get().code, 'FOREIGN');
+    assert.equal((await (await f.individual.GET({}, f.context(original.id))).json()).code, original.code);
+  } finally { f.db.close(); }
+});
+
+for (const history of ['inventory', 'stock_ledger', 'stock_allocations']) {
+  test(`PUT prevents code/type changes with existing ${history} but permits unchanged identity and ordinary edits`, async () => {
+    const f = fixture();
+    try {
+      const original = await f.create();
+      if (history === 'inventory') {
+        f.db.prepare('INSERT INTO inventory VALUES (?, ?, ?, ?, ?, ?, ?)').run(original.id, 'co', 0, 2, 0, 0, 2);
+      } else {
+        f.db.prepare(`INSERT INTO ${history} VALUES (?, ?)`).run(original.id, 'co');
+      }
+      for (const patch of [{ code: 'QA-CHANGED' }, { warehouseType: 'SITE' }]) {
+        const response = await f.individual.PUT(f.request({ ...patch, manager: 'Not saved' }), f.context(original.id));
+        assert.equal(response.status, 409, await response.clone().text());
+      }
+      const unchanged = await (await f.individual.GET({}, f.context(original.id))).json();
+      assert.equal(unchanged.code, original.code);
+      assert.equal(unchanged.warehouseType, original.warehouseType);
+      assert.equal(unchanged.manager, original.manager);
+      const valid = await f.individual.PUT(f.request({ code: original.code, warehouseType: original.warehouseType, manager: 'QA' }), f.context(original.id));
+      assert.equal(valid.status, 200);
+      assert.equal((await valid.json()).manager, 'QA');
+    } finally { f.db.close(); }
+  });
+}
