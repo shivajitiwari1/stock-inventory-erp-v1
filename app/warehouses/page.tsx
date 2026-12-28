@@ -2,6 +2,7 @@
 import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
+import { warehouseFormValues } from '@/lib/warehouseForm';
 import { useAuth } from '@/components/AuthContext';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiX, FiRefreshCw, FiLoader, FiPackage } from 'react-icons/fi';
 
@@ -507,24 +508,14 @@ function ArchiveConfirmModal({ onConfirm, onCancel, isLoading }: { onConfirm: ()
   );
 }
 
-function WarehouseModal({ warehouse, projects = [], onClose, onSave }: any) {
+function WarehouseModal({ warehouse, projects = [], onClose, onSave }: {
+  warehouse: Warehouse | null;
+  projects?: { id: string; name: string; code?: string }[];
+  onClose: () => void;
+  onSave: (warehouse: Warehouse) => void;
+}) {
   const singleProjectId = projects.length === 1 ? projects[0].id : '';
-  const [formData, setFormData] = useState(warehouse ? { ...warehouse, binTracking: Number(warehouse.binTracking ?? 0) } : {
-    name: '',
-    code: '',
-    projectId: singleProjectId,
-    warehouseType: 'MAIN',
-    location: '',
-    manager: '',
-    address: '',
-    capacity: 0,
-    capacityUnit: 'UNITS',
-    capacityMode: 'QUANTITY',
-    warningThreshold: 80,
-    enforcement: 'WARN',
-    binTracking: 0,
-    status: 'ACTIVE',
-  });
+  const [formData, setFormData] = useState(() => warehouseFormValues(warehouse, singleProjectId));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -538,7 +529,7 @@ function WarehouseModal({ warehouse, projects = [], onClose, onSave }: any) {
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(warehouseFormValues(formData)),
       });
       const data = await response.json().catch(() => null);
       if (response.ok) {
@@ -572,7 +563,7 @@ function WarehouseModal({ warehouse, projects = [], onClose, onSave }: any) {
             <input type="text" placeholder="Warehouse Code (auto if empty)" value={formData.code ?? ''} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <select value={formData.projectId ?? ''} onChange={(e) => setFormData({ ...formData, projectId: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" required>
               <option value="">Select Project *</option>
-              {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <select value={formData.warehouseType ?? 'MAIN'} onChange={(e) => setFormData({ ...formData, warehouseType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
               {['MAIN', 'STORE', 'SITE', 'TRANSIT', 'SCRAP', 'QUARANTINE'].map(t => <option key={t} value={t}>{t}</option>)}

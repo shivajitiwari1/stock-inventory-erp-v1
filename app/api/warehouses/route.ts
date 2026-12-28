@@ -4,6 +4,7 @@ import { d1Query, d1Run } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
 import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
 import { withCapacity } from '@/lib/warehouseCapacity';
+import { readWarehouseSummary } from '@/lib/warehouseReadModel';
 
 const CAPACITY_MODES = ['QUANTITY', 'WEIGHT', 'VOLUME', 'PALLETS', 'LOCATIONS'];
 const ENFORCEMENT = ['WARN', 'STRICT'];
@@ -35,7 +36,7 @@ async function runGET(request: NextRequest) {
     const rows = await d1Query<Record<string, unknown>>(
       `SELECT w.*, p.name AS projectName, p.code AS projectCode
          FROM warehouses w
-         LEFT JOIN projects p ON p.id = w.projectId
+         LEFT JOIN projects p ON p.id = w.projectId AND p.companyId = w.companyId
         WHERE ${where.join(' AND ')}
         ORDER BY w.createdAt DESC`,
       args
@@ -102,9 +103,9 @@ async function runPOST(request: NextRequest) {
     const { userId, userName } = await getAuditUser(request);
     await writeAuditLog({ action: 'CREATE', entityType: 'warehouse', entityId: id, details: name, userId, userName, ipAddress: getClientIp(request) });
 
-    const [row] = await d1Query('SELECT * FROM warehouses WHERE id = ? AND companyId = ?', [id, user.companyId]);
-    const usage = await physicalUsage(user.companyId, [id]);
-    return NextResponse.json(withCapacity(row, usage[id] ?? 0), { status: 201 });
+    const row = await readWarehouseSummary(user.companyId, id);
+    if (!row) return NextResponse.json({ error: 'Warehouse not found after creation' }, { status: 500 });
+    return NextResponse.json(row, { status: 201 });
   } catch (error) {
     const status = (error as { status?: number })?.status;
     if (status) return NextResponse.json({ error: (error as Error).message }, { status });

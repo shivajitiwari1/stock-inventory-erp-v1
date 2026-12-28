@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
 import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
+import { readWarehouseSummary } from '@/lib/warehouseReadModel';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -137,7 +138,8 @@ async function runPUT(request: NextRequest, context: RouteContext) {
     const { userId, userName } = await getAuditUser(request);
     await writeAuditLog({ action: 'UPDATE', entityType: 'warehouse', entityId: id, details: String(name), userId, userName, ipAddress: getClientIp(request) });
 
-    const [updated] = await d1Query('SELECT * FROM warehouses WHERE id = ? AND companyId = ?', [id, user.companyId]);
+    const updated = await readWarehouseSummary(user.companyId, id);
+    if (!updated) return NextResponse.json({ error: 'Warehouse not found after update' }, { status: 500 });
     return NextResponse.json(updated);
   } catch (error) {
     const status = (error as { status?: number })?.status;
@@ -163,8 +165,9 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
       ['ARCHIVED', now, now, id, user.companyId]
     );
 
-    const archived = await d1Query('SELECT * FROM warehouses WHERE id = ? AND companyId = ?', [id, user.companyId]);
-    return NextResponse.json(archived[0]);
+    const archived = await readWarehouseSummary(user.companyId, id);
+    if (!archived) return NextResponse.json({ error: 'Warehouse not found after archive' }, { status: 500 });
+    return NextResponse.json(archived);
   } catch (error) {
     const status = (error as { status?: number })?.status;
     if (status) return NextResponse.json({ error: (error as Error).message }, { status });
