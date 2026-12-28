@@ -127,22 +127,27 @@ export default function WarehousesPage() {
   };
 
   const handleRestore = async (id: string) => {
+    setError(null);
     try {
       const res = await fetch(`/api/warehouses/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'ACTIVE' }),
       });
-      if (res.ok) {
-        const updated = await res.json();
-        setWarehouses(prev => {
-          const newList = prev.map(w => w.id === id ? updated : w);
-          writeCache(newList);
-          return newList;
-        });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(typeof data?.error === 'string' ? data.error : `Failed to restore warehouse (${res.status})`);
+        return;
       }
+      const updated = await res.json();
+      setWarehouses(prev => {
+        const newList = prev.map(w => w.id === id ? updated : w);
+        writeCache(newList);
+        return newList;
+      });
     } catch (error) {
       console.error('Failed to restore warehouse:', error);
+      setError('Failed to restore warehouse');
     }
   };
 
@@ -199,9 +204,9 @@ export default function WarehousesPage() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
+        <div role="alert" className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss error" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="w-4 h-4" />
           </button>
         </div>

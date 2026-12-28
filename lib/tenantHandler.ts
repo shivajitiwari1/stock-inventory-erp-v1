@@ -78,6 +78,20 @@ async function authorize(r:NextRequest,c:Context){
  }
  // /api/documents enforces entity-specific RBAC internally (supports multiple modules).
   if(!p.startsWith('/api/documents')) check(rule&&can(c.user,rule.page,action),'No route rule for this path',403)
+ // Restoration/reactivation consumes the same active-warehouse allowance as
+ // creation. Authorize first, then read under the tenant registry write lock.
+ const warehouseActivationId=r.method==='PUT'?p.match(/^\/api\/warehouses\/([^/]+)\/?$/)?.[1]:undefined
+ if(warehouseActivationId){
+  // The route reads JSON even without a JSON Content-Type header.
+  const body=await r.clone().json().catch(()=>null)
+  if(String(body?.status??'').toUpperCase()==='ACTIVE'){
+   const [current]=await query('select status from warehouses where id=? and companyId=?',[decodeURIComponent(warehouseActivationId),c.company.id],c.db)
+   if(current&&String(current.status??'').toUpperCase()!=='ACTIVE'){
+    const [count]=await query("select count(*) n from warehouses where companyId=? and status='ACTIVE'",[c.company.id],c.db)
+    check(count.n<Number(c.terms.warehouseLimit),'Plan limit reached',409)
+   }
+  }
+ }
  if(p==='/api/analytics/dmr')check(c.modules.includes('dmr'))
  if(p.includes('/attachments')){
   // attachments are gated by the owning module's route rule (not hardcoded)
