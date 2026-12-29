@@ -104,7 +104,11 @@ function parseSheet(ws: ExcelJS.Worksheet, mapping: Record<string, number>): Raw
     const cells: Record<string, unknown> = {};
     let any = false;
     for (const [field, pos] of Object.entries(mapping)) {
-      const value = row.getCell(pos).value;
+      const cell = row.getCell(pos);
+      // ExcelJS omits a cached numeric zero from the public formula value
+      // object. The result getter retains it. Do not evaluate formulas or
+      // substitute zero when the cached result is genuinely absent.
+      const value = cell.type === ExcelJS.ValueType.Formula && cell.result === 0 ? 0 : cell.value;
       cells[field] = value;
       const text = cellText(value);
       raw[field] = text;
