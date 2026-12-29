@@ -1,7 +1,7 @@
 'use client';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from './AuthContext';
 
@@ -12,7 +12,8 @@ interface AdjRow {
 interface Option { id: string; name: string }
 interface Line { productId: string; warehouseId: string; bucket: string; qty: string }
 
-const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+const input = 'block w-full min-w-0 px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+const caption = 'block text-xs font-medium text-gray-700 dark:text-slate-200 mb-1';
 
 /**
  * Shared stock adjustment / scrap page.
@@ -37,6 +38,48 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
   const [form, setForm] = useState({ reason: '', notes: '' });
   const [lines, setLines] = useState<Line[]>([]);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (!showCreate) return;
+    const opener = openerRef.current;
+    reasonRef.current?.focus();
+    return () => { opener?.focus(); };
+  }, [showCreate]);
+
+  useEffect(() => {
+    if (showCreate && formError) errorRef.current?.focus();
+  }, [showCreate, formError]);
+
+  const closeCreate = () => {
+    if (!saving) setShowCreate(false);
+  };
+
+  const handleDialogKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeCreate();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
+    );
+    if (!focusable?.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -53,6 +96,8 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = async () => {
+    setFormError('');
+    setMessage('');
     setShowCreate(true);
     setLines([{ productId: '', warehouseId: '', bucket: isScrap ? 'DAMAGED' : 'AVAILABLE', qty: '' }]);
     if (!products.length) {
@@ -68,6 +113,7 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
   const create = async () => {
     setSaving(true);
     setMessage('');
+    setFormError('');
     try {
       const items = lines.flatMap((l) => {
         const qty = Math.abs(Number(l.qty));
@@ -82,18 +128,22 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
         const delta = Number(l.qty);
         return delta === 0 ? [] : [{ productId: l.productId, warehouseId: l.warehouseId, bucket: l.bucket, qtyDelta: delta }];
       });
-      if (!items.length) { setMessage('Add at least one valid line'); return; }
+      if (!items.length) { setFormError('Add at least one valid line'); return; }
 
       const res = await fetch('/api/stock-adjustments', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ adjustmentType: type, reason: form.reason, notes: form.notes, items }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Posting failed'); return; }
+      if (!res.ok) { setFormError(data.error ?? 'Posting failed'); return; }
       setMessage(`Posted ${data.docNo} (${data.lines} ledger lines)`);
       setShowCreate(false);
       setForm({ reason: '', notes: '' });
       fetchRows();
+    } catch {
+      // A transport/response failure may have occurred after the server committed.
+      // Do not assume rejection or automatically retry the write.
+      setFormError('Unable to confirm posting. Check the document list before retrying.');
     } finally { setSaving(false); }
   };
 
@@ -114,13 +164,13 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
           </p>
         </div>
         {canDo('stock-management', 'edit') && (
-          <button onClick={openCreate} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+          <button type="button" ref={openerRef} onClick={openCreate} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
             <FiPlus /> {isScrap ? 'New Scrap Entry' : 'New Adjustment'}
           </button>
         )}
       </div>
 
-      {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
+      {message && !showCreate && <p role="status" className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
         <div className="overflow-x-auto">
@@ -161,57 +211,85 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="font-bold text-gray-800 dark:text-slate-100">{isScrap ? 'New Scrap Entry' : 'New Stock Adjustment'}</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4" onClick={closeCreate}>
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="adjustment-dialog-title"
+            className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full min-w-0 max-w-3xl max-h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()} onKeyDown={handleDialogKey}>
+            <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-gray-200 dark:border-slate-700">
+              <h2 id="adjustment-dialog-title" className="font-bold text-gray-800 dark:text-slate-100">{isScrap ? 'New Scrap Entry' : 'New Stock Adjustment'}</h2>
+              <button type="button" onClick={closeCreate} disabled={saving} aria-label="Close adjustment form" className="shrink-0 p-2 rounded-lg text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"><FiX /></button>
             </div>
-            <div className="px-5 py-4 space-y-3">
-              <input placeholder="Reason (required)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${input} w-full`} />
-              <textarea placeholder="Notes (optional)" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={`${input} w-full`} />
+            <div className="min-h-0 min-w-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-3">
+              <label className="block min-w-0">
+                <span className={caption}>Reason (required)</span>
+                <input ref={reasonRef} placeholder="Reason (required)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={input} />
+              </label>
+              <label className="block min-w-0">
+                <span className={caption}>Notes (optional)</span>
+                <textarea placeholder="Notes (optional)" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={input} />
+              </label>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs uppercase tracking-wide text-gray-400">Lines</p>
-                  <button onClick={() => setLines([...lines, { productId: '', warehouseId: '', bucket: isScrap ? 'DAMAGED' : 'AVAILABLE', qty: '' }])}
-                    className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-300">Lines</p>
+                  <button type="button" onClick={() => setLines([...lines, { productId: '', warehouseId: '', bucket: isScrap ? 'DAMAGED' : 'AVAILABLE', qty: '' }])}
+                    className="text-xs px-3 py-2 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300 focus-visible:outline-2 focus-visible:outline-blue-600">+ Add line</button>
                 </div>
                 {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_1fr_110px_90px_32px] gap-2 items-center">
-                    <select value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input}>
-                      <option value="">Product…</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
-                    <select value={l.warehouseId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, warehouseId: e.target.value } : x))} className={input}>
-                      <option value="">Warehouse…</option>
-                      {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                    </select>
-                    {isScrap ? (
-                      <select value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
-                        <option value="DAMAGED">To Damaged</option>
-                        <option value="LOST">To Lost</option>
-                      </select>
-                    ) : (
-                      <select value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
-                        {['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'].map((b) => <option key={b} value={b}>{b}</option>)}
-                      </select>
-                    )}
-                    <input type="number" step="any" placeholder={isScrap ? 'Qty' : '± Qty'} value={l.qty}
-                      onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, qty: e.target.value } : x))} className={input} />
-                    <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
-                  </div>
+                  <fieldset key={idx} className="min-w-0 rounded-lg border border-gray-200 dark:border-slate-600 px-3 pb-3">
+                    <legend className="px-1 text-xs font-medium text-gray-600 dark:text-slate-300">Line {idx + 1}</legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end min-w-0">
+                      <label className="min-w-0">
+                        <span className={caption}>Product</span>
+                        <select value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input}>
+                          <option value="">Product…</option>
+                          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="min-w-0">
+                        <span className={caption}>Warehouse</span>
+                        <select value={l.warehouseId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, warehouseId: e.target.value } : x))} className={input}>
+                          <option value="">Warehouse…</option>
+                          {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="min-w-0">
+                        <span className={caption}>{isScrap ? 'Destination bucket' : 'Stock bucket'}</span>
+                        {isScrap ? (
+                          <select value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
+                            <option value="DAMAGED">To Damaged</option>
+                            <option value="LOST">To Lost</option>
+                          </select>
+                        ) : (
+                          <select value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
+                            {['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'].map((b) => <option key={b} value={b}>{b}</option>)}
+                          </select>
+                        )}
+                      </label>
+                      <div className="flex items-end gap-2 min-w-0">
+                        <label className="flex-1 min-w-0">
+                          <span className={caption}>{isScrap ? 'Quantity' : 'Quantity (+/−)'}</span>
+                          <input type="number" step="any" placeholder={isScrap ? 'Qty' : '± Qty'} value={l.qty}
+                            onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, qty: e.target.value } : x))} className={input} />
+                        </label>
+                        <button type="button" onClick={() => setLines(lines.filter((_, i) => i !== idx))} aria-label={`Remove line ${idx + 1}`} className="shrink-0 p-2.5 rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-blue-600"><FiX /></button>
+                      </div>
+                    </div>
+                  </fieldset>
                 ))}
               </div>
-              <p className="text-[11px] text-gray-400">
+              <p className="text-xs text-gray-600 dark:text-slate-300">
                 {isScrap
                   ? 'Scrap moves quantity from AVAILABLE into the selected bucket - both ledger lines post atomically.'
                   : 'Positive quantity adds to the bucket, negative removes it. The central engine rejects negative balances.'}
               </p>
             </div>
-            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
-              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || !form.reason.trim()} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Posting…' : 'Post'}</button>
+            <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-slate-700 space-y-2">
+              {formError && <p ref={errorRef} tabIndex={-1} role="alert" className="max-h-32 overflow-y-auto break-words rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-3 text-sm text-red-800 dark:text-red-200 focus-visible:outline-2 focus-visible:outline-red-600">{formError}</p>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={closeCreate} disabled={saving} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50">Cancel</button>
+                <button type="button" onClick={create} disabled={saving || !form.reason.trim()} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-600">{saving ? 'Posting…' : 'Post'}</button>
+              </div>
             </div>
           </div>
         </div>
