@@ -60,6 +60,15 @@ async function runPOST(request: NextRequest, context: { params: Promise<{ entity
       if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
     }
 
+    // A same-company location is not necessarily in the selected warehouse.
+    if (entity === 'bins' && fields.locationId) {
+      const location = await d1Query(
+        'SELECT id FROM warehouse_locations WHERE id = ? AND warehouseId = ? AND companyId = ?',
+        [fields.locationId, fields.warehouseId ?? null, user.companyId]
+      );
+      if (!location.length) return NextResponse.json({ error: 'Location must belong to the selected warehouse' }, { status: 400 });
+    }
+
     if (config.duplicateCheck) {
       const dup = config.duplicateCheck(fields);
       if (dup) {

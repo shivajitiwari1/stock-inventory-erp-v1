@@ -34,6 +34,41 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       if (!found.length) return NextResponse.json({ error: `Unknown ${field} for this company` }, { status: 400 });
     }
 
+    const warehouseId = updates.warehouseId !== undefined ? updates.warehouseId : existing.warehouseId;
+    const warehouseChanged = String(warehouseId ?? '') !== String(existing.warehouseId ?? '');
+    if (entity === 'bins') {
+      // Changing this ownership would reattribute balances to another warehouse
+      // without a stock transaction, or detach immutable ledger history.
+      if (warehouseChanged) {
+        const held = await d1Query(
+          'SELECT 1 FROM bin_stock WHERE binId = ? AND companyId = ? AND totalQuantity <> 0 LIMIT 1',
+          [id, user.companyId]
+        );
+        if (held.length) return NextResponse.json({ error: 'Bin still holds stock. Move or adjust stock before changing its warehouse.' }, { status: 409 });
+        const history = await d1Query(
+          'SELECT 1 FROM stock_ledger WHERE binId = ? AND companyId = ? LIMIT 1',
+          [id, user.companyId]
+        );
+        if (history.length) return NextResponse.json({ error: 'Bin is referenced by stock history and cannot change warehouse.' }, { status: 409 });
+      }
+      const locationId = updates.locationId !== undefined ? updates.locationId : existing.locationId;
+      const locationChanged = String(locationId ?? '') !== String(existing.locationId ?? '');
+      if ((warehouseChanged || locationChanged) && locationId) {
+        const location = await d1Query(
+          'SELECT id FROM warehouse_locations WHERE id = ? AND warehouseId = ? AND companyId = ?',
+          [locationId, warehouseId ?? null, user.companyId]
+        );
+        if (!location.length) return NextResponse.json({ error: 'Location must belong to the selected warehouse' }, { status: 400 });
+      }
+    } else if (entity === 'warehouse-locations' && warehouseChanged) {
+      // Moving the parent must not invalidate the warehouse of any child bin.
+      const children = await d1Query(
+        'SELECT 1 FROM bins WHERE locationId = ? AND companyId = ? LIMIT 1',
+        [id, user.companyId]
+      );
+      if (children.length) return NextResponse.json({ error: 'Location has bins. Reassign them before changing its warehouse.' }, { status: 409 });
+    }
+
     const sets = Object.keys(updates).map((k) => `${k} = ?`).join(', ');
     await d1Run(
       `UPDATE ${config.table} SET ${sets} WHERE id = ? AND companyId = ?`,
