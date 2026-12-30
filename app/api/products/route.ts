@@ -4,6 +4,7 @@ import { RowDataPacket } from '@/lib/sql-types';
 import { withTransaction } from '@/lib/d1';
 import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { postStockEvent } from '@/services/stockService';
+import { resolveProductCategory } from '@/lib/productCategory';
 
 async function runGET(request: NextRequest) {
   try {
@@ -77,10 +78,14 @@ async function runPOST(request: NextRequest) {
     }
 
     const newProduct = await withTransaction(async (conn) => {
+      const { category, categoryId } = await resolveProductCategory(body, {}, async (categoryId) => {
+        const [rows] = await conn.query<RowDataPacket[]>('SELECT id, name, status FROM categories WHERE id = ? AND companyId = ?', [categoryId, user.companyId]);
+        return rows[0] as { id: string; name: string; status: string } | undefined;
+      });
       await conn.query(
-        `INSERT INTO products (id, companyId, name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, createdAt, updatedAt, hsnCode)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, user.companyId, name, sku, '', description ?? null, unitType ?? null, price ?? null, image ?? null, minQuantity ?? null, supplierId ?? '', supplierName ?? '', now, now, body.hsnCode ?? null]
+        `INSERT INTO products (id, companyId, name, sku, category, categoryId, description, unitType, price, image, minQuantity, supplierId, supplierName, createdAt, updatedAt, hsnCode)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, user.companyId, name, sku, category ?? '', categoryId ?? null, description ?? null, unitType ?? null, price ?? null, image ?? null, minQuantity ?? null, supplierId ?? '', supplierName ?? '', now, now, body.hsnCode ?? null]
       );
 
       // Create inventory records: for selected warehouse only, or all active warehouses

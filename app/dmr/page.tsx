@@ -3,6 +3,7 @@ import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 import GstSlabSelect from '@/components/GstSlabSelect';
 import { useAuth } from '@/components/AuthContext';
+import { useProject } from '@/components/ProjectContext';
 import { isDmrMaker } from '@/lib/dmrApproval';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -112,6 +113,7 @@ const fmtDate = (v: unknown) => (v ? String(v).slice(0, 10) : '—');
 
 export default function DmrRegisterPage() {
   const { canDo, user } = useAuth();
+  const { selectedProjectId } = useProject();
   const [tab, setTab] = useState<'entries' | 'imported'>('entries');
   const [modules, setModules] = useState<string[]>([]);
 
@@ -134,7 +136,8 @@ export default function DmrRegisterPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [source, setSource] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [projectIdOverride, setProjectId] = useState<string | null>(null);
+  const projectId = projectIdOverride ?? selectedProjectId;
   const [warehouseId, setWarehouseId] = useState('');
   const [supplierFilter, setSupplierFilter] = useState('');
   const [materialFilter, setMaterialFilter] = useState('');
@@ -227,14 +230,30 @@ export default function DmrRegisterPage() {
     (async () => {
       try {
         const sp = new URLSearchParams({ page: String(importedPage), pageSize: String(PAGE_SIZE) });
-        const res = await fetch(`/api/dmr/rows?${sp}`);
-        if (!res.ok || cancelled) return;
-        const data = await res.json();
-        if (!cancelled) {
-          setImportedRows(data.rows ?? []);
-          setImportedTotal(data.total ?? 0);
+        // Use the same DMR register endpoint as dashboard/summary to keep counts aligned.
+        let res = await fetch(`/api/dmr?${sp}`);
+        let data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          // Fallback to rows endpoint for compatibility.
+          res = await fetch(`/api/dmr/rows?${sp}`);
+          data = await res.json().catch(() => ({}));
         }
-      } catch { /* imported history is secondary */ }
+        if (cancelled) return;
+        if (!res.ok) {
+          console.error('Failed to load imported DMR rows', res.status, data);
+          setImportedRows([]);
+          setImportedTotal(0);
+          return;
+        }
+        setImportedRows(data.rows ?? []);
+        setImportedTotal(data.total ?? 0);
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to load imported DMR rows', err);
+          setImportedRows([]);
+          setImportedTotal(0);
+        }
+      }
     })();
     return () => { cancelled = true; };
   }, [tab, importedPage]);

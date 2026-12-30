@@ -239,47 +239,83 @@ export default function LabourBillingPage() {
             </div>
             <div className="px-5 py-4 space-y-3">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <select value={form.contractorId} onChange={(e) => setForm({ ...form, contractorId: e.target.value })} aria-label="Contractor" className={input}>
-                  <option value="">Contractor…</option>
-                  {contractors.map((c) => <option key={c.id} value={c.id}>{c.name}{c.category ? ` (${c.category})` : ''}</option>)}
-                </select>
-                <input type="date" value={form.billDate} onChange={(e) => setForm({ ...form, billDate: e.target.value })} aria-label="Bill date" className={input} />
-                <input type="date" value={form.periodFrom} onChange={(e) => setForm({ ...form, periodFrom: e.target.value })} aria-label="Period from" className={input} />
-                <input type="date" value={form.periodTo} onChange={(e) => setForm({ ...form, periodTo: e.target.value })} aria-label="Period to" className={input} />
-                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={input}>
-                  <option value="">Project…</option>
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} aria-label="Department" className={input}>
-                  <option value="">Department…</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-                <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} aria-label="Work location" className={input}>
-                  <option value="">Work location…</option>
-                  {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-                <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} aria-label="Cost centre" className={input}>
-                  <option value="">Cost centre…</option>
-                  {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={input}>
-                  <option value="">GST slab…</option>
-                  {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
-                </select>
-                <select value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} aria-label="Payment terms" className={input}>
-                  <option value="">Payment terms…</option>
-                  {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-                <input placeholder="Deductions" type="number" min="0" step="any" value={form.deductions} onChange={(e) => setForm({ ...form, deductions: e.target.value })} className={input} />
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Contractor</span>
+                  <select value={form.contractorId} onChange={(e) => setForm({ ...form, contractorId: e.target.value })} aria-label="Contractor" className={input}>
+                    <option value="">Select contractor</option>
+                    {contractors.map((c) => <option key={c.id} value={c.id}>{c.name}{c.category ? ` (${c.category})` : ''}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Bill Date</span>
+                  <input type="date" value={form.billDate} onChange={(e) => setForm({ ...form, billDate: e.target.value })} aria-label="Bill date" className={input} />
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period From</span>
+                  <input type="date" value={form.periodFrom} onChange={(e) => setForm({ ...form, periodFrom: e.target.value })} aria-label="Period from" className={input} />
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period To</span>
+                  <input type="date" value={form.periodTo} onChange={(e) => setForm({ ...form, periodTo: e.target.value })} aria-label="Period to" className={input} />
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Project</span>
+                  <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={input}>
+                    <option value="">Select project</option>
+                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Department</span>
+                  <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} aria-label="Department" className={input}>
+                    <option value="">Select department</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Work Location</span>
+                  <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} aria-label="Work location" className={input}>
+                    <option value="">Select work location</option>
+                    {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Cost Centre</span>
+                  <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} aria-label="Cost centre" className={input}>
+                    <option value="">Select cost centre</option>
+                    {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">GST Slab</span>
+                  <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={input}>
+                    <option value="">Select GST slab</option>
+                    {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Payment Terms</span>
+                  <select value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} aria-label="Payment terms" className={input}>
+                    <option value="">Select payment terms</option>
+                    {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                </label>
+                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Deductions</span>
+                  <input placeholder="0" type="number" min="0" step="any" value={form.deductions} onChange={(e) => setForm({ ...form, deductions: e.target.value })} className={input} />
+                </label>
               </div>
-              <textarea placeholder="Remarks…" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} rows={2} className={`${input} w-full`} />
 
-              <div className="space-y-2">
-                <div className="grid grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+              {(contractors.length === 0 || departments.length === 0 || workLocations.length === 0 || costCentres.length === 0 || taxRates.length === 0 || terms.length === 0) && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-amber-300">
+                  Some master lists are empty. Quick create:
+                  <a href="/contractors" className="underline font-medium">Contractors</a>{' · '}
+                  <a href="/departments" className="underline font-medium">Departments</a>{' · '}
+                  <a href="/admin/masters?entity=work-locations" className="underline font-medium">Work Locations</a>{' · '}
+                  <a href="/admin/masters?entity=cost_centres" className="underline font-medium">Cost Centres</a>{' · '}
+                  <a href="/admin/masters?entity=taxes" className="underline font-medium">Tax Config</a>{' · '}
+                  <a href="/admin/masters?entity=payment-terms" className="underline font-medium">Payment Terms</a>
+                </div>
+              )}
+              <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Remarks</span>
+              <textarea placeholder="Remarks…" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} rows={2} className={`${input} w-full`} />
+              </label>
+
+              <div className="space-y-2 overflow-x-auto">
+                <div className="grid min-w-[760px] grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
                   <span>Worker</span><span>Work description</span><span>UOM</span><span>Qty</span><span>Rate</span><span>GST %</span><span className="text-right">Amount</span><span />
                 </div>
                 {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 items-center">
+                  <div key={idx} className="grid min-w-[760px] grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 items-center">
                     <input value={l.workerName} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workerName: e.target.value } : x))} placeholder="Worker / gang" className={input} />
                     <input value={l.workDescription} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workDescription: e.target.value } : x))} placeholder="Work done" className={input} />
                     <input value={l.uom} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, uom: e.target.value } : x))} placeholder="DAY" className={input} />
@@ -308,7 +344,7 @@ export default function LabourBillingPage() {
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || !lines.some((l) => (l.workDescription || l.workerName) && l.rate !== '')} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+              <button onClick={create} disabled={saving || !lines.some((l) => (l.workDescription || l.workerName) && l.rate !== '')} title={!lines.some((l) => (l.workDescription || l.workerName) && l.rate !== '') ? 'Add at least one line with worker/work description and rate' : ''} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving...' : 'Create Draft'}</button>
             </div>
           </div>
         </div>

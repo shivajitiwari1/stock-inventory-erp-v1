@@ -75,8 +75,8 @@ export const TENANT_MENU: MenuGroupDef[] = [
   {
     key: 'approvals', label: 'My Approvals', icon: 'check',
     items: [
-      { href: '/approvals', label: 'Pending Approvals', icon: 'check', permission: { page: 'approvals' }, keywords: ['inbox'] },
-      { href: '/pending-approvals', label: 'My Requests', icon: 'clipboard', permission: { page: 'approvals' }, keywords: ['submitted'] },
+      { href: '/pending-approvals', label: 'Pending Approvals', icon: 'check', permission: { page: 'approvals' }, keywords: ['inbox', 'waiting'] },
+      { href: '/approvals', label: 'Approval Inbox', icon: 'clipboard', permission: { page: 'approvals' }, keywords: ['submitted', 'requests', 'my requests'] },
       { href: '/approval-history', label: 'Approval History', icon: 'fileText', permission: { page: 'approvals' } },
     ],
   },

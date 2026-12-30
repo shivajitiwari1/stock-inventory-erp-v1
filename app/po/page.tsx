@@ -193,7 +193,7 @@ export default function PoPage() {
         </div>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
-          {['DRAFT', 'SUBMITTED', 'APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
+          {['DRAFT', 'SUBMITTED', 'APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
         </select>
       </div>
 
@@ -253,7 +253,7 @@ export default function PoPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowCreate(false)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Purchase Order</h2>
@@ -328,14 +328,14 @@ export default function PoPage() {
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || lookupState !== 'ready' || !form.projectId || !form.warehouseId} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+              <button onClick={create} disabled={saving || lookupState !== 'ready' || !form.projectId || !form.warehouseId || !form.supplierId || !lines.some((l) => l.productId && Number(l.orderedQty) > 0 && l.rate !== '' && Number(l.rate) >= 0)} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving...' : 'Create Draft'}</button>
             </div>
           </div>
         </div>
       )}
 
       {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setDetail(null)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>

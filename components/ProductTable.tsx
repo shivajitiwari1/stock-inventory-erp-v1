@@ -25,6 +25,8 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEdit, onDelete }) 
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
+  const [sortKey, setSortKey] = useState<keyof Product | ''>('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   useEffect(() => {
     fetchProducts();
@@ -54,11 +56,24 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEdit, onDelete }) 
     }
   };
 
+  const toggleSort = (key: keyof Product) => {
+    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    else { setSortKey(key); setSortDir('asc'); }
+  };
+
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          p.sku.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = !filterCategory || p.category === filterCategory;
     return matchesSearch && matchesCategory;
+  }).sort((a, b) => {
+    if (!sortKey) return 0;
+    const av = a[sortKey] ?? '';
+    const bv = b[sortKey] ?? '';
+    const an = Number(av), bn = Number(bv);
+    const numeric = av !== '' && bv !== '' && Number.isFinite(an) && Number.isFinite(bn);
+    const cmp = numeric ? an - bn : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
+    return sortDir === 'asc' ? cmp : -cmp;
   });
 
   const categories = Array.from(new Set(products.map(p => p.category)));
@@ -96,12 +111,12 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEdit, onDelete }) 
         <table className="w-full">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SKU</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unit Type</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Min Qty</th>
+              <th onClick={() => toggleSort('name')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">Name {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+              <th onClick={() => toggleSort('sku')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">SKU {sortKey === 'sku' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+              <th onClick={() => toggleSort('category')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">Category {sortKey === 'category' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+              <th onClick={() => toggleSort('unitType')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">Unit Type {sortKey === 'unitType' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+              <th onClick={() => toggleSort('price')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">Price {sortKey === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+              <th onClick={() => toggleSort('minQuantity')} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer select-none">Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
             </tr>
           </thead>

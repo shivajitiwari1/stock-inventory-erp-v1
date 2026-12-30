@@ -3,6 +3,7 @@ import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
 import { FiSearch } from 'react-icons/fi';
+import { formatDateTime } from '@/lib/format';
 
 interface AuditLog {
   id: string;
@@ -99,7 +100,7 @@ export default function AuditLogsPage() {
               ) : filteredLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
-                    {new Date(log.timestamp).toLocaleString()}
+                    {formatDateTime(log.timestamp)}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-900 hidden sm:table-cell">{log.userName}</td>
                   <td className="px-6 py-4 text-sm">

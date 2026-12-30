@@ -44,6 +44,7 @@ export default function GrnPage() {
   const [pageLoadError, setPageLoadError] = useState(false);
   const [detail, setDetail] = useState<GrnDetail | null>(null);
   const [message, setMessage] = useState('');
+  const [modalError, setModalError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lookupRetry, setLookupRetry] = useState(0);
@@ -160,6 +161,7 @@ export default function GrnPage() {
   const create = async () => {
     setSaving(true);
     setMessage('');
+    setModalError('');
     try {
       const res = await fetch('/api/grn', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -175,7 +177,17 @@ export default function GrnPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      if (!res.ok) {
+        const raw = data.error ?? 'Could not create GRN.';
+        const friendly =
+          raw === 'Provide 1-100 line items'
+            ? 'Please add at least one line item with a received quantity greater than 0.'
+            : raw === 'warehouseId is required'
+              ? 'Please select a warehouse before saving the GRN.'
+              : raw;
+        setModalError(friendly);
+        return;
+      }
       setMessage(`Created ${data.docNo} - post it to update stock`);
       setShowCreate(false);
       setDraftLines([]);
@@ -261,7 +273,7 @@ export default function GrnPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowCreate(false)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Goods Receipt Note</h2>
@@ -318,16 +330,21 @@ export default function GrnPage() {
                 </div>
               )}
             </div>
-            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
-              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving || lookupState !== 'ready'} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 space-y-3">
+              {modalError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{modalError}</div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button onClick={() => { setShowCreate(false); setModalError(''); }} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+                <button onClick={create} disabled={saving || lookupState !== 'ready'} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving...' : 'Create Draft'}</button>
+              </div>
             </div>
-          </div>
         </div>
+          </div>
       )}
 
       {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setDetail(null)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>
@@ -385,7 +402,7 @@ export default function GrnPage() {
       )}
 
       {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setDetail(null)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>

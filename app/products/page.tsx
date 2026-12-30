@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 interface Product {
   id: string;
   name: string;
+  category?: string;
+  categoryId?: string;
   description: string;
   unitType: string;
   price: number;
@@ -25,6 +27,8 @@ interface Product {
 
 type Inventory = { productId: string; availableQuantity: number | string };
 type Option = { id: string; name: string; status?: string; projectName?: string };
+type CategoryOption = { id: string; name: string; status?: string };
+type UomOption = { id: string; code?: string; name: string; status?: string };
 
 export default function ProductsPage() {
   const { canDo } = useAuth();
@@ -32,12 +36,15 @@ export default function ProductsPage() {
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [warehouses, setWarehouses] = useState<Option[]>([]);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [uoms, setUoms] = useState<UomOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -48,20 +55,26 @@ export default function ProductsPage() {
 
   const fetchData = async () => {
     try {
-      const [prodRes, invRes, whRes, suppRes] = await Promise.all([
+      const [prodRes, invRes, whRes, suppRes, catRes, uomRes] = await Promise.all([
         fetch('/api/products'),
         fetch('/api/inventory'),
         fetch('/api/warehouses'),
         fetch('/api/suppliers'),
+        fetch('/api/masters/categories'),
+        fetch('/api/masters/uoms'),
       ]);
       if ([prodRes, invRes, whRes, suppRes].some(r => !r.ok)) throw new Error('Failed to load product data');
-      const [prodData, invData, whData, suppData] = await Promise.all([
+      const [prodData, invData, whData, suppData, catData, uomData] = await Promise.all([
         prodRes.json(), invRes.json(), whRes.json(), suppRes.json(),
+        catRes.ok ? catRes.json() : Promise.resolve([]),
+        uomRes.ok ? uomRes.json() : Promise.resolve([]),
       ]);
       setProducts(prodData || []);
       setInventory(invData || []);
       setWarehouses(whData || []);
       setSuppliers(suppData.suppliers || suppData || []);
+      setCategories(Array.isArray(catData) ? catData : (catData?.categories || []));
+      setUoms(Array.isArray(uomData) ? uomData : (uomData?.uoms || []));
     } catch (error) {
       console.error('Failed to fetch data:', error);
       setError('Failed to load products. Please try again.');
@@ -76,9 +89,13 @@ export default function ProductsPage() {
     })();
   }, []);
 
+  const getAvailableQty = (productId: string) => {
+    const rows = inventory.filter((i) => i.productId === productId);
+    return rows.reduce((s, i) => s + Number(i.availableQuantity ?? 0), 0);
+  };
+
   const getStockStatus = (product: Product) => {
-    const rows = inventory.filter((i) => i.productId === product.id);
-    const available = rows.reduce((s, i) => s + Number(i.availableQuantity ?? 0), 0);
+    const available = getAvailableQty(product.id);
     if (available === 0) return 'out';
     if (product.minQuantity > 0 && available <= product.minQuantity) return 'low';
     return 'healthy';
@@ -87,13 +104,19 @@ export default function ProductsPage() {
   const stockRank: Record<string, number> = { out: 0, low: 1, healthy: 2 };
   const getSortValue = (product: Product, key: string): unknown => {
     if (key === 'stock') return stockRank[getStockStatus(product)] ?? 9;
+    if (key === 'availableQty') return getAvailableQty(product.id);
     return product[key as keyof Product];
   };
 
   const filteredProducts = products
-    .filter(product =>
-      product.name.toLowerCase().includes(searchTerm.toLowerCase())
-    )
+    .filter(product => {
+      const q = searchTerm.toLowerCase();
+      return (
+        product.name.toLowerCase().includes(q) ||
+        (product.category || '').toLowerCase().includes(q) ||
+        (product.supplierName || '').toLowerCase().includes(q)
+      );
+    })
     .sort((a, b) => {
       if (!sortKey) return 0;
       const av = getSortValue(a, sortKey), bv = getSortValue(b, sortKey);
@@ -150,6 +173,14 @@ export default function ProductsPage() {
           </button>
         </div>
       )}
+      {success && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300">
+          <span>{success}</span>
+          <button onClick={() => setSuccess(null)} className="shrink-0 text-green-600 hover:text-green-800">
+            <FiX className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Search */}
       <div className="erp-toolbar">
@@ -187,17 +218,26 @@ export default function ProductsPage() {
                 <th onClick={() => handleSort('name')} className="cursor-pointer select-none px-5 py-3.5">
                   Product {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
+                <th onClick={() => handleSort('category')} className="hidden cursor-pointer select-none px-5 py-3.5 md:table-cell">
+                  Category {sortKey === 'category' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                </th>
+                <th onClick={() => handleSort('hsnCode')} className="hidden cursor-pointer select-none px-5 py-3.5 lg:table-cell">
+                  HSN {sortKey === 'hsnCode' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                </th>
                 <th onClick={() => handleSort('supplierName')} className="hidden cursor-pointer select-none px-5 py-3.5 lg:table-cell">
                   Supplier {sortKey === 'supplierName' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
                 <th onClick={() => handleSort('price')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center md:table-cell">
                   Price {sortKey === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
+                <th onClick={() => handleSort('availableQty')} className="cursor-pointer select-none px-5 py-3.5 text-center">
+                  Stock Qty {sortKey === 'availableQty' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                </th>
                 <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center lg:table-cell">
                   Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
                 <th onClick={() => handleSort('stock')} className="cursor-pointer select-none px-5 py-3.5 text-center">
-                  Stock {sortKey === 'stock' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  Status {sortKey === 'stock' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                 </th>
                 <th className="px-5 py-3.5 text-center">Actions</th>
               </tr>
@@ -205,7 +245,7 @@ export default function ProductsPage() {
             <tbody>
               {filteredProducts.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-4">
+                  <td colSpan={9} className="px-6 py-4">
                     <EmptyState
                       icon={<FiPackage className="h-5 w-5" />}
                       title={products.length === 0 ? 'No products yet' : 'No products found'}
@@ -228,16 +268,15 @@ export default function ProductsPage() {
                         </span>
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-gray-900 dark:text-slate-100">{product.name}</div>
-                          {product.description ? (
-                            <div className="truncate text-xs text-gray-500 dark:text-slate-400">{product.description}</div>
-                          ) : (
-                            <div className="text-xs text-gray-400 dark:text-slate-500">{product.unitType || 'PCS'} · Min {product.minQuantity || 0}</div>
-                          )}
+                          <div className="truncate text-[11px] text-gray-400 dark:text-slate-500">ID: {product.id}{product.description ? ` · ${product.description}` : ''}</div>
                         </div>
                       </div>
                     </td>
+                    <td className="hidden px-5 py-4 text-sm text-gray-600 dark:text-slate-300 md:table-cell">{product.category || '—'}</td>
+                    <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 lg:table-cell">{product.hsnCode || '—'}</td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 lg:table-cell">{product.supplierName || '—'}</td>
                     <td className="hidden px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100 md:table-cell">₹{(product.price || 0).toFixed(2)}</td>
+                    <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{getAvailableQty(product.id)}</td>
                     <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 lg:table-cell">{product.minQuantity || 0}</td>
                     <td className="px-5 py-4 text-center">
                       <span className={`erp-pill ${s === 'out' ? 'erp-pill-bad' : s === 'low' ? 'erp-pill-warn' : 'erp-pill-good'}`}>
@@ -278,6 +317,8 @@ export default function ProductsPage() {
             product={editingProduct}
             warehouses={warehouses.filter(w => w.status === 'ACTIVE')}
             suppliers={suppliers.filter(s => s.status !== 'INACTIVE')}
+            categories={categories.filter(c => c.status !== 'INACTIVE')}
+            uoms={uoms.filter(u => u.status !== 'INACTIVE')}
             onClose={() => { setShowAddModal(false); setEditingProduct(null); }}
             onSave={saved => {
               const isNew = !editingProduct;
@@ -287,6 +328,8 @@ export default function ProductsPage() {
                   : prev.map(i => i.id === saved.id ? saved : i);
                 return updated;
               });
+              setSuccess(isNew ? 'Product added successfully.' : 'Product updated successfully.');
+              window.setTimeout(() => setSuccess(null), 4000);
               fetchData();
               setShowAddModal(false);
               setEditingProduct(null);
@@ -297,15 +340,22 @@ export default function ProductsPage() {
   );
 }
 
-function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
+function ProductModal({ product, warehouses, suppliers, categories, uoms, onClose, onSave }: {
   product?: Product | null;
   warehouses: Option[];
   suppliers: Option[];
+  categories: CategoryOption[];
+  uoms: UomOption[];
   onClose: () => void;
   onSave: (p: Product) => void;
 }) {
+  const matchedCategoryId = product?.categoryId
+    || categories.find(c => c.name === product?.category)?.id
+    || '';
   const [formData, setFormData] = useState({
     name: product?.name || '',
+    category: product?.category || '',
+    categoryId: matchedCategoryId,
     description: product?.description || '',
     unitType: product?.unitType || 'PCS',
     price: product ? product.price.toString() : '',
@@ -321,6 +371,11 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
   const setSupplier = (id: string) => {
     const s = suppliers.find(s => s.id === id);
     setFormData(f => ({ ...f, supplierId: id, supplierName: s?.name || '' }));
+  };
+
+  const setCategory = (id: string) => {
+    const c = categories.find(c => c.id === id);
+    setFormData(f => ({ ...f, categoryId: id, category: c?.name || '' }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -377,6 +432,27 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Category *</label>
+              <select
+                value={formData.categoryId}
+                onChange={e => setCategory(e.target.value)}
+                className={inputCls}
+                required={categories.length > 0}
+              >
+                <option value="">{categories.length > 0 ? 'Select Category' : 'No categories available'}</option>
+                {formData.categoryId && !categories.some(c => c.id === formData.categoryId) && formData.category && (
+                  <option value={formData.categoryId}>{formData.category} (Inactive)</option>
+                )}
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              {categories.length === 0 && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                  No categories found. Add categories in Masters to enable selection.
+                </p>
+              )}
+            </div>
+
+            <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Name *</label>
               <input type="text" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })}
                 className={inputCls} required placeholder="Product name" />
@@ -395,13 +471,22 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
                 <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Unit Type</label>
                 <select value={formData.unitType} onChange={e => setFormData({ ...formData, unitType: e.target.value })}
                   className={inputCls}>
-                  <option value="PCS">PCS</option>
-                  <option value="KG">KG</option>
-                  <option value="BOX">BOX</option>
-                  <option value="LTR">LTR</option>
-                  <option value="MTR">MTR</option>
-                  <option value="BAG">BAG</option>
-                  <option value="TON">TON</option>
+                  <option value="">Select Unit</option>
+                  {formData.unitType && !uoms.some(u => (u.code || u.name) === formData.unitType) && (
+                    <option value={formData.unitType}>{formData.unitType}</option>
+                  )}
+                  {(uoms.length > 0 ? uoms : [
+                    { id: 'PCS', code: 'PCS', name: 'PCS' },
+                    { id: 'KG', code: 'KG', name: 'KG' },
+                    { id: 'BOX', code: 'BOX', name: 'BOX' },
+                    { id: 'LTR', code: 'LTR', name: 'LTR' },
+                    { id: 'MTR', code: 'MTR', name: 'MTR' },
+                    { id: 'BAG', code: 'BAG', name: 'BAG' },
+                    { id: 'TON', code: 'TON', name: 'TON' },
+                  ]).map(u => {
+                    const val = u.code || u.name;
+                    return <option key={u.id} value={val}>{u.code ? `${u.code}${u.name && u.name !== u.code ? ` - ${u.name}` : ''}` : u.name}</option>;
+                  })}
                 </select>
               </div>
               <div>
@@ -435,21 +520,21 @@ function ProductModal({ product, warehouses, suppliers, onClose, onSave }: {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Quantity (Opening Stock)</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Product Quantity</label>
                   <input type="number" min="0" step="0.0001" value={formData.openingQuantity}
                     onChange={e => setFormData({ ...formData, openingQuantity: e.target.value })}
                     className={inputCls} placeholder="e.g. 100" />
-                  <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">Initial stock for the selected warehouse.</p>
+                  <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">Initial opening stock (add-product only). For changes later, use Inventory/Stock Management.</p>
                 </div>
               </div>
             )}
 
             {product && (
               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2.5 text-xs text-blue-700 dark:text-blue-300">
-                Quantity is not editable here. To update stock, go to{' '}
-                <a href="/stock-adjustment" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Adjustment</a>
-                {' '}or manage movements in{' '}
-                <a href="/stock-management" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Management</a>.
+                Product quantity is not editable here. To update stock, go to{' '}
+                <a href="/stock-management" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Management</a>
+                {' '}or{' '}
+                <a href="/stock-adjustment" className="font-semibold underline hover:text-blue-900 dark:hover:text-blue-200">Stock Adjustment</a>.
               </div>
             )}
 

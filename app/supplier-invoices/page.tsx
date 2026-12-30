@@ -104,7 +104,7 @@ const FLAG_STYLES: Record<string, string> = {
 
 export default function SupplierInvoicesPage() {
   const { canDo, canView, user } = useAuth();
-  const { projects } = useProject();
+  const { projects, selectedProjectId } = useProject();
   const { isOpen, isMobile } = useSidebar();
   // Keep wide modals inside the content area instead of under the sidebar.
   const overlayStyle = !isMobile ? { left: isOpen ? 288 : 84 } : undefined;
@@ -112,7 +112,8 @@ export default function SupplierInvoicesPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
-  const [projectFilter, setProjectFilter] = useState('');
+  const [projectFilterOverride, setProjectFilter] = useState<string | null>(null);
+  const projectFilter = projectFilterOverride ?? selectedProjectId;
   const [search, setSearch] = useState('');
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -683,7 +684,7 @@ export default function SupplierInvoicesPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button onClick={() => setLines([...lines, { productId: '', productName: '', quantity: '', rate: '', taxPercent: '' }])}
                     className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
-                  {formErrors.lines && <p className="text-xs text-red-500">{formErrors.lines}</p>}
+                  {formErrors.lines && !lines.some((l) => l.productId && Number(l.quantity) > 0 && l.rate !== '') && <p className="text-xs text-red-500">{formErrors.lines}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-0.5 border-t border-gray-100 pt-2 text-sm dark:border-slate-700">
                   <p className="text-gray-500 dark:text-slate-400">Subtotal: <span className="font-medium text-gray-800 dark:text-slate-200">₹{subtotalDraft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></p>

@@ -4,6 +4,7 @@ import PageLoader from '@/components/PageLoader';
 import { useEffect, useState, useMemo } from 'react';
 import { FiSearch, FiFilter, FiDownload, FiBox, FiLayers, FiX } from 'react-icons/fi';
 import ExcelJS from 'exceljs';
+import { formatDate } from '@/lib/format';
 
 interface InventoryItem {
   id: string;
@@ -290,7 +291,7 @@ export default function InventoryPage() {
                 <th onClick={() => handleSort('totalQuantity')} className="cursor-pointer select-none px-5 py-3.5 text-center">Total {sortKey === 'totalQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('minQuantity')} className="hidden cursor-pointer select-none px-5 py-3.5 text-center md:table-cell">Min Qty {sortKey === 'minQuantity' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th onClick={() => handleSort('lastUpdated')} className="hidden cursor-pointer select-none px-5 py-3.5 text-left md:table-cell">Last Updated {sortKey === 'lastUpdated' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                <th onClick={() => handleSort('status')} className="cursor-pointer select-none px-5 py-3.5 text-center">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                <th onClick={() => handleSort('status')} className="cursor-pointer select-none px-5 py-3.5 text-center whitespace-nowrap min-w-[120px]">Status {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : ''}</th>
               </tr>
             </thead>
             <tbody>
@@ -333,9 +334,9 @@ export default function InventoryPage() {
                     <td className="px-5 py-4 text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-slate-100">{item.totalQuantity}</td>
                     <td className="hidden px-5 py-4 text-center text-sm tabular-nums text-gray-500 dark:text-slate-400 md:table-cell">{item.minQuantity}</td>
                     <td className="hidden px-5 py-4 text-sm text-gray-500 dark:text-slate-400 md:table-cell">
-                      {item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString('en-IN') : '—'}
+                      {item.lastUpdated ? formatDate(item.lastUpdated) : '—'}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td className="px-5 py-4 text-center whitespace-nowrap min-w-[120px]">
                       <span className={`erp-pill ${status === 'good' ? 'erp-pill-good' : status === 'low' ? 'erp-pill-warn' : 'erp-pill-bad'}`}>
                         {status === 'good' ? 'In Stock' : status === 'low' ? 'Low Stock' : 'Out of Stock'}
                       </span>

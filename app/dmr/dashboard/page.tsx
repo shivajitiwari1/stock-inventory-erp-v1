@@ -98,7 +98,9 @@ export default function DmrDashboardPage() {
   const financeCards = [
     ['Total Quantity', count(summary.totalQty)],
     ['Taxable Amount', money(summary.totalAmount)],
-    ['GST Amount', money(summary.totalGst)],
+    ['GST / IGST Amount', money(summary.totalGst)],
+    ['CGST Amount', money(summary.totalCgst)],
+    ['Total Tax', money(summary.totalTax ?? (Number(summary.totalGst || 0) + Number(summary.totalCgst || 0)))],
     ['Freight', money(summary.totalFreight)],
     ['Suppliers', count(summary.uniqueVendors)],
     ['Materials', count(summary.uniqueMaterials)],

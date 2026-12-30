@@ -90,7 +90,11 @@ for(const page of ['po','grn','mreq','pr']){
     else assert.match(src,/if \(!search.trim\(\)\) \{ void fetchRows\(\); return; \}/);
     assert.match(src,/if \(!showCreate\) return;/);
     assert.match(src,/controller.abort\(\)/);
+    if (page === 'po') {
+      assert.ok(src.includes("disabled={saving || lookupState !== 'ready' || !form.projectId || !form.warehouseId || !form.supplierId || !lines.some((l) => l.productId && Number(l.orderedQty) > 0 && l.rate !== '' && Number(l.rate) >= 0)}"));
+    } else {
     assert.match(src,/disabled=\{saving \|\| lookupState !== 'ready'(?: \|\| !form.projectId \|\| !form.warehouseId)?\}/);
+    }
     assert.match(src,/setLookupState\('error'\)/);
     assert.doesNotMatch(src,/fetch\('\/api\/(products|suppliers|warehouses)'\)/);
   });

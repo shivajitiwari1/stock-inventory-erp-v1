@@ -5,6 +5,8 @@ export interface DashboardStats {
   availableStock: number;
   lowStockCount: number;
   outOfStockCount: number;
+  totalTrackedItems: number;
+  healthyItems: number;
   lastUpdated: string;
 }
 
@@ -83,6 +85,8 @@ export const getDashboardData = async (companyId: string): Promise<DashboardData
     return count + ((product?.minQuantity ?? 0) > 0 && item.availableQuantity <= (product?.minQuantity ?? 0) && item.availableQuantity > 0 ? 1 : 0);
   }, 0);
   const outOfStockCount = inventory.filter((item: any) => item.availableQuantity === 0).length;
+  const totalTrackedItems = inventory.length;
+  const healthyItems = Math.max(0, totalTrackedItems - lowStockCount - outOfStockCount);
 
   const warehouseDistributionMap = new Map<string, number>();
   for (const wh of warehouses) warehouseDistributionMap.set(wh.name, availableByWarehouse.get(wh.id) || 0);
@@ -122,6 +126,8 @@ export const getDashboardData = async (companyId: string): Promise<DashboardData
       availableStock,
       lowStockCount,
       outOfStockCount,
+      totalTrackedItems,
+      healthyItems,
       lastUpdated: inventory.reduce((latest: string, item: any) => {
         const current = new Date(item.lastUpdated).toISOString();
         return current > latest ? current : latest;

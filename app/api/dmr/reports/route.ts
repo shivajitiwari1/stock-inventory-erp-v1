@@ -53,6 +53,7 @@ async function runGET(request: NextRequest) {
               SUM(r.freightAmount) as totalFreight,
               SUM(r.gstAmount) as totalGst,
               SUM(r.cgstAmount) as totalCgst,
+              (COALESCE(SUM(r.gstAmount), 0) + COALESCE(SUM(r.cgstAmount), 0)) as totalTax,
               COUNT(DISTINCT r.vendorRaw) as uniqueVendors,
               COUNT(DISTINCT r.materialName) as uniqueMaterials,
               COUNT(DISTINCT r.legacyMrnNo) as uniqueMrns,
@@ -72,7 +73,9 @@ async function runGET(request: NextRequest) {
               SUM(r.amount) as totalAmount,
               SUM(r.billAmount) as totalBillAmount,
               SUM(r.freightAmount) as totalFreight,
-              SUM(r.gstAmount) as totalGst
+              SUM(r.gstAmount) as totalGst,
+              SUM(r.cgstAmount) as totalCgst,
+              (COALESCE(SUM(r.gstAmount), 0) + COALESCE(SUM(r.cgstAmount), 0)) as totalTax
            FROM dmr_import_rows r
            ${where}
            GROUP BY r.vendorRaw

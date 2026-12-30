@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run, withTransaction } from '@/lib/d1';
 import { getAuthUser } from '@/lib/rbac';
 import { RowDataPacket } from '@/lib/sql-types';
+import { resolveProductCategory } from '@/lib/productCategory';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -40,7 +41,10 @@ async function runPUT(request: NextRequest, context: RouteContext) {
 
     const name         = body.name         ?? current.name;
     const sku          = body.sku          ?? current.sku;
-    const category     = body.category     ?? current.category;
+    const { category, categoryId } = await resolveProductCategory(body, current, async (categoryId) => {
+      const rows = await d1Query<{ id: string; name: string; status: string }>('SELECT id, name, status FROM categories WHERE id = ? AND companyId = ?', [categoryId, user.companyId]);
+      return rows[0];
+    });
     const description  = body.description  ?? current.description;
     const unitType     = body.unitType     ?? current.unitType;
     const price        = body.price        ?? current.price;
@@ -52,9 +56,9 @@ async function runPUT(request: NextRequest, context: RouteContext) {
 
     await d1Run(
       `UPDATE products
-       SET name = ?, sku = ?, category = ?, description = ?, unitType = ?, price = ?, image = ?, minQuantity = ?, supplierId = ?, supplierName = ?, hsnCode = ?, updatedAt = ?
+       SET name = ?, sku = ?, category = ?, categoryId = ?, description = ?, unitType = ?, price = ?, image = ?, minQuantity = ?, supplierId = ?, supplierName = ?, hsnCode = ?, updatedAt = ?
        WHERE id = ? AND companyId = ?`,
-      [name, sku, category, description, unitType, price, image, minQuantity, supplierId, supplierName, hsnCode, now, id, user.companyId]
+      [name, sku, category, categoryId, description, unitType, price, image, minQuantity, supplierId, supplierName, hsnCode, now, id, user.companyId]
     );
 
     const updated = await d1Query('SELECT * FROM products WHERE id = ? AND companyId = ?', [id, user.companyId]);

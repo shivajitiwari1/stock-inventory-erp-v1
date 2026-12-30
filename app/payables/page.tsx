@@ -175,7 +175,7 @@ export default function PayablesPage() {
             <thead className="bg-gray-50 dark:bg-slate-700">
               <tr>
                 {['Bill', 'Project', 'Bill date', 'Due date', 'Net payable', 'Paid', 'Outstanding', 'Status', 'Payment', 'Actions'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>

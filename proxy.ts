@@ -8,6 +8,19 @@ import {rateLimit} from '@/lib/rateLimit'
 
 const publicPaths=['/','/login','/forgot-password','/reset-password','/features','/pricing','/register','/industries','/demo','/about','/support','/contact','/super-admin/login','/robots.txt','/sitemap.xml','/icon.svg','/brand-icon.svg','/apple-icon.png','/favicon.ico','/api/auth/login','/api/auth/forgot-password','/api/auth/reset-password','/api/public/contact','/api/public/demo','/api/public/content','/api/public/register','/api/platform/login','/api/platform/mfa','/api/platform/cron/recovery','/api/ocr/process']
 const aliases:Record<string,string>={overview:'dashboard',admins:'audit',tickets:'support',pricing:'plans',payments:'billing',invoices:'billing',revenue:'billing',databases:'health',usage:'health',retention:'backups',announcements:'branding'}
+const tenantAliases:Record<string,string>={
+ '/stockadjustment':'/stock-adjustment',
+ '/stock-adjustments':'/stock-adjustment',
+ '/purchaseorders':'/po',
+ '/purchase-orders':'/po',
+ '/purchaseorder':'/po',
+ '/materialissue':'/stock-issues',
+ '/materialissues':'/stock-issues',
+ '/stockissue':'/stock-issues',
+ '/stockissues':'/stock-issues',
+ '/goodsreceipt':'/grn',
+ '/goodsreceiptnote':'/grn',
+}
 export async function proxy(r:NextRequest){
  const p=r.nextUrl.pathname
  const redirect=(url:string)=>NextResponse.redirect(new URL(url,r.url))
@@ -21,6 +34,10 @@ export async function proxy(r:NextRequest){
   if(p.startsWith('/superadmin/')){
    const leaf=p.slice(12)
    return redirect('/super-admin/'+(Object.hasOwn(aliases,leaf)?aliases[leaf]:leaf)+r.nextUrl.search)
+  }
+  if(!api&&!platform){
+   const canon = tenantAliases[p.toLowerCase()]
+   if(canon) return redirect(canon + r.nextUrl.search)
   }
   if(!publicPaths.includes(p)&&!p.startsWith('/legal/')){
    // Allow /access-denied through for authenticated users without module check (prevents redirect loops)

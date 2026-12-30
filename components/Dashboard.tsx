@@ -10,6 +10,8 @@ export interface DashboardStats {
   availableStock: number;
   lowStockCount: number;
   outOfStockCount: number;
+  totalTrackedItems: number;
+  healthyItems: number;
   lastUpdated: string;
 }
 
@@ -75,7 +77,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
     </div>
   );
 
-  const MetricCard = ({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; tone: 'violet' | 'indigo' | 'teal' | 'amber' }) => {
+  const MetricCard = ({ icon: Icon, label, value, tone, hint }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; tone: 'violet' | 'indigo' | 'teal' | 'amber'; hint?: string }) => {
     const tones = {
       violet: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
       indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
@@ -83,10 +85,11 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
       amber: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     } as const;
     return (
-      <div className="rounded-2xl border border-gray-100 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 p-5 shadow-lg shadow-gray-200/50 dark:shadow-black/20 flex items-center justify-between gap-3 min-w-0">
+      <div className="rounded-2xl border border-gray-100 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 p-5 shadow-lg shadow-gray-200/50 dark:shadow-black/20 flex items-center justify-between gap-3 min-w-0" title={hint}>
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-slate-400">{label}</p>
           <p className="mt-1.5 text-2xl font-bold text-gray-900 dark:text-slate-100 truncate">{value}</p>
+          {hint && <p className="mt-1 text-[11px] text-gray-500 dark:text-slate-400 truncate">{hint}</p>}
         </div>
         <div className={`p-3 rounded-xl shrink-0 ${tones[tone]}`}><Icon className="w-6 h-6" /></div>
       </div>
@@ -142,6 +145,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
               label="Open Purchase Orders"
               value={data.erp.openPurchaseOrders}
               tone="indigo"
+              hint="Issued / partial (excludes drafts)"
             />
             <MetricCard
               icon={FiPackage}
@@ -159,10 +163,10 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
 
           <div className="bg-white dark:bg-slate-800/90 rounded-2xl shadow-lg p-4 border border-gray-100 dark:border-slate-700/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="font-semibold text-gray-700 dark:text-slate-200">Document pipeline</span>
-            <span className="text-gray-600 dark:text-slate-300">MREQ open: <b>{data.erp.openMreqs}</b></span>
-            <span className="text-gray-600 dark:text-slate-300">Purchase requisitions: <b>{data.erp.totalPrs}</b></span>
-            <span className="text-gray-600 dark:text-slate-300">Pending invoices: <b>{data.erp.pendingInvoices}</b></span>
-            <span className="text-gray-600 dark:text-slate-300">Open stock counts: <b>{data.erp.openCounts}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED/APPROVED MREQs (excludes DRAFT)">MREQ open: <b>{data.erp.openMreqs}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Total PR records (all statuses)">Purchase requisitions: <b>{data.erp.totalPrs}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED invoices (excludes DRAFT)">Pending invoices: <b>{data.erp.pendingInvoices}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Counts COUNTING/SUBMITTED stock counts (excludes DRAFT)">Open stock counts: <b>{data.erp.openCounts}</b></span>
             <span className="ml-auto text-xs text-gray-500 dark:text-slate-400 border border-dashed border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1">
               Historical DMR: {data.erp.dmr.lines.toLocaleString('en-IN')} lines · {data.erp.dmr.mrns.toLocaleString('en-IN')} MRNs · ₹{data.erp.dmr.billTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })} recorded (not live stock)
             </span>
@@ -175,16 +179,16 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
         {/* Stock Trend Chart */}
         <div className="bg-white dark:bg-slate-800/90 rounded-2xl shadow-lg p-4 sm:p-6 border border-gray-100 dark:border-slate-700/80 min-w-0">
           <div className="flex items-center justify-between mb-4 sm:mb-6">
-            <h3 className="text-lg sm:text-xl font-bold text-gray-800 dark:text-slate-100">Stock Trend</h3>
+            <h3 className="text-lg sm:text-xl font-bold text-gray-800 dark:text-slate-100">Recently Updated Stock Rows</h3>
             <div className="p-2 bg-blue-100 rounded-lg dark:bg-indigo-100">
               <FiTrendingUp className="w-5 h-5 text-blue-600" />
             </div>
           </div>
           <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={data.stockTrend} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+            <LineChart data={data.stockTrend} margin={{ top: 5, right: 16, left: 8, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-              <XAxis dataKey="date" stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} />
-              <YAxis stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} width={40} />
+              <XAxis dataKey="date" stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} interval="preserveStartEnd" minTickGap={24} />
+              <YAxis stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} width={52} />
               <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
               <Legend wrapperStyle={{ color: chartAxisColor, fontSize: '12px' }} />
               <Line
@@ -194,7 +198,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
                 strokeWidth={3}
                 dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
                 activeDot={{ r: 6, stroke: '#3b82f6', strokeWidth: 2, fill: isDark ? '#1e293b' : '#ffffff' }}
-                name="Available Stock"
+                name="Available Quantity"
               />
             </LineChart>
           </ResponsiveContainer>
@@ -212,13 +216,13 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
             <BarChart
               data={data.warehouseDistribution}
               layout="vertical"
-              margin={{ top: 0, right: 20, left: 0, bottom: 0 }}
+              margin={{ top: 0, right: 20, left: 12, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} horizontal={false} />
               <XAxis type="number" stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} />
-              <YAxis type="category" dataKey="name" stroke={chartAxisColor} fontSize={12} tick={{ fill: chartAxisColor, fontWeight: 500 }} width={110} />
+              <YAxis type="category" dataKey="name" stroke={chartAxisColor} fontSize={12} tick={{ fill: chartAxisColor, fontWeight: 500 }} width={120} tickMargin={6} />
               <Tooltip cursor={false} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
-              <Bar dataKey="value" name="Available Stock" radius={[0, 6, 6, 0]} maxBarSize={22}>
+              <Bar dataKey="value" name="Available Quantity" radius={[0, 6, 6, 0]} maxBarSize={22}>
                 {data.warehouseDistribution.map((entry: any, index: number) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
@@ -230,38 +234,39 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
 
       {/* Summary Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 border border-blue-200 shadow-lg shadow-blue-200/40 dark:shadow-black/20">
+        <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/40 dark:to-blue-900/20 rounded-2xl p-6 border border-blue-200 dark:border-blue-800/50 shadow-lg shadow-blue-200/40 dark:shadow-black/20">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-3xl font-bold text-blue-600">{data.stats.totalStock}</div>
-              <div className="text-sm text-blue-600 font-medium">Total Stock Quantity</div>
+              <div className="text-3xl font-bold text-blue-600 dark:text-blue-300">{data.stats.totalStock}</div>
+              <div className="text-sm text-blue-600 dark:text-blue-300/90 font-medium">Total Stock Quantity</div>
             </div>
-            <div className="p-3 bg-blue-200 rounded-xl">
-              <FiPackage className="w-6 h-6 text-blue-700" />
+            <div className="p-3 bg-blue-200 dark:bg-blue-500/20 rounded-xl">
+              <FiPackage className="w-6 h-6 text-blue-700 dark:text-blue-300" />
             </div>
           </div>
         </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-2xl p-6 border border-green-200 shadow-lg shadow-green-200/40 dark:shadow-black/20">
+        <div className="bg-gradient-to-br from-green-50 to-green-100 dark:from-emerald-950/40 dark:to-emerald-900/20 rounded-2xl p-6 border border-green-200 dark:border-emerald-800/50 shadow-lg shadow-green-200/40 dark:shadow-black/20">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-3xl font-bold text-green-600">
-                {data.stats.totalStock > 0 ? ((data.stats.availableStock / data.stats.totalStock) * 100).toFixed(1) : '0.0'}%
+              <div className="text-3xl font-bold text-green-600 dark:text-emerald-300">
+                {data.stats.totalTrackedItems > 0 ? ((data.stats.healthyItems / data.stats.totalTrackedItems) * 100).toFixed(1) : '0.0'}%
               </div>
-              <div className="text-sm text-green-600 font-medium">Stock Availability Rate</div>
+              <div className="text-sm text-green-600 dark:text-emerald-300/90 font-medium">Stock Availability Rate</div>
+              <div className="text-[11px] text-green-700/80 dark:text-emerald-200/70 mt-1">{data.stats.healthyItems} of {data.stats.totalTrackedItems} tracked items healthy</div>
             </div>
-            <div className="p-3 bg-green-200 rounded-xl">
-              <FiTrendingUp className="w-6 h-6 text-green-700" />
+            <div className="p-3 bg-green-200 dark:bg-emerald-500/20 rounded-xl">
+              <FiTrendingUp className="w-6 h-6 text-green-700 dark:text-emerald-300" />
             </div>
           </div>
         </div>
-        <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-2xl p-6 border border-yellow-200 shadow-lg shadow-yellow-200/40 dark:shadow-black/20">
+        <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-amber-950/40 dark:to-amber-900/20 rounded-2xl p-6 border border-yellow-200 dark:border-amber-800/50 shadow-lg shadow-yellow-200/40 dark:shadow-black/20">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-3xl font-bold text-yellow-600">{data.stats.lowStockCount + data.stats.outOfStockCount}</div>
-              <div className="text-sm text-yellow-600 font-medium">Items Needing Attention</div>
+              <div className="text-3xl font-bold text-yellow-600 dark:text-amber-300">{data.stats.lowStockCount + data.stats.outOfStockCount}</div>
+              <div className="text-sm text-yellow-600 dark:text-amber-300/90 font-medium">Items Needing Attention</div>
             </div>
-            <div className="p-3 bg-yellow-200 rounded-xl">
-              <FiAlertTriangle className="w-6 h-6 text-yellow-700" />
+            <div className="p-3 bg-yellow-200 dark:bg-amber-500/20 rounded-xl">
+              <FiAlertTriangle className="w-6 h-6 text-yellow-700 dark:text-amber-300" />
             </div>
           </div>
         </div>

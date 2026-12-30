@@ -143,6 +143,7 @@ const UsersPage: React.FC = () => {
       return;
     }
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (newStatus === 'INACTIVE' && !confirm(`Deactivate ${user.name || user.email}? They will not be able to sign in.`)) return;
     try {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'PUT',
@@ -261,7 +262,7 @@ const UsersPage: React.FC = () => {
                 <FiX className="h-3.5 w-3.5" /> Clear search
               </button>
             )}
-            <span className="erp-chip"><strong>{filteredUsers.length}</strong> of {users.length} users</span>
+            <span className="erp-chip"><strong>{filteredUsers.length}</strong> of {users.length} {users.length === 1 ? 'user' : 'users'}</span>
           </div>
 
           {/* Users table */}

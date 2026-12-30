@@ -3,6 +3,7 @@ import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/P
 
 import { useCallback, useEffect, useState } from 'react';
 import { FiSearch, FiActivity } from 'react-icons/fi';
+import { formatDateTime } from '@/lib/format';
 
 interface LedgerRow {
   id: string; bucket: string; qtyDelta: string; unitCost: string | null;
@@ -19,6 +20,38 @@ const BUCKET_STYLES: Record<string, string> = {
   DAMAGED: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
   LOST: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
 };
+
+const SOURCE_LABELS: Record<string, string> = {
+  BIN_TRANSFER: 'Bin Transfer',
+  GRN: 'GRN',
+  PO: 'Purchase Order',
+  MREQ: 'Material Requisition',
+  STOCK_ISSUE: 'Stock Issue',
+  TRANSFER: 'Stock Transfer',
+  MATERIAL_RETURN: 'Material Return',
+  PURCHASE_RETURN: 'Purchase Return',
+  ADJUSTMENT: 'Stock Adjustment',
+  OPENING: 'Opening Stock',
+};
+
+function sourceLabel(type: string) {
+  return SOURCE_LABELS[type] || type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function sourceHref(type: string) {
+  const map: Record<string, string> = {
+    GRN: '/grn',
+    PO: '/po',
+    MREQ: '/mreq',
+    STOCK_ISSUE: '/stock-issues',
+    TRANSFER: '/stock-transfers',
+    MATERIAL_RETURN: '/material-return',
+    PURCHASE_RETURN: '/purchase-return',
+    ADJUSTMENT: '/stock-adjustment',
+    BIN_TRANSFER: '/bin-transfer',
+  };
+  return map[type];
+}
 
 export default function StockLedgerPage() {
   const [rows, setRows] = useState<LedgerRow[]>([]);
@@ -96,12 +129,19 @@ export default function StockLedgerPage() {
                 : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No ledger entries yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400 whitespace-nowrap">{new Date(r.createdAt).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400 whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
                     <td className="px-4 py-2.5 text-gray-800 dark:text-slate-200">{r.productName ?? '—'} {r.unit ? <span className="text-gray-400">({r.unit})</span> : null}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.warehouseName ?? '—'}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${BUCKET_STYLES[r.bucket] ?? ''}`}>{r.bucket}</span></td>
                     <td className={`px-4 py-2.5 text-center font-semibold ${Number(r.qtyDelta) >= 0 ? 'text-green-600' : 'text-red-500'}`}>{Number(r.qtyDelta) >= 0 ? '+' : ''}{Number(r.qtyDelta)}</td>
-                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300"><span className="font-medium">{r.sourceType}</span> <span className="text-gray-400 text-xs">{r.sourceId}</span></td>
+                    <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">
+                      <div className="flex flex-col">
+                        {sourceHref(r.sourceType)
+                          ? <a href={sourceHref(r.sourceType)} className="font-medium text-blue-600 dark:text-blue-400 hover:underline">{sourceLabel(r.sourceType)}</a>
+                          : <span className="font-medium">{sourceLabel(r.sourceType)}</span>}
+                        <span className="text-gray-400 text-[11px] font-mono" title={r.sourceId}>{r.sourceId}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.actorName ?? '—'}</td>
                   </tr>
                 ))}

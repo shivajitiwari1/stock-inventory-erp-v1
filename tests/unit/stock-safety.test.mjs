@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
+import * as productCategory from '../../lib/productCategory.ts';
 const read = p => fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 function load(path, overrides = {}) {
   const code=ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const mod={exports:{}};
   const deps={
     '@/lib/tenantHandler':{tenantHandler:f=>f},
+    '@/lib/productCategory':productCategory,
     'next/server':{NextResponse:Response},
     '@/lib/rbac':{getAuthUser:async()=>({companyId:'company-1'}),requirePermission:()=>{}},
     '@/lib/d1':{d1Query:async()=>{throw Error('Unexpected read')},d1Run:async()=>{throw Error('Unexpected write')},withTransaction:async()=>{throw Error('Unexpected transaction')}},
