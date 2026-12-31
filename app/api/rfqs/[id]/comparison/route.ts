@@ -15,7 +15,7 @@ async function runGET(request: NextRequest, context: RouteContext) {
     requirePermission(user, 'rfq', 'view');
     const { id } = await context.params;
 
-    const [rfq] = await d1Query('SELECT id, docNo, title, status FROM rfqs WHERE id = ? AND companyId = ?', [id, user.companyId]);
+    const [rfq] = await d1Query('SELECT id, docNo, title, status, projectId FROM rfqs WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!rfq) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const items = await d1Query('SELECT * FROM rfq_items WHERE rfqId = ? ORDER BY id', [id]);

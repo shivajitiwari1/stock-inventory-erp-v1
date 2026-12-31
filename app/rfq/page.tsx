@@ -113,6 +113,10 @@ export default function RfqPage() {
           prId: form.prId || undefined,
           title: form.title, requiredDate: form.requiredDate || undefined,
           dueDate: form.dueDate || undefined, terms: form.terms || undefined,
+          projectId: form.projectId || undefined,
+          departmentId: form.departmentId || undefined,
+          workLocationId: form.workLocationId || undefined,
+          costCentreId: form.costCentreId || undefined,
           items: lines.filter((l) => l.productId && Number(l.quantity) > 0)
             .map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
         }),
