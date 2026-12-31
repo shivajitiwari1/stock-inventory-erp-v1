@@ -1,4 +1,5 @@
 'use client';
+import DateInput from '@/components/ui/DateInput';
 import PageLoader from '@/components/PageLoader';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -232,7 +233,7 @@ function NewWoModal({ contractors, onClose, onSaved }: { contractors: { id: stri
         <form onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="text-sm"><span className="mb-1 block font-medium">WO No *</span><input required value={form.woNo} onChange={e => setForm({ ...form, woNo: e.target.value })} className={inputCls} /></label>
-            <label className="text-sm"><span className="mb-1 block font-medium">Date *</span><input type="date" required value={form.woDate} onChange={e => setForm({ ...form, woDate: e.target.value })} className={inputCls} /></label>
+            <div className="text-sm"><label htmlFor="wo-date" className="mb-1 block font-medium">Date *</label><DateInput id="wo-date" required value={form.woDate} onValueChange={iso => setForm({ ...form, woDate: iso })} className={inputCls} aria-label="Date" /></div>
             <label className="text-sm"><span className="mb-1 block font-medium">Retention %</span><input inputMode="decimal" value={form.retentionPercent} onChange={e => setForm({ ...form, retentionPercent: e.target.value })} className={inputCls} /></label>
           </div>
           <label className="text-sm block"><span className="mb-1 block font-medium">Contractor *</span>
@@ -313,7 +314,7 @@ function MeasureModal({ wo, onClose, onSaved }: { wo: Wo; onClose: () => void; o
           {selected && <p className="text-xs text-gray-500">BOQ {selected.quantity} · already measured {selected.measuredQuantity ?? '0'} · billed {selected.billedQuantity ?? '0'}</p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm"><span className="mb-1 block font-medium">Measured qty *</span><input required inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} className={inputCls} /></label>
-            <label className="text-sm"><span className="mb-1 block font-medium">Date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} /></label>
+            <div className="text-sm"><label htmlFor="measurement-date" className="mb-1 block font-medium">Date</label><DateInput id="measurement-date" value={date} onValueChange={setDate} className={inputCls} aria-label="Measurement date" /></div>
           </div>
           <div className="flex gap-2 pt-2">
             <button type="submit" disabled={saving} className="flex-1 bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Saving…' : 'Save Measurement'}</button>
@@ -357,7 +358,7 @@ function GenerateBillModal({ wo, onClose, onSaved }: { wo: Wo; onClose: () => vo
         <form onSubmit={submit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm"><span className="mb-1 block font-medium">Bill No (auto if empty)</span><input value={form.billNo} onChange={e => setForm({ ...form, billNo: e.target.value })} className={inputCls} /></label>
-            <label className="text-sm"><span className="mb-1 block font-medium">Bill date</span><input type="date" value={form.billDate} onChange={e => setForm({ ...form, billDate: e.target.value })} className={inputCls} /></label>
+            <div className="text-sm"><label htmlFor="ra-bill-date" className="mb-1 block font-medium">Bill date</label><DateInput id="ra-bill-date" value={form.billDate} onValueChange={iso => setForm({ ...form, billDate: iso })} className={inputCls} aria-label="Bill date" /></div>
             <label className="text-sm"><span className="mb-1 block font-medium">Retention %</span><input inputMode="decimal" value={form.retentionPercent} onChange={e => setForm({ ...form, retentionPercent: e.target.value })} className={inputCls} /></label>
             <label className="text-sm"><span className="mb-1 block font-medium">Advance recovery</span><input inputMode="decimal" value={form.advanceRecovery} onChange={e => setForm({ ...form, advanceRecovery: e.target.value })} className={inputCls} /></label>
             <label className="text-sm"><span className="mb-1 block font-medium">GST amount</span><input inputMode="decimal" value={form.taxAmount} onChange={e => setForm({ ...form, taxAmount: e.target.value })} className={inputCls} /></label>

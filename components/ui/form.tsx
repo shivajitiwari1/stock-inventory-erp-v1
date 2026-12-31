@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import DateInput, { type DateInputProps } from './DateInput';
 
 const fieldBase =
   'flex w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-gray-900 shadow-sm transition-all duration-150 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0c1627] dark:text-slate-100 dark:placeholder:text-slate-500';
@@ -195,8 +196,20 @@ export function FormInput(props: InputProps) { return <Input {...props} />; }
 export function FormSelect(props: SelectProps) { return <Select {...props} />; }
 export function FormTextarea(props: TextareaProps) { return <Textarea {...props} />; }
 
-export function FormDatePicker(props: Omit<InputProps, 'type'>) {
-  return <Input type="date" {...props} />;
+export function FormDatePicker({ label, helper, error, id, className, required, ...props }: DateInputProps & Pick<InputProps, 'label' | 'helper' | 'error'>) {
+  const generatedId = React.useId();
+  const inputId = id ?? `date-${generatedId}`;
+  const messageId = `${inputId}-description`;
+  return (
+    <div className="space-y-1.5">
+      {label && <label htmlFor={inputId} className="block text-[13px] font-medium text-gray-700 dark:text-slate-300">{label}<RequiredMark required={required} /></label>}
+      <DateInput {...props} id={inputId} required={required} aria-label={label ?? props['aria-label']}
+        aria-invalid={!!error || props['aria-invalid']} aria-describedby={error || helper ? messageId : props['aria-describedby']}
+        className={`${fieldBase} h-10 ${error ? fieldErr : fieldOk} ${className ?? ''}`} />
+      {error && <p id={messageId} role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+      {helper && !error && <p id={messageId} className="text-xs text-gray-500 dark:text-slate-400">{helper}</p>}
+    </div>
+  );
 }
 
 export interface FormNumberInputProps extends Omit<InputProps, 'type'> {

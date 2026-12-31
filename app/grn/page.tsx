@@ -1,8 +1,9 @@
 'use client';
+import DateInput, { reportDateInputs } from '@/components/ui/DateInput';
 import { fetchLookup } from '@/lib/clientLookup';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiPlus, FiX, FiSearch, FiCheckCircle, FiPackage, FiPaperclip } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
@@ -46,6 +47,7 @@ export default function GrnPage() {
   const [message, setMessage] = useState('');
   const [modalError, setModalError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const createDateScope = useRef<HTMLDivElement>(null);
   const [lookupState, setLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lookupRetry, setLookupRetry] = useState(0);
   const [pos, setPos] = useState<PoOption[]>([]);
@@ -159,6 +161,7 @@ export default function GrnPage() {
   };
 
   const create = async () => {
+    if (!reportDateInputs(createDateScope.current)) return;
     setSaving(true);
     setMessage('');
     setModalError('');
@@ -274,7 +277,7 @@ export default function GrnPage() {
 
       {showCreate && (
         <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Goods Receipt Note</h2>
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
@@ -295,9 +298,9 @@ export default function GrnPage() {
                     {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </select>
                 </label>
-                <label className="erp-field"><span>Receipt Date</span>
-                  <input type="date" value={header.receiptDate} onChange={(e) => setHeader({ ...header, receiptDate: e.target.value })} className={input} />
-                </label>
+                <div className="erp-field"><label htmlFor="grn-receipt-date">Receipt Date</label>
+                  <DateInput id="grn-receipt-date" value={header.receiptDate} onValueChange={(iso) => setHeader({ ...header, receiptDate: iso })} aria-label="Receipt Date" className={input} />
+                </div>
                 <label className="erp-field"><span>Bill No</span>
                   <input placeholder="Supplier bill number" value={header.billNo} onChange={(e) => setHeader({ ...header, billNo: e.target.value })} className={input} />
                 </label>

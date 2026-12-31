@@ -1,7 +1,8 @@
 'use client';
+import { reportDateInputs } from '@/components/ui/DateInput';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiPlus, FiX, FiPaperclip, FiSearch, FiEye, FiDownload, FiTrash2, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthContext';
@@ -163,6 +164,7 @@ export default function SupplierInvoicesPage() {
     } finally { setDocBusyId(null); }
   };
   const [showCreate, setShowCreate] = useState(false);
+  const createDateScope = useRef<HTMLDivElement>(null);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
   const [grns, setGrns] = useState<GrnOption[]>([]);
@@ -383,6 +385,7 @@ export default function SupplierInvoicesPage() {
   };
 
   const create = async () => {
+    if (!reportDateInputs(createDateScope.current)) return;
     if (!validateCreate()) return;
     setSaving(true); setMessage('');
     try {
@@ -553,7 +556,7 @@ export default function SupplierInvoicesPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Supplier Invoice</h2>
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
@@ -573,10 +576,10 @@ export default function SupplierInvoicesPage() {
                     value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
                   <FormDatePicker label="Invoice Date" helper="DD/MM/YYYY · date printed on the supplier invoice"
                     max={form.dueDate || undefined}
-                    value={form.invoiceDate} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+                    value={form.invoiceDate} onValueChange={(iso) => setForm({ ...form, invoiceDate: iso })} />
                   <FormDatePicker label="Payment Due Date" helper="DD/MM/YYYY · cannot be before the invoice date"
                     min={form.invoiceDate || undefined} error={formErrors.dueDate}
-                    value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+                    value={form.dueDate} onValueChange={(iso) => setForm({ ...form, dueDate: iso })} />
                   <FormSelect label="Linked GRN" value={form.grnId} onChange={(e) => onGrnChange(e.target.value)}
                     helper={form.supplierId ? 'Only posted GRNs of the selected supplier are listed. Selecting a GRN prefills billable lines.' : 'Select a supplier first to narrow the GRN list.'}>
                     <option value="">No GRN linked</option>

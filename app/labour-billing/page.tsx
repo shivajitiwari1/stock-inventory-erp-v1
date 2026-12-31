@@ -1,7 +1,8 @@
 'use client';
+import DateInput, { reportDateInputs } from '@/components/ui/DateInput';
 import PageLoader from '@/components/PageLoader';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus, FiX, FiFileText, FiCheck, FiSend, FiSlash } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
@@ -42,6 +43,7 @@ export default function LabourBillingPage() {
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<BillDetail | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const createDateScope = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [contractors, setContractors] = useState<Contractor[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
@@ -110,6 +112,7 @@ export default function LabourBillingPage() {
   };
 
   const create = async () => {
+    if (!reportDateInputs(createDateScope.current)) return;
     setSaving(true);
     setMessage('');
     try {
@@ -232,7 +235,7 @@ export default function LabourBillingPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Labour Bill</h2>
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
@@ -245,15 +248,15 @@ export default function LabourBillingPage() {
                     {contractors.map((c) => <option key={c.id} value={c.id}>{c.name}{c.category ? ` (${c.category})` : ''}</option>)}
                   </select>
                 </label>
-                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Bill Date</span>
-                  <input type="date" value={form.billDate} onChange={(e) => setForm({ ...form, billDate: e.target.value })} aria-label="Bill date" className={input} />
-                </label>
-                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period From</span>
-                  <input type="date" value={form.periodFrom} onChange={(e) => setForm({ ...form, periodFrom: e.target.value })} aria-label="Period from" className={input} />
-                </label>
-                <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period To</span>
-                  <input type="date" value={form.periodTo} onChange={(e) => setForm({ ...form, periodTo: e.target.value })} aria-label="Period to" className={input} />
-                </label>
+                <div className="block"><label htmlFor="labour-bill-date" className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Bill Date</label>
+                  <DateInput id="labour-bill-date" value={form.billDate} onValueChange={(iso) => setForm({ ...form, billDate: iso })} aria-label="Bill date" className={input} />
+                </div>
+                <div className="block"><label htmlFor="labour-period-from" className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period From</label>
+                  <DateInput id="labour-period-from" value={form.periodFrom} onValueChange={(iso) => setForm({ ...form, periodFrom: iso })} aria-label="Period from" className={input} />
+                </div>
+                <div className="block"><label htmlFor="labour-period-to" className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Period To</label>
+                  <DateInput id="labour-period-to" value={form.periodTo} onValueChange={(iso) => setForm({ ...form, periodTo: iso })} aria-label="Period to" className={input} />
+                </div>
                 <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Project</span>
                   <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={input}>
                     <option value="">Select project</option>
