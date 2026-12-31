@@ -1,8 +1,9 @@
 'use client';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import DateInput, { reportDateInputs } from '@/components/ui/DateInput';
+import { displayDate } from '@/lib/dayFirstDate';
 import { FiPlus, FiX, FiFileText } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
@@ -13,6 +14,7 @@ interface QuoteRow {
 interface QuoteItem { id: string; productName: string; unit: string; quantity: string; rate: string; amount: string; taxPercent: string | null }
 interface QuoteDetail extends QuoteRow {
   items: QuoteItem[];
+  validUntil: string | null;
   taxableAmount?: string; cgstAmount?: string; sgstAmount?: string; utgstAmount?: string; igstAmount?: string;
   supplyType?: string | null; taxSnapshot?: string | null; paymentTermSnapshot?: string | null;
   projectName?: string | null; departmentName?: string | null; dueDate?: string | null;
@@ -26,6 +28,33 @@ interface TermOption { id: string; name: string }
 interface DraftLine { rfqItemId: string | null; productId: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string }
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+
+const fieldLabel = 'block mb-1 text-xs font-medium text-gray-600 dark:text-slate-300';
+const fieldControl = `${input} w-full min-w-0`;
+
+function dialogKeys(event: KeyboardEvent<HTMLDivElement>, close: () => void, canClose = true) {
+  if (event.defaultPrevented) return;
+  if (event.key === 'Escape' && canClose) {
+    event.preventDefault();
+    close();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'
+  )).filter(element => element.tabIndex >= 0 && !element.closest('[aria-hidden="true"]') && element.getClientRects().length > 0);
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) return;
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !event.currentTarget.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !event.currentTarget.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
@@ -60,6 +89,15 @@ export default function QuotationsPage() {
   const [createError, setCreateError] = useState('');
   const createDateScope = useRef<HTMLDivElement>(null);
   const createErrorRef = useRef<HTMLParagraphElement>(null);
+  const detailScope = useRef<HTMLDivElement>(null);
+  const detailOpen = detail !== null;
+  useEffect(() => {
+    const dialog = showCreate ? createDateScope.current : detailOpen ? detailScope.current : null;
+    if (!dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.querySelector<HTMLElement>('[data-dialog-initial-focus]')?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, [showCreate, detailOpen]);
 
   useEffect(() => {
     if (createError) createErrorRef.current?.focus();
@@ -243,7 +281,7 @@ export default function QuotationsPage() {
                 : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No quotations yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
-                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
+                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200"><button type="button" aria-label={`View quotation ${r.docNo}`} onClick={event => { event.stopPropagation(); void openDetail(r.id); }} className="text-blue-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-500 rounded dark:text-blue-300">{r.docNo}</button></td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.rfqDocNo ?? '—'}</td>
                     <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">{r.itemCount}</td>
@@ -265,22 +303,28 @@ export default function QuotationsPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => { if (!saving) setShowCreate(false); }}>
-          <div ref={createDateScope} role="dialog" aria-modal="true" aria-labelledby="quotation-create-title" className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div ref={createDateScope} role="dialog" aria-modal="true" aria-labelledby="quotation-create-title" onKeyDown={event => dialogKeys(event, () => setShowCreate(false), !saving)} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 id="quotation-create-title" className="font-bold text-gray-800 dark:text-slate-100">New Supplier Quotation</h2>
-              <button type="button" aria-label="Close quotation form" disabled={saving} onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button type="button" aria-label="Close quotation form" data-dialog-initial-focus disabled={saving} onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
               {createError && <p ref={createErrorRef} role="alert" tabIndex={-1} className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{createError}</p>}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                <select value={form.rfqId} onChange={(e) => selectRfq(e.target.value)} aria-label="Select RFQ" className={input}>
-                  <option value="">RFQ (optional)…</option>
-                  {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo}</option>)}
-                </select>
-                <select value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} aria-label="Select supplier" className={input}>
-                  <option value="">Supplier…</option>
-                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="quotation-rfq" className={fieldLabel}>RFQ</label>
+                  <select id="quotation-rfq" value={form.rfqId} onChange={(e) => selectRfq(e.target.value)} aria-label="Select RFQ" className={fieldControl}>
+                    <option value="">RFQ (optional)…</option>
+                    {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-supplier" className={fieldLabel}>Supplier</label>
+                  <select id="quotation-supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} aria-label="Select supplier" className={fieldControl}>
+                    <option value="">Supplier…</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
                 <div className="min-w-0">
                   <label htmlFor="quotation-date" className="block mb-1 text-xs font-medium text-gray-600 dark:text-slate-300">Quotation Date</label>
                   <DateInput id="quotation-date" aria-label="Quotation Date" value={form.quotationDate} onValueChange={(quotationDate) => setForm(previous => ({ ...previous, quotationDate }))} className={input} />
@@ -290,48 +334,77 @@ export default function QuotationsPage() {
                   <DateInput id="quotation-valid-until" aria-label="Valid Until" value={form.validUntil} onValueChange={(validUntil) => setForm(previous => ({ ...previous, validUntil }))} className={input} />
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={input}>
-                  <option value="">GST slab…</option>
-                  {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
-                </select>
-                <select value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} aria-label="Payment terms" className={input}>
-                  <option value="">Payment terms…</option>
-                  {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-                <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={input}>
-                  <option value="">Project (inherit)…</option>
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <select value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} aria-label="Department" className={input}>
-                  <option value="">Department (inherit)…</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-                <select value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} aria-label="Work location" className={input}>
-                  <option value="">Work location (inherit)…</option>
-                  {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-                <select value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} aria-label="Cost centre" className={input}>
-                  <option value="">Cost centre (inherit)…</option>
-                  {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="quotation-gst-slab" className={fieldLabel}>GST slab</label>
+                  <select id="quotation-gst-slab" value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={fieldControl}>
+                    <option value="">GST slab…</option>
+                    {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-payment-terms" className={fieldLabel}>Payment terms</label>
+                  <select id="quotation-payment-terms" value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })} aria-label="Payment terms" className={fieldControl}>
+                    <option value="">Payment terms…</option>
+                    {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-project" className={fieldLabel}>Project</label>
+                  <select id="quotation-project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} aria-label="Project" className={fieldControl}>
+                    <option value="">Project (inherit)…</option>
+                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-department" className={fieldLabel}>Department</label>
+                  <select id="quotation-department" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} aria-label="Department" className={fieldControl}>
+                    <option value="">Department (inherit)…</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-work-location" className={fieldLabel}>Work location</label>
+                  <select id="quotation-work-location" value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })} aria-label="Work location" className={fieldControl}>
+                    <option value="">Work location (inherit)…</option>
+                    {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-cost-centre" className={fieldLabel}>Cost centre</label>
+                  <select id="quotation-cost-centre" value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })} aria-label="Cost centre" className={fieldControl}>
+                    <option value="">Cost centre (inherit)…</option>
+                    {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
               </div>
 
               {lines.length === 0 ? (
                 <p className="text-sm text-gray-400 py-6 text-center">Select an RFQ to load its material lines.</p>
               ) : (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
-                    <span>Product</span><span>Qty</span><span>Rate</span><span>GST %</span><span className="text-right">Amount</span>
-                  </div>
                   {lines.map((l, idx) => (
-                    <div key={idx} className="grid grid-cols-[1fr_70px_80px_80px_90px] gap-2 items-center">
-                      <span className="text-sm text-gray-700 dark:text-slate-300 truncate">{l.productName} <span className="text-gray-400">({l.unit})</span></span>
-                      <input type="number" min="0" step="any" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
-                      <input type="number" min="0" step="any" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={input} />
-                      <input type="number" min="0" step="any" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={input} />
-                      <span className="text-sm text-right text-gray-700 dark:text-slate-300">{((Number(l.quantity) || 0) * (Number(l.rate) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                    </div>
+                    <fieldset key={idx} className="min-w-0 rounded-lg border border-gray-200 dark:border-slate-600 p-3">
+                      <legend className="max-w-full px-1 text-sm font-medium text-gray-700 dark:text-slate-200 break-words">{l.productName} <span className="text-gray-500 dark:text-slate-400">({l.unit})</span></legend>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-start">
+                        <div className="min-w-0">
+                          <label htmlFor={`quotation-line-${idx}-quantity`} className={fieldLabel}>Quantity</label>
+                          <input id={`quotation-line-${idx}-quantity`} type="number" min="0" step="any" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={fieldControl} />
+                        </div>
+                        <div className="min-w-0">
+                          <label htmlFor={`quotation-line-${idx}-rate`} className={fieldLabel}>Rate</label>
+                          <input id={`quotation-line-${idx}-rate`} type="number" min="0" step="any" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={fieldControl} />
+                        </div>
+                        <div className="min-w-0">
+                          <label htmlFor={`quotation-line-${idx}-gst`} className={fieldLabel}>GST %</label>
+                          <input id={`quotation-line-${idx}-gst`} type="number" min="0" step="any" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} className={fieldControl} />
+                        </div>
+                        <div className="min-w-0">
+                          <span className={fieldLabel}>Amount</span>
+                          <span className="block py-2 text-sm text-gray-700 dark:text-slate-300 tabular-nums break-words">{((Number(l.quantity) || 0) * (Number(l.rate) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                        </div>
+                      </div>
+                    </fieldset>
                   ))}
                   <div className="flex justify-end pt-1">
                     <dl className="grid grid-cols-[auto_auto] gap-x-8 gap-y-0.5 text-sm text-right tabular-nums">
@@ -356,13 +429,13 @@ export default function QuotationsPage() {
 
       {detail && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div ref={detailScope} role="dialog" aria-modal="true" aria-labelledby="quotation-detail-title" onKeyDown={event => dialogKeys(event, () => setDetail(null))} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiFileText /> {detail.docNo}</h2>
+                <h2 id="quotation-detail-title" className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiFileText aria-hidden="true" /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.rfqDocNo ? ` · RFQ ${detail.rfqDocNo}` : ''}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button type="button" aria-label="Close quotation detail" data-dialog-initial-focus onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
@@ -377,7 +450,17 @@ export default function QuotationsPage() {
                   </>
                 )}
               </div>
-              <table className="w-full text-sm">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className={fieldLabel}>Quotation Date</dt>
+                  <dd className="whitespace-nowrap font-medium text-gray-800 dark:text-slate-200">{displayDate(detail.quotationDate ?? '') || '—'}</dd>
+                </div>
+                <div>
+                  <dt className={fieldLabel}>Valid Until</dt>
+                  <dd className="whitespace-nowrap font-medium text-gray-800 dark:text-slate-200">{displayDate(detail.validUntil ?? '') || '—'}</dd>
+                </div>
+              </dl>
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
                   <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Qty</th><th className="py-1.5 text-center">Rate</th><th className="py-1.5 text-center">Amount</th></tr>
                 </thead>
@@ -395,7 +478,7 @@ export default function QuotationsPage() {
                     <td className="py-1.5 text-center">{Number(detail.totalAmount).toFixed(2)}</td>
                   </tr>
                 </tbody>
-              </table>
+              </table></div>
               {(Number(detail.cgstAmount) || Number(detail.sgstAmount) || Number(detail.utgstAmount) || Number(detail.igstAmount)) > 0 && (
                 <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm border-t border-gray-100 dark:border-slate-700 pt-3">
                   {[['Taxable', detail.taxableAmount], ['CGST', detail.cgstAmount], ['SGST', detail.sgstAmount], ['UTGST', detail.utgstAmount], ['IGST', detail.igstAmount], ['Supply', detail.supplyType]].map(([label, value]) => (

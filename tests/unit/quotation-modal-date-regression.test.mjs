@@ -7,7 +7,19 @@ import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(process.env.QUOTATION_QA_SOURCE || new URL('../../app/quotations/page.tsx', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true} }).outputText;
+const compile = source => ts.transpileModule(source, { compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true} }).outputText;
+const compiled = compile(source);
+function loadTs(path) {
+  const mod = {exports:{}};
+  new Function('require','exports','module',compile(readFileSync(new URL('../../'+path,import.meta.url),'utf8')))(require,mod.exports,mod);
+  return mod.exports;
+}
+const dateHelpers = loadTs('lib/dayFirstDate.ts');
+function textOf(node) {
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (React.isValidElement(node)) return textOf(node.props.children);
+  return typeof node === 'string' || typeof node === 'number' ? String(node) : '';
+}
 function find(node, predicate) {
   if (Array.isArray(node)) return node.map(child => find(child,predicate)).find(Boolean);
   if (!React.isValidElement(node)) return undefined;
@@ -31,6 +43,7 @@ function harness({validDates = true, respond} = {}) {
     if(key==='react') return mockReact;
     if(key==='@/components/PageLoader') return {__esModule:true,default:()=>null,PageLoadError:()=>null,useInitialPageLoading:()=>false};
     if(key==='@/components/AuthContext') return {useAuth:()=>({canDo:()=>true})};
+    if(key==='@/lib/dayFirstDate') return dateHelpers;
     if(key==='@/components/ui/DateInput') return {__esModule:true,default:DateInput,reportDateInputs:()=>{dateChecks++;return validDates;}};
     return require(key);
   };
@@ -97,4 +110,92 @@ test('ISO payload and existing optional fields remain unchanged for a valid-date
   assert.equal(body.projectId,'p1');
   assert.equal(body.items[0].quantity,2);
   assert.equal(body.items[0].taxPercent,18);
+});
+
+test('reopened quotation shows both persisted calendar dates and has a named detail dialog and close control',()=>{
+  const h=harness();
+  h.states[8]=false;
+  h.states[7]={id:'q1',docNo:'SQ-00003',supplierName:'Synthetic supplier',status:'DRAFT',quotationDate:'2026-12-31',validUntil:'2027-01-02',totalAmount:'238.36',items:[]};
+  const dlg=h.dialog();
+  assert.ok(dlg,'detail dialog');
+  assert.equal(dlg.props['aria-modal'],'true');
+  assert.equal(find(dlg,n=>n.type==='h2')?.props.id,dlg.props['aria-labelledby']);
+  assert.ok(find(dlg,n=>n.type==='button'&&n.props['aria-label']==='Close quotation detail'));
+  assert.match(textOf(dlg),/Quotation Date31\/12\/2026/);
+  assert.match(textOf(dlg),/Valid Until02\/01\/2027/);
+  h.states[7]={...h.states[7],quotationDate:null,validUntil:null};
+  assert.match(textOf(h.dialog()),/Quotation Date—Valid Until—/);
+});
+test('all create select fields have persistent captions and each material entry has accessible numeric controls',()=>{
+  const h=harness(),dlg=h.dialog();
+  for(const name of ['RFQ','Supplier','GST slab','Payment terms','Project','Department','Work location','Cost centre']){
+    const label=find(dlg,n=>n.type==='label'&&textOf(n)===name);
+    assert.ok(label,name+' caption');
+    assert.ok(find(dlg,n=>n.type==='select'&&n.props.id===label.props.htmlFor),name+' control');
+  }
+  const group=find(dlg,n=>n.type==='fieldset');
+  assert.ok(group,'material fieldset');
+  assert.match(textOf(find(group,n=>n.type==='legend')),/Synthetic material/);
+  for(const [name,value] of [['Quantity','2'],['Rate','-1'],['GST %','18']]){
+    const label=find(group,n=>n.type==='label'&&textOf(n)===name);
+    assert.ok(label,name+' caption');
+    const control=find(group,n=>n.type==='input'&&n.props.id===label.props.htmlFor);
+    assert.equal(control?.props.value,value);
+    assert.match(control.props.className,/min-w-0/);
+  }
+  assert.match(group.props.className,/min-w-0/);
+  assert.match(textOf(group),/Amount/);
+});
+test('quote row exposes a native keyboard-operable detail button',()=>{
+  const h=harness();
+  h.states[0]=[{id:'q1',docNo:'SQ-00003',supplierName:'Synthetic supplier',status:'DRAFT',itemCount:1,totalAmount:'238.36'}];
+  const open=find(h.render(),n=>n.type==='button'&&n.props['aria-label']==='View quotation SQ-00003');
+  assert.ok(open,'quotation detail button');
+  assert.equal(textOf(open),'SQ-00003');
+});
+test('comparison renders both dates in day-first format without wrapping, and missing dates as dashes',()=>{
+  const comparisonSource=readFileSync(process.env.COMPARISON_QA_SOURCE || new URL('../../app/quotation-comparison/page.tsx',import.meta.url),'utf8');
+  const data={rfq:{docNo:'RFQ-00002',title:'QA',projectId:'p1'},items:[],quotations:[
+    {id:'q1',docNo:'SQ-00003',supplierName:'Synthetic supplier',status:'DRAFT',totalAmount:'238.36',quotationDate:'2026-12-31',validUntil:'2027-01-02'},
+    {id:'q2',docNo:'SQ-00002',supplierName:'Synthetic supplier',status:'SUBMITTED',totalAmount:'236',quotationDate:null,validUntil:null}
+  ],quotationItems:[]};
+  const states=[[{id:'rfq',docNo:'RFQ-00002'}],'rfq',data,'',false,'',null,'',[],[],'',false,'','',false];
+  let index=0;
+  const mockReact={...React,useEffect:()=>{},useState:initial=>[states[index++]??initial,()=>{}]};
+  const deps=key=>{
+    if(key==='react') return mockReact;
+    if(key==='@/components/PageLoader') return {__esModule:true,default:()=>null,PageLoadError:()=>null};
+    if(key==='next/link') return {__esModule:true,default:()=>null};
+    if(key==='@/lib/clientLookup') return {fetchLookup:()=>[]};
+    if(key==='@/lib/quotationPoDraft') return {eligiblePoWarehouses:()=>[],quotationPoPayload:()=>null};
+    if(key==='@/lib/dayFirstDate') return dateHelpers;
+    return require(key);
+  };
+  const mod={exports:{}};
+  new Function('require','exports','module',compile(comparisonSource))(deps,mod.exports,mod);
+  const tree=mod.exports.default();
+  for(const date of ['31/12/2026','02/01/2027']){
+    const cell=find(tree,n=>n.type==='td'&&textOf(n)===date);
+    assert.ok(cell,date);
+    assert.match(cell.props.className,/whitespace-nowrap/);
+  }
+  const row=find(tree,n=>n.type==='tr'&&textOf(n).includes('SQ-00002'));
+  const cells=row.props.children;
+  assert.equal(textOf(cells[2]),'—');
+  assert.equal(textOf(cells[3]),'—');
+  assert.match(textOf(tree),/₹238.36/);
+});
+test('Escape closes a quotation dialog without a request, but cannot dismiss a saving draft',()=>{
+  const h=harness();
+  let prevented=0;
+  const escape={key:'Escape',defaultPrevented:false,preventDefault:()=>{prevented++;}};
+  h.states[19]=true;
+  h.dialog().props.onKeyDown(escape);
+  assert.equal(h.states[8],true);
+  assert.equal(prevented,0);
+  h.states[19]=false;
+  h.dialog().props.onKeyDown(escape);
+  assert.equal(h.states[8],false);
+  assert.equal(prevented,1);
+  assert.equal(h.requests.length,0);
 });

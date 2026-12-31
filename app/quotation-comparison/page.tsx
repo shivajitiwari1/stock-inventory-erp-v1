@@ -4,6 +4,7 @@ import PageLoader, { PageLoadError } from '@/components/PageLoader';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchLookup } from '@/lib/clientLookup';
+import { displayDate } from '@/lib/dayFirstDate';
 import { eligiblePoWarehouses, quotationPoPayload, type PoProject, type PoWarehouse } from '@/lib/quotationPoDraft';
 
 interface RfqOption { id: string; docNo: string; title: string | null; status: string }
@@ -118,7 +119,7 @@ export default function QuotationComparisonPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select aria-label="RFQ" disabled={creatingPo !== null} value={rfqId} onChange={(e) => { setRfqId(e.target.value); setData(null); setError(''); setProjectId(''); setWarehouseId(''); setPoMsg(''); }} className={`${input} max-w-md`}>
+        <select aria-label="RFQ" disabled={creatingPo !== null} value={rfqId} onChange={(e) => { setRfqId(e.target.value); setData(null); setError(''); setProjectId(''); setWarehouseId(''); setPoMsg(''); }} className={`${input} w-full min-w-0 max-w-md`}>
           <option value="">Select an RFQ…</option>
           {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo} {r.title ? `- ${r.title}` : ''} ({r.status})</option>)}
         </select>
@@ -187,17 +188,17 @@ export default function QuotationComparisonPage() {
               <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
                 <h2 className="font-semibold text-gray-800 dark:text-slate-200">Quotation summary</h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1 text-sm text-gray-700 dark:text-slate-300">
+                  <label className="flex min-w-0 flex-col gap-1 text-sm text-gray-700 dark:text-slate-300">
                     PO project
-                    <select className={input} value={selectedProjectId} disabled={!!rfqProjectId || poOptionsLoading || creatingPo !== null} onChange={e => { setProjectId(e.target.value); setWarehouseId(''); setPoMsg(''); }}>
+                    <select className={`${input} w-full min-w-0`} value={selectedProjectId} disabled={!!rfqProjectId || poOptionsLoading || creatingPo !== null} onChange={e => { setProjectId(e.target.value); setWarehouseId(''); setPoMsg(''); }}>
                       <option value="">Select project</option>
                       {rfqProjectId && !projects.some(p => p.id === rfqProjectId && p.status === 'ACTIVE') && <option value={rfqProjectId}>Source RFQ project unavailable</option>}
                       {projects.filter(p => p.status === 'ACTIVE').map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1 text-sm text-gray-700 dark:text-slate-300">
+                  <label className="flex min-w-0 flex-col gap-1 text-sm text-gray-700 dark:text-slate-300">
                     PO warehouse
-                    <select className={input} value={warehouseId} disabled={!selectedProjectId || poOptionsLoading || creatingPo !== null} onChange={e => { setWarehouseId(e.target.value); setPoMsg(''); }}>
+                    <select className={`${input} w-full min-w-0`} value={warehouseId} disabled={!selectedProjectId || poOptionsLoading || creatingPo !== null} onChange={e => { setWarehouseId(e.target.value); setPoMsg(''); }}>
                       <option value="">Select warehouse</option>
                       {eligibleWarehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                     </select>
@@ -223,8 +224,8 @@ export default function QuotationComparisonPage() {
                         {q.docNo} {idx === 0 && <span className="ml-1 text-[10px] uppercase bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 rounded px-1 py-0.5">lowest</span>}
                       </td>
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.supplierName ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.quotationDate ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{q.validUntil ?? '—'}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap text-gray-500 dark:text-slate-400">{displayDate(q.quotationDate ?? '') || '—'}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap text-gray-500 dark:text-slate-400">{displayDate(q.validUntil ?? '') || '—'}</td>
                       <td className="px-4 py-2.5 text-center text-gray-600 dark:text-slate-300">₹{preTaxTotal(q).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-center font-semibold text-gray-800 dark:text-slate-200">₹{Number(q.totalAmount).toLocaleString('en-IN')}</td>
                       <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{q.status}</td>
