@@ -1,7 +1,8 @@
 'use client';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import DateInput, { reportDateInputs } from '@/components/ui/DateInput';
 import { FiPlus, FiX, FiFileText } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
@@ -56,6 +57,13 @@ export default function QuotationsPage() {
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const createDateScope = useRef<HTMLDivElement>(null);
+  const createErrorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (createError) createErrorRef.current?.focus();
+  }, [createError]);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -78,6 +86,7 @@ export default function QuotationsPage() {
   }, [fetchRows]);
 
   const openCreate = async () => {
+    setCreateError('');
     setShowCreate(true);
     if (!rfqs.length) {
       const data = await (await fetch('/api/rfqs?pageSize=100')).json();
@@ -135,7 +144,9 @@ export default function QuotationsPage() {
   };
 
   const create = async () => {
+    if (saving || !reportDateInputs(createDateScope.current)) return;
     setSaving(true);
+    setCreateError('');
     setMessage('');
     try {
       const res = await fetch('/api/quotations', {
@@ -161,13 +172,15 @@ export default function QuotationsPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      if (!res.ok) { setCreateError(data.error ?? 'Create failed'); return; }
       setMessage(`Created ${data.docNo} (₹${Number(data.totalAmount).toLocaleString('en-IN')})`);
       setShowCreate(false);
       setLines([]);
       setForm({ rfqId: '', supplierId: '', quotationDate: '', validUntil: '', terms: '', taxProfileId: '', paymentTermsId: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
       fetchRows();
       openDetail(data.id);
+    } catch {
+      setCreateError('Unable to confirm quotation creation. Check the quotation list before retrying.');
     } finally { setSaving(false); }
   };
 
@@ -251,14 +264,15 @@ export default function QuotationsPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => { if (!saving) setShowCreate(false); }}>
+          <div ref={createDateScope} role="dialog" aria-modal="true" aria-labelledby="quotation-create-title" className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="font-bold text-gray-800 dark:text-slate-100">New Supplier Quotation</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <h2 id="quotation-create-title" className="font-bold text-gray-800 dark:text-slate-100">New Supplier Quotation</h2>
+              <button type="button" aria-label="Close quotation form" disabled={saving} onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {createError && <p ref={createErrorRef} role="alert" tabIndex={-1} className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{createError}</p>}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 <select value={form.rfqId} onChange={(e) => selectRfq(e.target.value)} aria-label="Select RFQ" className={input}>
                   <option value="">RFQ (optional)…</option>
                   {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo}</option>)}
@@ -267,10 +281,16 @@ export default function QuotationsPage() {
                   <option value="">Supplier…</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-                <input type="date" value={form.quotationDate} onChange={(e) => setForm({ ...form, quotationDate: e.target.value })} className={input} />
-                <input type="date" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} className={input} />
+                <div className="min-w-0">
+                  <label htmlFor="quotation-date" className="block mb-1 text-xs font-medium text-gray-600 dark:text-slate-300">Quotation Date</label>
+                  <DateInput id="quotation-date" aria-label="Quotation Date" value={form.quotationDate} onValueChange={(quotationDate) => setForm(previous => ({ ...previous, quotationDate }))} className={input} />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="quotation-valid-until" className="block mb-1 text-xs font-medium text-gray-600 dark:text-slate-300">Valid Until</label>
+                  <DateInput id="quotation-valid-until" aria-label="Valid Until" value={form.validUntil} onValueChange={(validUntil) => setForm(previous => ({ ...previous, validUntil }))} className={input} />
+                </div>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 <select value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })} aria-label="GST slab" className={input}>
                   <option value="">GST slab…</option>
                   {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
@@ -327,7 +347,7 @@ export default function QuotationsPage() {
               )}
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
-              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button disabled={saving} onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
               <button onClick={create} disabled={saving || !lines.length} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
             </div>
           </div>
