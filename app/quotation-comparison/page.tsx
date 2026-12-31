@@ -35,6 +35,7 @@ export default function QuotationComparisonPage() {
   const [projectId, setProjectId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const [poFailed, setPoFailed] = useState(false);
+  const selectedRfq = rfqs.find(r => r.id === rfqId);
   const rfqProjectId = data?.rfq.projectId ?? null;
   const selectedProjectId = rfqProjectId || projectId;
   const eligibleWarehouses = eligiblePoWarehouses(selectedProjectId, projects, warehouses);
@@ -119,10 +120,14 @@ export default function QuotationComparisonPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select aria-label="RFQ" disabled={creatingPo !== null} value={rfqId} onChange={(e) => { setRfqId(e.target.value); setData(null); setError(''); setProjectId(''); setWarehouseId(''); setPoMsg(''); }} className={`${input} w-full min-w-0 max-w-md`}>
+        <label htmlFor="comparison-rfq" className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300">RFQ</label>
+        <select id="comparison-rfq" aria-describedby={selectedRfq ? 'comparison-rfq-details' : undefined} disabled={creatingPo !== null} value={rfqId} onChange={(e) => { setRfqId(e.target.value); setData(null); setError(''); setProjectId(''); setWarehouseId(''); setPoMsg(''); }} className={`${input} w-full min-w-0`}>
           <option value="">Select an RFQ…</option>
           {rfqs.map((r) => <option key={r.id} value={r.id}>{r.docNo} {r.title ? `- ${r.title}` : ''} ({r.status})</option>)}
         </select>
+        {selectedRfq && <p id="comparison-rfq-details" className="mt-2 min-w-0 break-words text-sm text-gray-700 dark:text-slate-300">
+          <span className="font-semibold">{selectedRfq.docNo}</span>{selectedRfq.title ? ` — ${selectedRfq.title}` : ''} ({selectedRfq.status})
+        </p>}
       </div>
 
       {!rfqs || rfqs.length === 0 ? (
@@ -150,7 +155,11 @@ export default function QuotationComparisonPage() {
                       <th className="px-4 py-2.5">Product</th>
                       <th className="px-4 py-2.5 text-center">RFQ Qty</th>
                       {data.quotations.map((q) => (
-                        <th key={q.id} className="px-4 py-2.5 text-center">{q.supplierName ?? q.docNo}</th>
+                        <th key={q.id} scope="col" className="px-4 py-2.5 text-center">
+                          <span className="block whitespace-nowrap text-gray-800 dark:text-slate-200">{q.docNo}</span>
+                          {q.supplierName && <span className="block break-words normal-case">{q.supplierName}</span>}
+                          <span className="mt-1 block text-[10px]">{q.status}</span>
+                        </th>
                       ))}
                     </tr>
                   </thead>

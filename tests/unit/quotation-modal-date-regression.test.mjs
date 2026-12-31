@@ -179,7 +179,8 @@ test('comparison renders both dates in day-first format without wrapping, and mi
     assert.ok(cell,date);
     assert.match(cell.props.className,/whitespace-nowrap/);
   }
-  const row=find(tree,n=>n.type==='tr'&&textOf(n).includes('SQ-00002'));
+  const row=find(tree,n=>n.type==='tr'&&find(n,c=>c.type==='td'&&textOf(c).startsWith('SQ-00002')));
+  assert.ok(row,'quotation summary row, not line-comparison header');
   const cells=row.props.children;
   assert.equal(textOf(cells[2]),'—');
   assert.equal(textOf(cells[3]),'—');
