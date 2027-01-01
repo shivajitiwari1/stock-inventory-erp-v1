@@ -37,7 +37,7 @@ interface MatchResult {
 interface InvDetail extends InvRow {
   items: InvItem[]; matchResult: MatchResult; subtotal: string; taxAmount: string;
   grnId: string | null; poId: string | null; createdBy?: string | null;
-  invoiceDate?: string | null; dueDate?: string | null; paymentBlockReason?: string | null;
+  invoiceDate?: string | null; dueDate?: string | null; paymentBlockReason?: string | null; cancellationReason?: string | null;
   projectId?: string | null; departmentId?: string | null; workLocationId?: string | null;
   costCentreId?: string | null; remarks?: string | null;
 }
@@ -88,6 +88,7 @@ const STATUS_STYLES: Record<string, string> = {
   SUBMITTED: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
   APPROVED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
   PAID: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  CANCELLED: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
   REJECTED: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
 };
 
@@ -185,6 +186,9 @@ export default function SupplierInvoicesPage() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState('');
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [acting, setActing] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
@@ -251,6 +255,9 @@ export default function SupplierInvoicesPage() {
     if (!res.ok) return;
     const data: InvDetail = await res.json();
     setDetail(data);
+    setCancelOpen(false);
+    setCancelReason('');
+    setCancelError('');
     setPaymentRef('');
     setDetailAttachments([]);
     loadInvoiceDocs(data.id);
@@ -278,7 +285,7 @@ export default function SupplierInvoicesPage() {
   };
 
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
-    if (!detail) return;
+    if (!detail || acting !== null) return;
     setMessage('');
     setActing(action);
     try {
@@ -288,10 +295,22 @@ export default function SupplierInvoicesPage() {
       });
       const data = await res.json();
       setMessage(res.ok ? `${action}: ${data.status}` : (data.error ?? 'Action failed'));
+      if (action === 'cancel' && !res.ok) {
+        setCancelError(data.error ?? 'Cancellation failed');
+        return;
+      }
+      if (action === 'cancel') {
+        setCancelOpen(false);
+        setCancelReason('');
+        setCancelError('');
+      }
       if (action === 'reject') setRejectError(res.ok ? '' : (data.error ?? 'Reject failed'));
       if (res.ok && action === 'reject') { setRejectOpen(false); setRejectReason(''); }
-      openDetail(detail.id);
-      fetchRows();
+      await openDetail(detail.id);
+      await fetchRows();
+    } catch {
+      if (action === 'cancel') setCancelError('Unable to confirm cancellation. Reopen the invoice to check its status before retrying.');
+      else setMessage('Unable to confirm action. Reopen the invoice to check its status.');
     } finally { setActing(null); }
   };
 
@@ -495,7 +514,7 @@ export default function SupplierInvoicesPage() {
         </div>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
-          {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED'].map((s) => <option key={s} value={s}>{s}</option>)}
+          {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <select value={projectFilter} onChange={(e) => { setProjectFilter(e.target.value); setPage(1); }} className={input} aria-label="Filter by project">
           <option value="">All projects</option>
@@ -727,10 +746,16 @@ export default function SupplierInvoicesPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {detail.status === 'DRAFT' && canDo('po', 'edit') && (
-                    <button onClick={() => act('submit')} disabled={acting !== null || unresolvedTax} title={unresolvedTax ? 'Correct unresolved GST before submission' : 'Submit invoice'}
+                    <>
+                    <button type="button" onClick={() => { setCancelOpen(true); setCancelReason(''); setCancelError(''); }} disabled={acting !== null || cancelOpen}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-red-300 text-red-700 dark:border-red-500/50 dark:text-red-300 rounded-lg disabled:opacity-50">
+                      Cancel draft
+                    </button>
+                    <button onClick={() => act('submit')} disabled={acting !== null || unresolvedTax || cancelOpen} title={unresolvedTax ? 'Correct unresolved GST before submission' : 'Submit invoice'}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg disabled:opacity-50">
                       {acting === 'submit' ? 'Submitting…' : 'Submit'}
                     </button>
+                    </>
                   )}
                   {detail.status === 'SUBMITTED' && canDo('po', 'approve') && (detail.createdBy === user?.id ? (
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300" title="Maker-checker: the invoice creator cannot approve or reject their own invoice.">
@@ -764,6 +789,26 @@ export default function SupplierInvoicesPage() {
 
             {/* Scrollable content */}
             <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
+              {cancelOpen && detail.status === 'DRAFT' && (
+                <section aria-labelledby="cancel-draft-heading" className="rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-500/40 dark:bg-red-950/30">
+                  <h3 id="cancel-draft-heading" className="font-semibold text-gray-900 dark:text-slate-100">Cancel {detail.docNo}?</h3>
+                  <p className="mt-1 text-sm text-gray-700 dark:text-slate-300">This is permanent. The invoice number, lines and attachments will be retained, and the reason recorded in the audit log.</p>
+                  <label htmlFor="invoice-cancellation-reason" className="mt-3 block text-sm font-medium text-gray-800 dark:text-slate-200">Cancellation reason</label>
+                  <textarea id="invoice-cancellation-reason" value={cancelReason} onChange={(e) => { setCancelReason(e.target.value); setCancelError(''); }}
+                    rows={3} maxLength={1000} required autoFocus className={`${input} mt-1 w-full`} disabled={acting !== null} />
+                  {cancelError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{cancelError}</p>}
+                  <div className="mt-3 flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => { setCancelOpen(false); setCancelError(''); }} disabled={acting !== null} className="rounded-lg border border-gray-300 dark:border-slate-500 px-3 py-2 text-sm font-semibold">Keep draft</button>
+                    <button type="button" onClick={() => act('cancel', { comment: cancelReason })} disabled={cancelReason.trim().length < 3 || acting !== null}
+                      className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{acting === 'cancel' ? 'Cancelling…' : 'Confirm cancellation'}</button>
+                  </div>
+                </section>
+              )}
+              {detail.status === 'CANCELLED' && (
+                <p className="rounded-lg border border-gray-300 bg-gray-50 p-3 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100">
+                  <strong>Cancelled draft.</strong>{detail.cancellationReason ? ` Reason: ${detail.cancellationReason}` : ' This invoice is retained for audit history.'}
+                </p>
+              )}
               {/* Invoice identity */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
                 <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">Internal Invoice No</p><p className="mt-0.5 font-semibold text-gray-800 dark:text-slate-200">{detail.docNo}</p></div>
@@ -862,7 +907,7 @@ export default function SupplierInvoicesPage() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-400/20 dark:bg-amber-500/10">
                     <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300"><FiAlertTriangle /> Price mismatch - normal approval is blocked</p>
                     <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">The supplier&apos;s invoice rate is never changed. A separately authorized approver can accept the variance with a recorded reason, or the PO can be amended.</p>
-                    {canDo('po', 'approve') && (
+                    {['DRAFT', 'SUBMITTED'].includes(detail.status) && canDo('po', 'approve') && (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <input value={varianceReason} onChange={(e) => setVarianceReason(e.target.value)} aria-label="Reason for price variance approval"
                           placeholder="Reason for accepting the price variance" className={`${input} min-w-52 flex-1`} />
@@ -964,7 +1009,7 @@ export default function SupplierInvoicesPage() {
                           <span className="flex items-center gap-3 shrink-0">
                             <a href={`/api/files/${a.storedPath}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800" title="View" aria-label="View"><FiEye className="w-4 h-4" /></a>
                             <a href={`/api/files/${a.storedPath}`} download={a.fileName} className="text-blue-600 hover:text-blue-800" title="Download" aria-label="Download"><FiDownload className="w-4 h-4" /></a>
-                            {canDo('grn', 'delete') && (
+                            {detail.status !== 'CANCELLED' && canDo('grn', 'delete') && (
                               <button onClick={() => deleteGrnDoc(a.id)} disabled={grnDocBusyId === a.id}
                                 className="text-red-600 hover:text-red-800 disabled:opacity-50" title="Delete" aria-label="Delete">
                                 <FiTrash2 className="w-4 h-4" />

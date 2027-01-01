@@ -143,13 +143,13 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
     }
   }
 
-  // Quantity already invoiced against the same GRN by other (non-rejected) invoices.
+  // Quantity already invoiced against the same GRN by other active (non-rejected, non-cancelled) invoices.
   const invoicedElsewhere = new Map<string, number>();
   if (grn) {
     const otherLines = await q<{ productId: string; invoiced: string }>(db,
       `SELECT sii.productId, SUM(sii.quantity) AS invoiced
        FROM supplier_invoice_items sii JOIN supplier_invoices si ON si.id = sii.invoiceId
-       WHERE si.grnId = ? AND si.companyId = ? AND si.id <> ? AND si.status <> 'REJECTED'
+       WHERE si.grnId = ? AND si.companyId = ? AND si.id <> ? AND si.status NOT IN ('REJECTED', 'CANCELLED')
        GROUP BY sii.productId`,
       [grn.id, companyId, invoiceId]
     );

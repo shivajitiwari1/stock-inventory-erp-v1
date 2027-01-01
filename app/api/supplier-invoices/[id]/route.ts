@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { RowDataPacket } from '@/lib/sql-types';
 import { d1Query, d1Run, getPool, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
+import { getClientIp } from '@/lib/auditLog';
 import { asString } from '@/lib/validation';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
 import { invoicePaymentBlockReason, unresolvedInvoiceTax } from '@/lib/supplierInvoiceControls';
@@ -34,13 +35,23 @@ async function runGET(request: NextRequest, context: RouteContext) {
       );
       paymentBlockReason = invoicePaymentBlockReason(matchResult.ok, payable);
     }
-    return NextResponse.json({ ...header, items, matchResult, paymentBlockReason });
+    let cancellationReason: string | null = null;
+    if (header.status === 'CANCELLED') {
+      const [audit] = await d1Query<RowDataPacket>(
+        "SELECT details FROM audit_logs WHERE companyId = ? AND entityType = 'supplier_invoice' AND entityId = ? AND action = 'SI_DRAFT_CANCELLED' ORDER BY timestamp DESC LIMIT 1",
+        [user.companyId, id]
+      );
+      if (audit?.details) {
+        try { cancellationReason = JSON.parse(String(audit.details)).reason ?? null; } catch { /* retain historical status */ }
+      }
+    }
+    return NextResponse.json({ ...header, items, matchResult, paymentBlockReason, cancellationReason });
   } catch (err) {
     return handleApiError(err);
   }
 }
 
-/** Actions: submit | approve | reject | approve-variance | mark-paid. */
+/** Actions: submit | cancel | approve | reject | approve-variance | mark-paid. */
 async function runPOST(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
@@ -53,6 +64,36 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       const [rows] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE', [id, user.companyId]);
       const doc = rows[0];
       if (!doc) throw Object.assign(new Error('Not found'), { status: 404 });
+
+      if (action === 'cancel') {
+        requirePermission(user, 'po', 'edit');
+        if (doc.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be cancelled'), { status: 409 });
+        const reason = comment.trim();
+        if (reason.length < 3) throw Object.assign(new Error('A cancellation reason is required'), { status: 400 });
+        // Same lock order as approval; cancellation releases only the GRN's
+        // draft billing reservation, never stock or a posted financial record.
+        if (doc.grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [doc.grnId, user.companyId]);
+        }
+        const [approvals] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM approval_requests WHERE companyId = ? AND docId = ? AND docType IN ('SI', 'SI_VARIANCE') LIMIT 1 FOR UPDATE",
+          [user.companyId, id]
+        );
+        const [payables] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
+          [user.companyId, id]
+        );
+        if (approvals.length || payables.length || doc.payableId || doc.paymentRef) {
+          throw Object.assign(new Error('Invoice has approval or payable history and cannot be cancelled as a draft'), { status: 409 });
+        }
+        await conn.query("UPDATE supplier_invoices SET status = 'CANCELLED' WHERE id = ? AND companyId = ? AND status = 'DRAFT'", [id, user.companyId]);
+        await conn.query(
+          "INSERT INTO audit_logs (id, action, entityType, entityId, userId, userName, timestamp, ipAddress, details, changes, companyId) VALUES (?, 'SI_DRAFT_CANCELLED', 'supplier_invoice', ?, ?, ?, ?, ?, ?, ?, ?)",
+          [newId('aud'), id, user.id, user.name, new Date().toISOString(), getClientIp(request),
+            JSON.stringify({ reason, docNo: doc.docNo }), JSON.stringify({ status: { from: 'DRAFT', to: 'CANCELLED' } }), user.companyId]
+        );
+        return { status: 'CANCELLED' };
+      }
 
       if (action === 'submit') {
         requirePermission(user, 'po', 'edit');

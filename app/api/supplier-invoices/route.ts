@@ -202,7 +202,7 @@ async function runPOST(request: NextRequest) {
         const invoiced = await conn.query<RowDataPacket[]>(
           `SELECT sii.productId, SUM(sii.quantity) AS invoiced
              FROM supplier_invoice_items sii JOIN supplier_invoices si ON si.id = sii.invoiceId
-            WHERE si.grnId = ? AND si.companyId = ? AND si.status <> 'REJECTED'
+            WHERE si.grnId = ? AND si.companyId = ? AND si.status NOT IN ('REJECTED', 'CANCELLED')
             GROUP BY sii.productId`,
           [grnId, user.companyId]
         );

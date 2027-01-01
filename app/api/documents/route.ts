@@ -27,10 +27,12 @@ function ruleFor(entityType: string) {
   return r;
 }
 
-async function assertEntity(companyId: string, entityType: string, entityId: string) {
+async function assertEntity(companyId: string, entityType: string, entityId: string, writing = false) {
   const r = ruleFor(entityType);
-  const [row] = await d1Query(`SELECT id FROM ${r.table} WHERE id = ? AND companyId = ?`, [entityId, companyId]);
+  const columns = entityType === 'supplier_invoice' && writing ? 'id, status' : 'id';
+  const [row] = await d1Query(`SELECT ${columns} FROM ${r.table} WHERE id = ? AND companyId = ?`, [entityId, companyId]);
   if (!row) throw Object.assign(new Error('Record not found'), { status: 404 });
+  if (writing && entityType === 'supplier_invoice' && row.status === 'CANCELLED') throw Object.assign(new Error('Cancelled invoice documents are read-only'), { status: 409 });
   return r;
 }
 
@@ -63,7 +65,7 @@ async function runPOST(request: NextRequest) {
     const r = ruleFor(entityType);
     requirePermission(user, r.page, 'edit');
     if (!entityId) return NextResponse.json({ error: 'entityId is required' }, { status: 400 });
-    await assertEntity(user.companyId, entityType, entityId);
+    await assertEntity(user.companyId, entityType, entityId, true);
     const file = formData.get('file') as File | null;
     if (!file) return NextResponse.json({ error: 'Missing file' }, { status: 400 });
     if (file.size <= 0 || file.size > MAX_SIZE) return NextResponse.json({ error: 'File too large (max 15MB)' }, { status: 400 });
@@ -96,6 +98,7 @@ async function runDELETE(request: NextRequest) {
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const r = ruleFor(String(row.entityType));
     requirePermission(user, r.page, 'delete');
+    if (row.entityType === 'supplier_invoice') await assertEntity(user.companyId, 'supplier_invoice', String(row.entityId), true);
     await d1Run('DELETE FROM transaction_documents WHERE id=? AND companyId=?', [id, user.companyId]);
     // remove object only if no other record references it
     const [ref1] = await d1Query<any>('SELECT id FROM transaction_documents WHERE storedPath=? AND companyId=? LIMIT 1', [row.storedPath, user.companyId]).catch(() => [null]);

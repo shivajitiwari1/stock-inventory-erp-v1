@@ -75,7 +75,7 @@ async function runGET(request: NextRequest) {
     const supplierInvoiceValue = await safe(async () => {
       const [row] = await d1Query<{ value: number; docs: number }>(
         `SELECT COALESCE(SUM(totalAmount), 0) AS value, COUNT(*) AS docs FROM supplier_invoices
-         WHERE companyId = ? AND status <> 'REJECTED'${has(projectId) ? ' AND projectId = ?' : ''}`,
+         WHERE companyId = ? AND status NOT IN ('REJECTED', 'CANCELLED')${has(projectId) ? ' AND projectId = ?' : ''}`,
         [user.companyId, ...pp]
       );
       return { value: Number(row?.value ?? 0), documents: Number(row?.docs ?? 0) };

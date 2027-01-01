@@ -56,8 +56,9 @@ async function runPOST(request: NextRequest, context: RouteContext) {
     let invoiceId: string | null = null;
     if (invoiceIdRaw) {
       invoiceId = String(invoiceIdRaw);
-      const [invoice] = await d1Query('SELECT id FROM supplier_invoices WHERE id = ? AND companyId = ?', [invoiceId, user.companyId]);
+      const [invoice] = await d1Query('SELECT id, status FROM supplier_invoices WHERE id = ? AND companyId = ?', [invoiceId, user.companyId]);
       if (!invoice) return NextResponse.json({ error: 'Linked invoice not found' }, { status: 400 });
+      if (invoice.status === 'CANCELLED') return NextResponse.json({ error: 'Cancelled invoice documents are read-only' }, { status: 409 });
     }
 
     if (!file) return NextResponse.json({ error: 'Missing file' }, { status: 400 });
@@ -115,8 +116,12 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const attachmentId = request.nextUrl.searchParams.get('attachmentId');
     if (!attachmentId) return NextResponse.json({ error: 'attachmentId is required' }, { status: 400 });
-    const [row] = await d1Query<any>('SELECT id, storedPath FROM receipt_attachments WHERE id = ? AND grnId = ? AND companyId = ?', [attachmentId, id, user.companyId]);
+    const [row] = await d1Query<any>('SELECT id, storedPath, invoiceId FROM receipt_attachments WHERE id = ? AND grnId = ? AND companyId = ?', [attachmentId, id, user.companyId]);
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (row.invoiceId) {
+      const [invoice] = await d1Query('SELECT id, status FROM supplier_invoices WHERE id = ? AND companyId = ?', [row.invoiceId, user.companyId]);
+      if (invoice?.status === 'CANCELLED') return NextResponse.json({ error: 'Cancelled invoice documents are read-only' }, { status: 409 });
+    }
     await d1Run('DELETE FROM receipt_attachments WHERE id = ? AND companyId = ?', [attachmentId, user.companyId]);
     const [r1] = await d1Query<any>('SELECT id FROM receipt_attachments WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);
     const [r2] = await d1Query<any>('SELECT id FROM transaction_documents WHERE storedPath=? AND companyId=? LIMIT 1',[row.storedPath,user.companyId]).catch(()=>[null]);

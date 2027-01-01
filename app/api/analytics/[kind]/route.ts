@@ -86,7 +86,7 @@ async function runGET(request: NextRequest, context: { params: Promise<{ kind: s
           `SELECT s.name AS supplier, s.status,
                   (SELECT COUNT(*) FROM purchase_orders po WHERE po.supplierId = s.id AND po.companyId = s.companyId) AS poCount,
                   (SELECT COUNT(*) FROM grn_receipts g WHERE g.supplierId = s.id AND g.companyId = s.companyId) AS grnCount,
-                  (SELECT COALESCE(SUM(si.totalAmount),0) FROM supplier_invoices si WHERE si.supplierId = s.id AND si.companyId = s.companyId) AS invoiceTotal
+                  (SELECT COALESCE(SUM(si.totalAmount),0) FROM supplier_invoices si WHERE si.supplierId = s.id AND si.companyId = s.companyId AND si.status <> 'CANCELLED') AS invoiceTotal
            FROM suppliers s WHERE s.companyId = ? ORDER BY invoiceTotal DESC`,
           [companyId]
         );

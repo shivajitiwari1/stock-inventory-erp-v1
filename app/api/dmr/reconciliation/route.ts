@@ -140,7 +140,7 @@ async function runGET(request: NextRequest) {
                 -- Get supplier invoice totals
                 (SELECT COALESCE(SUM(si.totalAmount), 0) 
                  FROM supplier_invoices si 
-                 WHERE si.supplierName LIKE r.vendorRaw AND si.companyId = ?) as invoiceAmount,
+                 WHERE si.supplierName LIKE r.vendorRaw AND si.companyId = ? AND si.status <> 'CANCELLED') as invoiceAmount,
                 -- Get GRN totals for this vendor (sum of acceptedQty * rate)
                 (SELECT COALESCE(SUM(gi.acceptedQty * gi.rate), 0) 
                  FROM grn_items gi
