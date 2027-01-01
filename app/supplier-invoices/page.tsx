@@ -564,7 +564,7 @@ export default function SupplierInvoicesPage() {
             <div className="px-5 py-4 space-y-4">
               <FormSection title="Invoice details">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <FormSelect label="Supplier" required value={form.supplierId} error={formErrors.supplierId}
+                  <FormSelect label="Supplier" required value={form.supplierId} error={form.supplierId ? undefined : formErrors.supplierId}
                     onChange={(e) => setForm({ ...form, supplierId: e.target.value, grnId: '', poId: '' })}>
                     <option value="">Select supplier…</option>
                     {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
