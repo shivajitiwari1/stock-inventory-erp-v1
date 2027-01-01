@@ -10,7 +10,8 @@ import { roundMoney, mulQtyRate } from '@/lib/money';
 import { gstSplit, supplyTypeFor, taxSnapshot as gstTaxSnapshot, isRateApplicable } from '@/lib/gst';
 import { isUnionTerritory } from '@/lib/finance';
 import { dueDateFor, paymentTermSnapshot } from '@/lib/paymentTerms';
-import { requireInvoiceTaxLocation } from '@/lib/supplierInvoiceControls';
+import { requireInvoiceTaxLocation, supplierInvoiceDraftVersion } from '@/lib/supplierInvoiceControls';
+import { getClientIp } from '@/lib/auditLog';
 
 const round2 = (n: number) => Number(roundMoney(n));
 
@@ -64,22 +65,80 @@ async function runGET(request: NextRequest) {
   }
 }
 
-async function runPOST(request: NextRequest) {
+async function runSave(request: NextRequest, editing: boolean) {
   try {
     const user = await getAuthUser(request);
-    requirePermission(user, 'po', 'add');
+    requirePermission(user, 'po', editing ? 'edit' : 'add');
 
     const body = await request.json();
+    const editId = editing ? asId(body.id) : null;
+    const draftVersion = editing && typeof body.draftVersion === 'string' ? body.draftVersion : null;
+    if (editing && (!editId || !draftVersion || !/^[a-f0-9]{64}$/.test(draftVersion))) {
+      return NextResponse.json({ error: 'Invoice id and current draft version are required' }, { status: 400 });
+    }
+    if (editing) {
+      for (const field of ['supplierId', 'grnId', 'poId', 'projectId', 'departmentId', 'workLocationId', 'costCentreId', 'paymentTermsId', 'taxProfileId']) {
+        if (body[field] != null && body[field] !== '' && !asId(body[field])) {
+          return NextResponse.json({ error: `Invalid ${field}` }, { status: 400 });
+        }
+      }
+      for (const field of ['invoiceDate', 'dueDate']) {
+        if (body[field] != null && body[field] !== '') {
+          const date = asDateString(body[field]);
+          if (!date || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date) {
+            return NextResponse.json({ error: `Invalid ${field}` }, { status: 400 });
+          }
+        }
+      }
+    }
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
     if (!rawItems.length || rawItems.length > 100) {
       return NextResponse.json({ error: 'Provide 1-100 line items' }, { status: 400 });
     }
 
     const result = await withTransaction(async (conn) => {
+      let existing: RowDataPacket | null = null;
+      let existingItems: RowDataPacket[] = [];
+      if (editId) {
+        const [rows] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ? FOR UPDATE', [editId, user.companyId]);
+        existing = rows[0] ?? null;
+        if (!existing) throw Object.assign(new Error('Not found'), { status: 404 });
+        if (existing.status !== 'DRAFT') throw Object.assign(new Error('Only drafts can be edited'), { status: 409 });
+        // Keep the original maker responsible and unable to approve their own work.
+        if (existing.createdBy !== user.id) throw Object.assign(new Error('Only the original invoice maker can edit this draft'), { status: 403 });
+        if (existing.grnId) {
+          await conn.query('SELECT id FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [existing.grnId, user.companyId]);
+        }
+        const [approvals] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM approval_requests WHERE companyId = ? AND docId = ? AND docType IN ('SI', 'SI_VARIANCE') LIMIT 1 FOR UPDATE",
+          [user.companyId, editId]
+        );
+        const [payables] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM payables WHERE companyId = ? AND sourceType = 'SUPPLIER_INVOICE' AND sourceId = ? LIMIT 1 FOR UPDATE",
+          [user.companyId, editId]
+        );
+        if (approvals.length || payables.length || existing.payableId || existing.paymentRef) {
+          throw Object.assign(new Error('Invoice has approval or payable history and cannot be edited as a draft'), { status: 409 });
+        }
+        [existingItems] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoice_items WHERE invoiceId = ? ORDER BY id FOR UPDATE', [editId]);
+        if (supplierInvoiceDraftVersion(existing, existingItems) !== draftVersion) {
+          throw Object.assign(new Error('Draft changed since you opened it. Reopen the invoice before editing.'), { status: 409 });
+        }
+        if ((existing.grnId ?? null) !== asId(body.grnId)) {
+          throw Object.assign(new Error('The saved GRN cannot be changed on a draft edit'), { status: 409 });
+        }
+        if (existing.grnId && ((existing.supplierId ?? null) !== asId(body.supplierId) || (existing.poId ?? null) !== asId(body.poId))) {
+          throw Object.assign(new Error('The supplier and purchase order of a GRN-linked draft cannot be changed'), { status: 409 });
+        }
+      }
+      const existingLineIds = new Set(existingItems.map((item) => String(item.id)));
+      const seenLineIds = new Set<string>();
       let supplierName = asString(body.supplierName, 255);
       let supplierId = asId(body.supplierId);
-      let supplierGstin: string | null = asString(body.supplierGstin, 30);
-      let supplierState: string | null = asString(body.supplierState, 100);
+      let supplierGstin: string | null = existing
+        ? (existing.supplierId === supplierId ? asString(existing.supplierGstin, 30) : null)
+        : asString(body.supplierGstin, 30);
+      let supplierState: string | null = existing ? null : asString(body.supplierState, 100);
       if (supplierId) {
         const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name, gstNo, state FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
         if (!supRows[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
@@ -99,7 +158,7 @@ async function runPOST(request: NextRequest) {
       let grnSupplierId: string | null = null;
       let grnSupplierName: string | null = null;
       if (grnId) {
-        const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id, poId, supplierId, supplierName, projectId, departmentId, workLocationId, costCentreId FROM grn_receipts WHERE id = ? AND companyId = ?', [grnId, user.companyId]);
+        const [grnRows] = await conn.query<RowDataPacket[]>('SELECT id, poId, supplierId, supplierName, projectId, departmentId, workLocationId, costCentreId FROM grn_receipts WHERE id = ? AND companyId = ? FOR UPDATE', [grnId, user.companyId]);
         if (!grnRows[0]) throw Object.assign(new Error('Unknown GRN'), { status: 400 });
         grnSupplierId = grnRows[0].supplierId ? String(grnRows[0].supplierId) : null;
         grnSupplierName = grnRows[0].supplierName ? String(grnRows[0].supplierName) : null;
@@ -158,8 +217,8 @@ async function runPOST(request: NextRequest) {
       const invoiceNo = asString(body.invoiceNo, 100);
       if (invoiceNo) {
         const [dup] = await conn.query<RowDataPacket[]>(
-          `SELECT docNo FROM supplier_invoices WHERE companyId = ? AND invoiceNo = ? AND status <> 'REJECTED' LIMIT 1`,
-          [user.companyId, invoiceNo]
+          `SELECT docNo FROM supplier_invoices WHERE companyId = ? AND invoiceNo = ? AND status <> 'REJECTED'${editId ? ' AND id <> ?' : ''} LIMIT 1`,
+          [user.companyId, invoiceNo, ...(editId ? [editId] : [])]
         );
         if (dup[0]) throw Object.assign(new Error(`Invoice number ${invoiceNo} is already used by ${dup[0].docNo}`), { status: 409 });
       }
@@ -172,8 +231,8 @@ async function runPOST(request: NextRequest) {
         companyGstin = coRows[0].gstin ? String(coRows[0].gstin) : null;
         companyState = coRows[0].state ? String(coRows[0].state) : null;
       }
-      companyGstin = asString(body.companyGstin, 30) || companyGstin;
-      companyState = asString(body.placeOfSupplyState, 100) || companyState;
+      companyGstin = asString(existing ? existing.companyGstin : body.companyGstin, 30) || companyGstin;
+      companyState = asString(existing ? existing.placeOfSupplyState : body.placeOfSupplyState, 100) || companyState;
       const supply = supplyTypeFor({ supplierGstin, recipientGstin: companyGstin, supplierState, recipientState: companyState });
       const intraState = supply.supplyType === 'UNKNOWN' ? null : supply.supplyType === 'INTRA';
       // UTGST replaces SGST when the recipient (our company) is in a union territory.
@@ -202,9 +261,9 @@ async function runPOST(request: NextRequest) {
         const invoiced = await conn.query<RowDataPacket[]>(
           `SELECT sii.productId, SUM(sii.quantity) AS invoiced
              FROM supplier_invoice_items sii JOIN supplier_invoices si ON si.id = sii.invoiceId
-            WHERE si.grnId = ? AND si.companyId = ? AND si.status NOT IN ('REJECTED', 'CANCELLED')
+            WHERE si.grnId = ? AND si.companyId = ? AND si.status NOT IN ('REJECTED', 'CANCELLED')${editId ? ' AND si.id <> ?' : ''}
             GROUP BY sii.productId`,
-          [grnId, user.companyId]
+          [grnId, user.companyId, ...(editId ? [editId] : [])]
         );
         const invMap = new Map((invoiced[0] as RowDataPacket[]).map((r: RowDataPacket) => [String(r.productId), Number(r.invoiced)]));
         for (const l of grnLines[0] as RowDataPacket[]) {
@@ -213,7 +272,7 @@ async function runPOST(request: NextRequest) {
         }
       }
 
-      interface Line { productId: string; productName: string; unit: string; quantity: number; rate: number; taxPercent: number | null; amount: number; hsn: string | null; cgstPercent: number; sgstPercent: number; igstPercent: number; cgstAmount: number; sgstAmount: number; utgstAmount: number; igstAmount: number; lineTax: number; lineSnapshot: string | null; }
+      interface Line { existingLineId: string | null; productId: string; productName: string; unit: string; quantity: number; rate: number; taxPercent: number | null; amount: number; hsn: string | null; cgstPercent: number; sgstPercent: number; igstPercent: number; cgstAmount: number; sgstAmount: number; utgstAmount: number; igstAmount: number; lineTax: number; lineSnapshot: string | null; }
       const lines: Line[] = [];
       let subtotal = 0;
       let taxAmount = 0;
@@ -222,7 +281,13 @@ async function runPOST(request: NextRequest) {
       let totalUtgst = 0;
       let totalIgst = 0;
       for (const raw of rawItems) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Object.assign(new Error('Invalid invoice line'), { status: 400 });
         const r = raw as Record<string, unknown>;
+        const existingLineId = editId ? asId(r.id) : null;
+        if (editId && r.id != null && (!existingLineId || !existingLineIds.has(existingLineId) || seenLineIds.has(existingLineId))) {
+          throw Object.assign(new Error('Invalid or duplicate existing line id'), { status: 400 });
+        }
+        if (existingLineId) seenLineIds.add(existingLineId);
         const productId = asId(r.productId);
         const quantity = asPositiveNumber(r.quantity);
         const rate = asNonNegativeNumber(r.rate);
@@ -273,11 +338,14 @@ async function runPOST(request: NextRequest) {
         totalSgst = round2(totalSgst + sgstAmount);
         totalUtgst = round2(totalUtgst + utgstAmount);
         totalIgst = round2(totalIgst + igstAmount);
-        lines.push({ productId, productName: prodRows[0].name, unit: prodRows[0].unitType ?? 'PCS', quantity, rate, taxPercent: ratePercent || null, amount, hsn: asString(r.hsn, 20) || (prodRows[0].hsnCode ? String(prodRows[0].hsnCode) : null), cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, utgstAmount, igstAmount, lineTax, lineSnapshot });
+        lines.push({ existingLineId, productId, productName: prodRows[0].name, unit: prodRows[0].unitType ?? 'PCS', quantity, rate, taxPercent: ratePercent || null, amount, hsn: asString(r.hsn, 20) || (prodRows[0].hsnCode ? String(prodRows[0].hsnCode) : null), cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, utgstAmount, igstAmount, lineTax, lineSnapshot });
+      }
+      if (editId && seenLineIds.size !== existingLineIds.size) {
+        throw Object.assign(new Error('Saved invoice lines cannot be removed; cancel and recreate if necessary'), { status: 409 });
       }
       const totalAmount = round2(subtotal + taxAmount);
 
-      const invoiceId = newId('sinv');
+      const invoiceId = editId ?? newId('sinv');
       const invoiceDate = asDateString(body.invoiceDate);
       let dueDate = asDateString(body.dueDate);
       const paymentTermsId = asId(body.paymentTermsId ?? body.paymentTermId);
@@ -296,7 +364,7 @@ async function runPOST(request: NextRequest) {
       if (invoiceDate && dueDate && String(dueDate) < String(invoiceDate)) {
         throw Object.assign(new Error('Payment due date cannot be before the invoice date'), { status: 400 });
       }
-      const docNo = await allocateDocumentNumber(conn, {
+      const docNo = existing ? String(existing.docNo) : await allocateDocumentNumber(conn, {
         companyId: user.companyId, docType: 'SI', fiscalYear: fiscalYearFor(), prefix: 'SI-',
       });
 
@@ -320,7 +388,17 @@ async function runPOST(request: NextRequest) {
       // and the tenant template). No legacy fallback: on PostgreSQL any failed
       // statement aborts the surrounding transaction anyway.
       try {
-        await conn.query(
+        if (editId) {
+          await conn.query(
+            `UPDATE supplier_invoices SET supplierId = ?, supplierName = ?, invoiceNo = ?, invoiceDate = ?, dueDate = ?, poId = ?, grnId = ?, projectId = ?,
+             departmentId = ?, workLocationId = ?, costCentreId = ?, subtotal = ?, taxAmount = ?, cgstAmount = ?, sgstAmount = ?, utgstAmount = ?, igstAmount = ?, totalAmount = ?, remarks = ?,
+             paymentTermsId = ?, paymentTermSnapshot = ?, taxProfileId = ?, taxSnapshot = ?, supplierGstin = ?, companyGstin = ?, placeOfSupplyState = ?
+             WHERE id = ? AND companyId = ? AND status = 'DRAFT'`,
+            [supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId, projectId, departmentId, workLocationId, costCentreId,
+             subtotal, taxAmount, totalCgst, totalSgst, totalUtgst, totalIgst, totalAmount, asString(body.remarks, 500),
+             paymentTermsId, termSnapshot, taxProfileId, docTaxSnapshot, supplierGstin, companyGstin, companyState, editId, user.companyId]
+          );
+        } else await conn.query(
           `INSERT INTO supplier_invoices
              (id, companyId, docNo, supplierId, supplierName, invoiceNo, invoiceDate, dueDate, poId, grnId, projectId,
               departmentId, workLocationId, costCentreId,
@@ -341,7 +419,14 @@ async function runPOST(request: NextRequest) {
       }
 
       for (const line of lines) {
-        await conn.query(
+        if (editId && line.existingLineId) {
+          await conn.query(
+            `UPDATE supplier_invoice_items SET productId = ?, productName = ?, unit = ?, quantity = ?, rate = ?, taxPercent = ?, amount = ?, hsn = ?,
+             cgstPercent = ?, sgstPercent = ?, igstPercent = ?, cgstAmount = ?, sgstAmount = ?, igstAmount = ?, taxSnapshot = ? WHERE id = ? AND invoiceId = ?`,
+            [line.productId, line.productName, line.unit, line.quantity, line.rate, line.taxPercent, line.amount, line.hsn,
+             line.cgstPercent, line.sgstPercent, line.igstPercent, line.cgstAmount, line.sgstAmount, line.igstAmount, line.lineSnapshot, line.existingLineId, invoiceId]
+          );
+        } else await conn.query(
           `INSERT INTO supplier_invoice_items (id, invoiceId, productId, productName, unit, quantity, rate, taxPercent, amount, hsn, cgstPercent, sgstPercent, igstPercent, cgstAmount, sgstAmount, igstAmount, taxSnapshot)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [newId('sinvi'), invoiceId, line.productId, line.productName, line.unit,
@@ -350,10 +435,19 @@ async function runPOST(request: NextRequest) {
         );
       }
 
+      if (editId && existing) {
+        const [updated] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoices WHERE id = ? AND companyId = ?', [editId, user.companyId]);
+        const [updatedItems] = await conn.query<RowDataPacket[]>('SELECT * FROM supplier_invoice_items WHERE invoiceId = ? ORDER BY id', [editId]);
+        await conn.query(
+          "INSERT INTO audit_logs (id, action, entityType, entityId, userId, userName, timestamp, ipAddress, details, changes, companyId) VALUES (?, 'SI_DRAFT_EDITED', 'supplier_invoice', ?, ?, ?, ?, ?, ?, ?, ?)",
+          [newId('aud'), editId, user.id, user.name, new Date().toISOString(), getClientIp(request),
+           JSON.stringify({ docNo }), JSON.stringify({ before: { header: existing, items: existingItems }, after: { header: updated[0], items: updatedItems } }), user.companyId]
+        );
+      }
       return { id: invoiceId, docNo, subtotal, taxAmount, totalAmount, cgstAmount: totalCgst, sgstAmount: totalSgst, utgstAmount: totalUtgst, igstAmount: totalIgst, supplyType: supply.supplyType, dueDate, paymentTermsId };
     });
 
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result, { status: editing ? 200 : 201 });
   } catch (err) {
     const status = (err as { status?: number })?.status;
     if (status) return NextResponse.json({ error: (err as Error).message }, { status });
@@ -362,4 +456,7 @@ async function runPOST(request: NextRequest) {
 }
 
 export const GET=tenantHandler(runGET)
+async function runPOST(request: NextRequest) { return runSave(request, false); }
+async function runPUT(request: NextRequest) { return runSave(request, true); }
 export const POST=tenantHandler(runPOST)
+export const PUT=tenantHandler(runPUT)

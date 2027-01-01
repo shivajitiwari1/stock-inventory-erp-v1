@@ -22,6 +22,16 @@ async function runGET(request: NextRequest) {
     );
     if (!grn) return NextResponse.json({ error: 'GRN not found' }, { status: 404 });
 
+    const editId = request.nextUrl.searchParams.get('invoiceId');
+    if (editId) {
+      requirePermission(user, 'po', 'edit');
+      const [draft] = await d1Query<Record<string, unknown>>(
+        "SELECT id FROM supplier_invoices WHERE id = ? AND companyId = ? AND grnId = ? AND status = 'DRAFT' AND createdBy = ?",
+        [editId, user.companyId, grnId, user.id]
+      );
+      if (!draft) return NextResponse.json({ error: 'Draft not found for this GRN' }, { status: 404 });
+    }
+
     // The invoice may link a PO explicitly; otherwise the GRN's PO applies.
     const requestedPoId = String(request.nextUrl.searchParams.get('poId') ?? '');
     const poId = requestedPoId || grn.poId;
@@ -44,9 +54,9 @@ async function runGET(request: NextRequest) {
     const invoicedRows = await d1Query<{ productId: string; invoiced: string }>(
       `SELECT sii.productId, SUM(sii.quantity) AS invoiced
        FROM supplier_invoice_items sii JOIN supplier_invoices si ON si.id = sii.invoiceId
-       WHERE si.grnId = ? AND si.companyId = ? AND si.status NOT IN ('REJECTED', 'CANCELLED')
+       WHERE si.grnId = ? AND si.companyId = ? AND si.status NOT IN ('REJECTED', 'CANCELLED')${editId ? ' AND si.id <> ?' : ''}
        GROUP BY sii.productId`,
-      [grnId, user.companyId]
+      [grnId, user.companyId, ...(editId ? [editId] : [])]
     );
     const invoiced = new Map(invoicedRows.map((r) => [r.productId, Number(r.invoiced)]));
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /** Shared invoice guards: fail closed when the tax split or payable is unresolved. */
 export const GST_LOCATION_ERROR = 'GST cannot be calculated: configure valid supplier and company GSTIN/state (place of supply), then create this invoice again. No invoice was saved.';
 
@@ -32,4 +33,11 @@ export function invoicePaymentBlockReason(matchOk: boolean, payable: Record<stri
   if (!Number.isFinite(net) || !Number.isFinite(paid) || net < 0 || paid < 0 || paid > net) return 'Payment blocked: payable amounts are invalid.';
   if (paid >= net) return 'Payment blocked: no outstanding amount. Reconcile the invoice with the payment ledger.';
   return null;
+}
+
+/** Opaque optimistic-concurrency token. Independent of DB column and line order. */
+export function supplierInvoiceDraftVersion(header: Record<string, unknown>, items: Record<string, unknown>[]): string {
+  const sorted = (row: Record<string, unknown>) => Object.fromEntries(Object.keys(row).sort().map((key) => [key, row[key]]));
+  const lines = [...items].sort((a, b) => String(a.id).localeCompare(String(b.id))).map(sorted);
+  return createHash('sha256').update(JSON.stringify([sorted(header), lines])).digest('hex');
 }

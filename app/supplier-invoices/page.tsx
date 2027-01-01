@@ -16,7 +16,7 @@ interface InvRow {
   totalAmount: string; itemCount: number; createdAt: string;
   attachmentCount?: number; projectId?: string | null;
 }
-interface InvItem { id: string; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
+interface InvItem { id: string; productId: string; hsn?: string | null; productName: string; unit: string; quantity: string; rate: string; taxPercent: string | null; amount: string }
 interface MatchLine {
   productId: string; productName: string; unit: string | null;
   invoiceQty: number; invoiceRate: number; invoiceTaxPercent: number | null;
@@ -40,6 +40,7 @@ interface InvDetail extends InvRow {
   invoiceDate?: string | null; dueDate?: string | null; paymentBlockReason?: string | null; cancellationReason?: string | null;
   projectId?: string | null; departmentId?: string | null; workLocationId?: string | null;
   costCentreId?: string | null; remarks?: string | null;
+  supplierId?: string | null; taxProfileId?: string | null; paymentTermsId?: string | null; draftVersion?: string | null;
 }
 interface GrnBillableLine { productId: string; productName: string; unit: string; poRate: number | null; taxPercent: number | null; grnAcceptedQty: number; returnedQty: number; previouslyInvoicedQty: number; remainingBillableQty: number }
 interface GrnLinesInfo { grn: { id: string; docNo: string; status: string; supplierId: string | null; supplierName: string | null }; po: { id: string; docNo: string; status: string; approved: boolean } | null; lines: GrnBillableLine[] }
@@ -48,7 +49,7 @@ interface Option { id: string; name: string }
 interface TaxRateOption extends Option { ratePercent: string; taxCategory?: string | null }
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierId: string | null; supplierName: string | null; status: string }
 
-interface DraftLine { productId: string; productName: string; quantity: string; rate: string; taxPercent: string }
+interface DraftLine { id?: string; hsn?: string | null; productId: string; productName: string; quantity: string; rate: string; taxPercent: string }
 
 const EMPTY_INVOICE_FORM = {
   supplierId: '', invoiceNo: '', invoiceDate: '', dueDate: '', grnId: '', poId: '', remarks: '',
@@ -165,6 +166,7 @@ export default function SupplierInvoicesPage() {
     } finally { setDocBusyId(null); }
   };
   const [showCreate, setShowCreate] = useState(false);
+  const [editing, setEditing] = useState<InvDetail | null>(null);
   const createDateScope = useRef<HTMLDivElement>(null);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [products, setProducts] = useState<Option[]>([]);
@@ -211,6 +213,7 @@ export default function SupplierInvoicesPage() {
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = async () => {
+    setEditing(null);
     setMessage('');
     setForm({ ...EMPTY_INVOICE_FORM });
     setLines([{ ...EMPTY_DRAFT_LINE }]);
@@ -218,6 +221,10 @@ export default function SupplierInvoicesPage() {
     setGrnLinesInfo(null);
     setFormErrors({});
     setShowCreate(true);
+    try { await loadOptions(); } catch { setMessage('Could not load all invoice options. Please retry.'); }
+  };
+
+  const loadOptions = async () => {
     if (!suppliers.length) {
       const data = await fetch('/api/suppliers').then((r) => r.json()).catch(() => []);
       setSuppliers(Array.isArray(data) ? data : data.rows ?? []);
@@ -330,16 +337,45 @@ export default function SupplierInvoicesPage() {
     } finally { setActing(null); }
   };
 
-  const loadGrnLines = async (grnId: string, poId?: string): Promise<GrnLinesInfo | null> => {
+  const loadGrnLines = async (grnId: string, poId?: string, invoiceId?: string): Promise<GrnLinesInfo | null> => {
     setGrnLinesInfo(null);
     if (!grnId) return null;
     const qs = new URLSearchParams({ grnId });
     if (poId) qs.set('poId', poId);
+    if (invoiceId) qs.set('invoiceId', invoiceId);
     const res = await fetch(`/api/supplier-invoices/grn-lines?${qs}`);
     if (!res.ok) return null;
     const data: GrnLinesInfo = await res.json();
     setGrnLinesInfo(data);
     return data;
+  };
+  const openEdit = async (invoice: InvDetail) => {
+    if (!invoice.draftVersion) return;
+    setEditing(invoice);
+    setMessage('');
+    setForm({
+      supplierId: invoice.supplierId ?? '', invoiceNo: invoice.invoiceNo ?? '',
+      invoiceDate: invoice.invoiceDate?.slice(0, 10) ?? '', dueDate: invoice.dueDate?.slice(0, 10) ?? '',
+      grnId: invoice.grnId ?? '', poId: invoice.poId ?? '', remarks: invoice.remarks ?? '',
+      taxProfileId: invoice.taxProfileId ?? '', paymentTermsId: invoice.paymentTermsId ?? '',
+      projectId: invoice.projectId ?? '', departmentId: invoice.departmentId ?? '',
+      workLocationId: invoice.workLocationId ?? '', costCentreId: invoice.costCentreId ?? '',
+    });
+    setLines(invoice.items.map((item) => ({
+      id: item.id, productId: item.productId, productName: item.productName,
+      quantity: String(item.quantity), rate: String(item.rate), taxPercent: String(item.taxPercent ?? 0), hsn: item.hsn,
+    })));
+    setInvoiceFile(null);
+    setFormErrors({});
+    setGrnLinesInfo(null);
+    setDetail(null);
+    setShowCreate(true);
+    try {
+      await loadOptions();
+      if (invoice.grnId && !await loadGrnLines(invoice.grnId, invoice.poId ?? undefined, invoice.id)) {
+        setMessage('Could not load current GRN quantities. Reopen the draft to retry; the server still validates quantities.');
+      }
+    } catch { setMessage('Could not load all invoice options. Please retry.'); }
   };
   const applyGrnLines = (info: GrnLinesInfo) => {
     const billable = info.lines.filter((l) => l.remainingBillableQty > 0);
@@ -379,7 +415,7 @@ export default function SupplierInvoicesPage() {
   const onLineProduct = (idx: number, productId: string) => {
     const info = grnLinesInfo?.lines.find((l) => l.productId === productId);
     setLines(lines.map((x, i) => i === idx ? {
-      ...x, productId, productName: info?.productName ?? x.productName,
+      ...x, productId, hsn: x.productId === productId ? x.hsn : undefined, productName: info?.productName ?? products.find((p) => p.id === productId)?.name ?? x.productName,
       rate: x.rate || (info?.poRate != null ? String(info.poRate) : ''),
       taxPercent: x.taxPercent || (info?.taxPercent != null ? String(info.taxPercent) : ''),
       quantity: x.quantity || (info?.remainingBillableQty ? String(info.remainingBillableQty) : ''),
@@ -409,23 +445,24 @@ export default function SupplierInvoicesPage() {
     setSaving(true); setMessage('');
     try {
       const res = await fetch('/api/supplier-invoices', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          ...(editing ? { id: editing.id, draftVersion: editing.draftVersion } : {}),
           grnId: form.grnId || undefined,
           invoiceDate: form.invoiceDate || undefined,
           dueDate: form.dueDate || undefined,
           items: lines.filter((l) => l.productId && Number(l.quantity) > 0 && l.rate !== '')
             .map((l) => ({
-              productId: l.productId, quantity: Number(l.quantity), rate: Number(l.rate),
+              id: l.id, hsn: l.hsn, productId: l.productId, quantity: Number(l.quantity), rate: Number(l.rate),
               taxPercent: l.taxPercent === '' ? undefined : Number(l.taxPercent),
             })),
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      if (!res.ok) { setMessage(data.error ?? (editing ? 'Update failed' : 'Create failed')); return; }
       let uploadNote = '';
-      if (invoiceFile && form.grnId) {
+      if (!editing && invoiceFile && form.grnId) {
         const fd = new FormData();
         fd.append('file', invoiceFile);
         fd.append('category', 'SUPPLIER_INVOICE');
@@ -436,15 +473,16 @@ export default function SupplierInvoicesPage() {
           uploadNote = ` · document upload failed: ${ue.error ?? up.status}`;
         }
       }
-      setMessage(`Created ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}${uploadNote}`);
+      setMessage(`${editing ? 'Updated' : 'Created'} ${data.docNo} · total ₹${Number(data.totalAmount).toLocaleString('en-IN')}${uploadNote}`);
       setShowCreate(false);
+      setEditing(null);
       setFormErrors({});
       setLines([{ ...EMPTY_DRAFT_LINE }]);
       setForm({ ...EMPTY_INVOICE_FORM });
       setInvoiceFile(null);
       fetchRows();
       openDetail(data.id);
-    } finally { setSaving(false); }
+    } catch { setMessage('Could not save the invoice. Reload the invoice before retrying to avoid a duplicate.'); } finally { setSaving(false); }
   };
 
   const subtotalDraft = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0);
@@ -574,18 +612,19 @@ export default function SupplierInvoicesPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={() => setShowCreate(false)}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={() => { if (!saving) setShowCreate(false); }}>
           <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="font-bold text-gray-800 dark:text-slate-100">New Supplier Invoice</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
+              <h2 className="font-bold text-gray-800 dark:text-slate-100">{editing ? `Edit Draft ${editing.docNo}` : 'New Supplier Invoice'}</h2>
+              <button onClick={() => setShowCreate(false)} disabled={saving} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <FormSection title="Invoice details">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <FormSelect label="Supplier" required value={form.supplierId} error={form.supplierId ? undefined : formErrors.supplierId}
+                  <FormSelect label="Supplier" required disabled={Boolean(editing?.grnId)} value={form.supplierId} error={form.supplierId ? undefined : formErrors.supplierId}
                     onChange={(e) => setForm({ ...form, supplierId: e.target.value, grnId: '', poId: '' })}>
                     <option value="">Select supplier…</option>
+                    {editing && form.supplierId && !suppliers.some((s) => s.id === form.supplierId) && <option value={form.supplierId}>{editing.supplierName ?? 'Saved supplier'}</option>}
                     {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </FormSelect>
                   <FormInput label="Supplier Invoice Number" placeholder="e.g. 54322"
@@ -599,16 +638,18 @@ export default function SupplierInvoicesPage() {
                   <FormDatePicker label="Payment Due Date" helper="DD/MM/YYYY · cannot be before the invoice date"
                     min={form.invoiceDate || undefined} error={formErrors.dueDate}
                     value={form.dueDate} onValueChange={(iso) => setForm({ ...form, dueDate: iso })} />
-                  <FormSelect label="Linked GRN" value={form.grnId} onChange={(e) => onGrnChange(e.target.value)}
-                    helper={form.supplierId ? 'Only posted GRNs of the selected supplier are listed. Selecting a GRN prefills billable lines.' : 'Select a supplier first to narrow the GRN list.'}>
+                  <FormSelect label="Linked GRN" disabled={Boolean(editing)} value={form.grnId} onChange={(e) => onGrnChange(e.target.value)}
+                    helper={editing ? 'Saved GRN links are retained on draft edits.' : form.supplierId ? 'Only posted GRNs of the selected supplier are listed. Selecting a GRN prefills billable lines.' : 'Select a supplier first to narrow the GRN list.'}>
                     <option value="">No GRN linked</option>
+                    {editing && form.grnId && !grns.some((g) => g.id === form.grnId && (!form.supplierId || g.supplierId === form.supplierId)) && <option value={form.grnId}>{editing.matchResult.grnDocNo ?? 'Saved GRN'}</option>}
                     {grns.filter((g) => !form.supplierId || g.supplierId === form.supplierId).map((g) => (
                       <option key={g.id} value={g.id}>{g.mrnNo ?? g.docNo}{g.supplierName ? ` · ${g.supplierName}` : ''}</option>
                     ))}
                   </FormSelect>
-                  <FormSelect label="Linked Purchase Order" value={form.poId} onChange={(e) => onPoChange(e.target.value)}
+                  <FormSelect label="Linked Purchase Order" disabled={Boolean(editing?.grnId)} value={form.poId} onChange={(e) => onPoChange(e.target.value)}
                     helper="Approved or issued POs of the selected supplier. Defaults from the linked GRN. Unapproved PO rates are never used for matching.">
                     <option value="">No purchase order linked</option>
+                    {editing && form.poId && !pos.some((p) => p.id === form.poId && (!form.supplierId || p.supplierId === form.supplierId)) && <option value={form.poId}>{editing.matchResult.poDocNo ?? 'Saved purchase order'}</option>}
                     {pos.filter((p) => !form.supplierId || p.supplierId === form.supplierId).map((p) => (
                       <option key={p.id} value={p.id}>{p.docNo}{p.supplierName ? ` · ${p.supplierName}` : ''} ({p.status})</option>
                     ))}
@@ -616,18 +657,20 @@ export default function SupplierInvoicesPage() {
                   <FormSelect label="GST Slab" value={form.taxProfileId} onChange={(e) => setForm({ ...form, taxProfileId: e.target.value })}
                     helper="From Tax Configuration. CGST+SGST/UTGST or IGST is decided by the supplier vs company place of supply - never both.">
                     <option value="">No GST slab (line GST %)…</option>
+                    {editing && form.taxProfileId && !taxRates.some((t) => t.id === form.taxProfileId) && <option value={form.taxProfileId}>Saved selection (not in list)</option>}
                     {taxRates.map((t) => <option key={t.id} value={t.id}>{t.name} ({Number(t.ratePercent)}%)</option>)}
                   </FormSelect>
                   <FormSelect label="Payment Terms" value={form.paymentTermsId} onChange={(e) => setForm({ ...form, paymentTermsId: e.target.value })}
                     helper="Due date is derived from the term's basis date when the due date is left empty.">
                     <option value="">No payment terms</option>
+                    {editing && form.paymentTermsId && !terms.some((t) => t.id === form.paymentTermsId) && <option value={form.paymentTermsId}>Saved selection (not in list)</option>}
                     {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </FormSelect>
-                  <div className="sm:col-span-2 lg:col-span-3">
+                  {!editing && <div className="sm:col-span-2 lg:col-span-3">
                     <FormFileUpload label="Invoice Attachment" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={!form.grnId}
                       helper={form.grnId ? 'PDF or image, max 15 MB. Stored with this invoice.' : 'Link a GRN to attach the invoice document.'}
                       file={invoiceFile} onFile={setInvoiceFile} />
-                  </div>
+                  </div>}
                 </div>
               </FormSection>
 
@@ -635,18 +678,22 @@ export default function SupplierInvoicesPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <FormSelect label="Project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })}>
                     <option value="">Inherit / none</option>
+                    {editing && form.projectId && !projects.some((p) => p.id === form.projectId) && <option value={form.projectId}>Saved selection (not in list)</option>}
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </FormSelect>
                   <FormSelect label="Department" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>
                     <option value="">Inherit / none</option>
+                    {editing && form.departmentId && !departments.some((d) => d.id === form.departmentId) && <option value={form.departmentId}>Saved selection (not in list)</option>}
                     {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </FormSelect>
                   <FormSelect label="Work Location" value={form.workLocationId} onChange={(e) => setForm({ ...form, workLocationId: e.target.value })}>
                     <option value="">Inherit / none</option>
+                    {editing && form.workLocationId && !workLocations.some((w) => w.id === form.workLocationId) && <option value={form.workLocationId}>Saved selection (not in list)</option>}
                     {workLocations.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </FormSelect>
                   <FormSelect label="Cost Centre" value={form.costCentreId} onChange={(e) => setForm({ ...form, costCentreId: e.target.value })}>
                     <option value="">Inherit / none</option>
+                    {editing && form.costCentreId && !costCentres.some((c) => c.id === form.costCentreId) && <option value={form.costCentreId}>Saved selection (not in list)</option>}
                     {costCentres.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </FormSelect>
                 </div>
@@ -659,11 +706,12 @@ export default function SupplierInvoicesPage() {
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span>{grnLinesInfo.lines.filter((l) => l.remainingBillableQty > 0).length} billable product(s) remaining.</span>
-                    <button type="button" onClick={() => applyGrnLines(grnLinesInfo)} className="rounded border border-blue-300 px-2 py-0.5 font-semibold hover:bg-blue-100 dark:border-blue-400/30 dark:hover:bg-blue-500/20">Prefill from GRN</button>
+                    {!editing && <button type="button" onClick={() => applyGrnLines(grnLinesInfo)} className="rounded border border-blue-300 px-2 py-0.5 font-semibold hover:bg-blue-100 dark:border-blue-400/30 dark:hover:bg-blue-500/20">Prefill from GRN</button>}
                   </div>
                 </div>
               )}
 
+              {editing && <p className="text-xs text-gray-600 dark:text-slate-300">Existing line records and document attachments are retained. To remove a saved line or change the GRN, cancel this draft and create a replacement.</p>}
               <FormSection title="Line items" description="Product, quantity and rate are required. Rates default to the approved PO rate when the product exists on the linked GRN.">
                 <div className="overflow-x-auto">
                   <div className="min-w-[640px] space-y-2">
@@ -677,6 +725,7 @@ export default function SupplierInvoicesPage() {
                           <div className="min-w-0">
                             <select aria-label={`Product for line ${idx + 1} (required)`} value={l.productId} onChange={(e) => onLineProduct(idx, e.target.value)} className={`${input} w-full`}>
                               <option value="">Select product…</option>
+                              {editing && l.productId && !products.some((p) => p.id === l.productId) && <option value={l.productId}>{l.productName || "Saved product"}</option>}
                               {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
                             {formErrors[`line-${idx}-product`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-product`]}</p>}
@@ -697,7 +746,7 @@ export default function SupplierInvoicesPage() {
                             {formErrors[`line-${idx}-tax`] && <p role="alert" className="mt-0.5 text-[11px] text-red-500">{formErrors[`line-${idx}-tax`]}</p>}
                           </div>
                           <div className="pt-2 text-right text-sm tabular-nums text-gray-700 dark:text-slate-300">{lineAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</div>
-                          <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded" aria-label={`Remove line ${idx + 1}`}><FiX /></button>
+                          <button disabled={Boolean(editing && l.id)} title={editing && l.id ? "Saved lines are retained" : undefined} onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded" aria-label={`Remove line ${idx + 1}`}><FiX /></button>
                         </div>
                       );
                     })}
@@ -717,8 +766,8 @@ export default function SupplierInvoicesPage() {
             </div>
             <div className="sticky bottom-0 bg-white dark:bg-slate-800 px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-2">
               {message && <p role="alert" className="mr-auto min-w-0 text-sm text-red-600 dark:text-red-300">{message}</p>}
-              <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Invoice'}</button>
+              <button onClick={() => setShowCreate(false)} disabled={saving} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : editing ? 'Save changes' : 'Create Invoice'}</button>
             </div>
           </div>
         </div>
@@ -747,6 +796,10 @@ export default function SupplierInvoicesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {detail.status === 'DRAFT' && canDo('po', 'edit') && (
                     <>
+                    {detail.createdBy === user?.id && detail.draftVersion && <button type="button" onClick={() => openEdit(detail)} disabled={acting !== null || cancelOpen}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-blue-300 text-blue-700 dark:border-blue-400/50 dark:text-blue-200 rounded-lg disabled:opacity-50">
+                      Edit draft
+                    </button>}
                     <button type="button" onClick={() => { setCancelOpen(true); setCancelReason(''); setCancelError(''); }} disabled={acting !== null || cancelOpen}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-red-300 text-red-700 dark:border-red-500/50 dark:text-red-300 rounded-lg disabled:opacity-50">
                       Cancel draft

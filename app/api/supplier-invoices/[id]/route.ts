@@ -7,7 +7,7 @@ import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { getClientIp } from '@/lib/auditLog';
 import { asString } from '@/lib/validation';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
-import { invoicePaymentBlockReason, unresolvedInvoiceTax } from '@/lib/supplierInvoiceControls';
+import { invoicePaymentBlockReason, unresolvedInvoiceTax, supplierInvoiceDraftVersion } from '@/lib/supplierInvoiceControls';
 import { finalizeSupplierInvoiceApproval } from '@/lib/supplierInvoiceApproval';
 import { submitForApproval, decideApproval, getApprovalSteps } from '@/services/approvalService';
 
@@ -45,7 +45,7 @@ async function runGET(request: NextRequest, context: RouteContext) {
         try { cancellationReason = JSON.parse(String(audit.details)).reason ?? null; } catch { /* retain historical status */ }
       }
     }
-    return NextResponse.json({ ...header, items, matchResult, paymentBlockReason, cancellationReason });
+    return NextResponse.json({ ...header, items, matchResult, paymentBlockReason, cancellationReason, draftVersion: header.status === 'DRAFT' ? supplierInvoiceDraftVersion(header, items) : null });
   } catch (err) {
     return handleApiError(err);
   }
