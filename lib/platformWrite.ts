@@ -229,6 +229,7 @@ export async function platformWrite(page:string,id:string,b:Input,actor:string){
    check(p,'Invoice no longer payable',409)
    companyId=p.companyId
    const paid=action==='verify'
+   check(!(await run('select id from payments where reference=? and id<>?',[text(b.reference,100),target])).length,'This payment reference is already recorded',409)
    await run("update payments set status=?,reference=?,verifier=?,paidAt=case when ?::int<>0 then utc_timestamp() else null end where id=?",[paid?'VERIFIED':'REJECTED',text(b.reference,100),actor,paid,target])
    if(paid)await run("update subscriptions set status='ACTIVE' where id=?",[p.relatedSubscriptionId])
   }else if(page==='support'){

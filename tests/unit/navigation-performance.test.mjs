@@ -96,7 +96,7 @@ test('session refresh expression translates through actual PostgreSQL SQL rewrit
   assert.deepEqual(translated.values,[digest,'tenant']);
 });
 test('platform internal route links no longer trigger native document reloads',()=>{
-  const source=read('components/PlatformPanel.tsx');
+  const source=read('components/PlatformPanel.tsx')+read('components/PlatformShell.tsx');
   assert.match(source,/<NavigationLink key=\{k\} href=\{base\+k\}/);
   assert.match(source,/router\.push\('\?'\+p\.toString\(\)\)/);
   assert.doesNotMatch(source,/<a\s[^\n]*href=\{base\+k\}/);

@@ -90,5 +90,9 @@ eq('identifier placeholder after FROM is schema qualified',
   "select count(*) n from ?? where status='ACTIVE'", ['warehouses'], T,
   'select count(*) "n" from "erp_tenant_acme_1f03f6cb"."warehouses" where "status"=\'ACTIVE\'');
 
+eq('system catalog tables stay outside the tenant schema',
+  'select tablename from pg_catalog.pg_tables where schemaname = ?', ['x'], T,
+  'select "tablename" from pg_catalog."pg_tables" where "schemaname" = $1');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

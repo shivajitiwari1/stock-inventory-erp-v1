@@ -2,10 +2,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import NavigationLink from './NavigationLink'
-import PageLoader from './PageLoader'
+import PlatformShell from './PlatformShell'
 import {Area,AreaChart,Bar,BarChart,CartesianGrid,Cell,Legend,Pie,PieChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
-import {Activity,AlertTriangle,Bell,Boxes,Building2,CalendarClock,CheckCircle2,ChevronDown,ClipboardList,Clock,CreditCard,Database,FileClock,FolderKanban,Globe,HardDrive,Headset,IndianRupee,LayoutDashboard,Layers,LogOut,Menu,PackageMinus,PanelLeft,ReceiptText,ScanLine,Settings,ShieldCheck,TrendingUp,Users,Wallet,Warehouse,type LucideIcon} from 'lucide-react'
-import {groups,tabs,title} from '@/lib/platformMenu'
+import {Activity,AlertTriangle,Boxes,Building2,CalendarClock,CheckCircle2,ClipboardList,Clock,CreditCard,Database,FileClock,FolderKanban,HardDrive,Headset,IndianRupee,LayoutDashboard,Layers,PackageMinus,ReceiptText,ScanLine,Settings,ShieldCheck,TrendingUp,Users,Wallet,Warehouse,type LucideIcon} from 'lucide-react'
+import {tabs,title} from '@/lib/platformMenu'
 import {core,dependencies,submoduleGroups} from '@/lib/modules'
 import {titleize} from '@/lib/text'
 import PasswordInput from '@/components/PasswordInput'
@@ -16,7 +16,6 @@ type Data={
  summary?:Row;revenueTrend?:Row[];fenced?:boolean;resources?:Row;rows?:Row[];recent?:Row[];renewals?:Row[];pending?:Row[];tickets?:Row[];usage?:Row[];sessions?:Row[];policy?:Row[];terms?:Row;versions?:Row[];messages?:Row[]
 }
 type Control={action:string;label:string;fields?:Record<string,string|string[]>;fixed?:Row;hint?:string}
-const icons=[LayoutDashboard,Building2,Layers,CreditCard,Headset,Globe,Settings,Bell]
 const base='/super-admin/'
 const ucwords=(v:unknown)=>String(v??'').toLowerCase().replace(/_/g,' ').replace(/(^|[\s-])([a-z])/g,(_,sep,ch)=>sep+ch.toUpperCase())
 const human=(s:string)=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,v=>v.toUpperCase())
@@ -25,11 +24,11 @@ const isOn=(v:unknown)=>v===true||v===1||v==='1'||v==='true'||v==='Yes'
 const money=(k:string)=>/inr|amount|price|revenue|receipt|outstanding|mrr/i.test(k)
 const targets:Row={registered:'companies',activeCompanies:'companies?status=ACTIVE',registrations:'registrations',suspended:'suspended',openTickets:'support',receiptsINR:'billing?status=VERIFIED',outstandingINR:'billing?status=PENDING',trials:'subscriptions',currentContracts:'subscriptions',activeSubscriptions:'subscriptions',expiring:'subscriptions',withoutBackup:'backups',provisioningAlerts:'health'}
 
-function Badge({value}:{value:unknown}){
+export function Badge({value}:{value:unknown}){
  const raw=String(value??'').trim()
- const v=raw.toUpperCase()
- const tone=v==='ACTIVE'||v==='READY'||v==='VERIFIED'||v==='RESOLVED'||v==='PUBLISHED'||v==='COMPLIANT'||v==='ENABLED'||v==='YES'?'good'
-  :v==='PENDING'||v==='TRIAL'||v==='CONTACTED'||v==='QUALIFIED'||v==='WAITING_FOR_CUSTOMER'||v==='IN_PROGRESS'||v==='DRAFT'||v==='OPEN'||v==='EXPIRING'?'warn'
+ const v=raw.toUpperCase().replace(/ /g,'_')
+ const tone=v==='ACTIVE'||v==='PAYMENT_VERIFIED'||v==='APPROVED'||v==='READY'||v==='VERIFIED'||v==='RESOLVED'||v==='PUBLISHED'||v==='COMPLIANT'||v==='ENABLED'||v==='YES'?'good'
+  :v==='PENDING'||v==='REQUESTED'||v==='UNDER_REVIEW'||v==='QUOTATION_SENT'||v.startsWith('AWAITING_')||v==='TRIAL'||v==='CONTACTED'||v==='QUALIFIED'||v==='WAITING_FOR_CUSTOMER'||v==='IN_PROGRESS'||v==='DRAFT'||v==='OPEN'||v==='EXPIRING'?'warn'
   :v==='SUSPENDED'||v==='REJECTED'||v==='FAILED'||v==='CANCELLED'||v==='CLOSED'||v==='OVERDUE'||v==='UNAVAILABLE'||v==='DISABLED'||v==='NO'?'bad'
   :v==='INHERITED'||v==='EXCLUDED'||v==='INCLUDED'?'info':'neutral'
  return <span className={`badge ${tone}`}>{show(value)}</span>
@@ -64,7 +63,7 @@ function compactINR(v:number){
  return '₹'+Math.round(v)
 }
 function ChartEmpty({text}:{text:string}){return <div className="empty" style={{padding:'36px 10px'}}><strong>No chart data</strong><span>{text}</span></div>}
-function KpiCard({tone,label,value,sub,icon:Icon}:{tone:'blue'|'green'|'amber'|'red';label:string;value:string;sub?:string;icon:LucideIcon}){
+export function KpiCard({tone,label,value,sub,icon:Icon}:{tone:'blue'|'green'|'amber'|'red';label:string;value:string;sub?:string;icon:LucideIcon}){
  return <div className={`kpi-card kpi-${tone}`}><div className="kpi-copy"><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div>{sub&&<div className="kpi-sub">{sub}</div>}</div><div className="kpi-icon"><Icon size={26}/></div></div>
 }
 function PastelCard({tone,label,value,icon:Icon}:{tone:'blue'|'green'|'amber'|'rose';label:string;value:string;icon:LucideIcon}){
@@ -412,15 +411,13 @@ export default function Panel({path,filter}:{path:string[],filter:string}){
  const [page,id,tab='overview']=path,api='/api/platform/'+path.join('/')
  const [data,setData]=useState<Data>()
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
- const [search,setSearch]=useState(''),[open,setOpen]=useState(groups.findIndex(([, ...links])=>links.some(([k])=>k===page)))
- const [mobile,setMobile]=useState(false),[rail,setRail]=useState(false)
  const [control,setControl]=useState<Control>()
  const [reset,setReset]=useState<{token:string;company:string}|null>(null)
  const [resetForm,setResetForm]=useState({password:'',confirm:''})
  const [resetBusy,setResetBusy]=useState(false)
  const [resetError,setResetError]=useState('')
  const [resetDone,setResetDone]=useState(false)
- const dialog=useRef<HTMLDialogElement>(null),resetDialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),searchBox=useRef<HTMLInputElement>(null)
+ const dialog=useRef<HTMLDialogElement>(null),resetDialog=useRef<HTMLDialogElement>(null)
  const [nonce,setNonce]=useState(0)
  const reload=useCallback(()=>{setNonce(n=>n+1)},[])
  useEffect(()=>{
@@ -436,15 +433,10 @@ export default function Panel({path,filter}:{path:string[],filter:string}){
   })()
   return ()=>controller.abort()
  },[api,filter,nonce])
- useEffect(()=>{
-  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&mobile){setMobile(false);trigger.current?.focus()}}
-  if(mobile)searchBox.current?.focus()
-  document.addEventListener('keydown',escape)
-  return ()=>document.removeEventListener('keydown',escape)
- },[mobile])
+
  useEffect(()=>{if(control)dialog.current?.showModal()},[control])
  useEffect(()=>{if(reset&&!resetDone)resetDialog.current?.showModal()},[reset,resetDone])
- const company=data?.company,collapsed=rail&&!mobile
+ const company=data?.company
  async function submit(form:FormData,logout=false){
   setBusy(true);setError('');setMessage('')
   try{
@@ -488,47 +480,18 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
   return null
  }
  const access=data?.access
- const side=groups.map(([label,...items],index)=>{
-  const Icon=icons[index]||LayoutDashboard,active=items.some(([k])=>page===k)
-  const links=items.filter(([key,l])=>(label+' '+key+' '+l).toLowerCase().includes(search.trim().toLowerCase()))
-  if(!links.length)return null
-  const expanded=!!search||open===index
-  return index===0
-   ?<NavigationLink key={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} href={base+'dashboard'} onNavigate={()=>setMobile(false)}><Icon size={19}/><span>{label}</span></NavigationLink>
-   :<section key={label}><button title={label} className={active?'ancestor':''} aria-expanded={expanded&&!collapsed} onClick={()=>{setRail(false);setOpen(expanded&&!collapsed?-1:index)}}><Icon size={19}/><span>{label}</span>{!collapsed&&<ChevronDown size={15} style={{marginLeft:'auto',opacity:.7}}/>}</button>
-  {!collapsed&&expanded&&<div>{links.map(([k,l])=><NavigationLink key={k} href={base+k} aria-current={page===k?'page':undefined} className={page===k?'active':''} onNavigate={()=>setMobile(false)}>{l}</NavigationLink>)}</div>}</section>
- })
  const heading=company?.name||company?.code||title(page)||'Platform'
  return <>
- {mobile&&<div className="shade" onClick={()=>setMobile(false)}/>}
- <aside className={'side '+(mobile?'shown':collapsed?'rail':'')}>
- <div className="brand"><span className="brand-mark"><img src="/brand-icon.svg" alt="" width={34} height={34}/></span>{!collapsed&&<span>Medhavya Platform</span>}{collapsed?<button aria-label="Expand sidebar" onClick={()=>setRail(false)}><PanelLeft size={18}/></button>:<button className="collapse-btn desktop" onClick={()=>setRail(true)} title="Collapse sidebar" aria-label="Collapse sidebar"><PanelLeft size={17}/></button>}</div>
- {!collapsed&&<input ref={searchBox} placeholder="Search navigation..." aria-label="Search navigation" value={search} onChange={e=>setSearch(e.target.value)}/>}
- <nav aria-label="Platform navigation">{side.some(Boolean)?side:<p className="muted" style={{padding:'10px'}}>No matching pages</p>}</nav>
- <div className="side-bottom">
- {!collapsed&&<div className="muted" style={{padding:'6px 10px',fontSize:12}}>{String(data?.actor?.name||data?.actor?.email||'Platform administrator')}</div>}
- 
- <NavigationLink href={base+'profile'} title="Platform profile"><ShieldCheck size={18}/><span>Platform profile</span></NavigationLink>
- <NavigationLink href={base+'password'} title="Change password"><Settings size={18}/><span>Change password</span></NavigationLink>
- <button title="Logout" onClick={()=>submit(new FormData(),true)}><LogOut size={18}/><span>Logout</span></button>
- </div>
- </aside>
- <main>
- <PageLoader navigation />
- {!data&&!error?<PageLoader/>:<>
- <div className="page-head">
-  <div>
-   <div className="crumbs"><button ref={trigger} aria-label="Open navigation" className="mobile" onClick={()=>setMobile(true)}><Menu size={18}/></button><span>Platform</span><span>/</span>{id?<><NavigationLink href={base+'companies'}>Companies</NavigationLink><span>/</span><span>{String(company?.name||company?.code||'Company')}</span><span>/</span><span>{tabs[tab]||tab}</span></>:<span>{String(title(page)||heading)}</span>}</div>
-   <h1>{String(heading)}</h1>
-   {!id&&page==='dashboard'&&<p className="lede">Monitor company operations, subscriptions, support activity, and platform health from one place.</p>}
-  </div>
-  <div className="row">
+ <PlatformShell page={page} heading={String(heading)} loading={!data&&!error}
+  who={String(data?.actor?.name||data?.actor?.email||'Platform administrator')} onLogout={()=>submit(new FormData(),true)}
+  lede={!id&&page==='dashboard'?'Monitor company operations, subscriptions, support activity, and platform health from one place.':''}
+  trail={id?<><NavigationLink href={base+'companies'}>Companies</NavigationLink><span>/</span><span>{String(company?.name||company?.code||'Company')}</span><span>/</span><span>{tabs[tab]||tab}</span></>:<span>{String(title(page)||heading)}</span>}
+  actions={<>
    {page==='password'&&btn('password','Change password',{currentPassword:'',newPassword:''},undefined,'Use a strong password you do not reuse elsewhere.','primary')}
    {page==='settings'&&btn('configure','Registration policy',{value:['open','closed']},undefined,'Control whether new company registrations are accepted.','primary')}
    {page==='backups'&&btn('schedule','Edit backup interval',{value:['0','1','7']},undefined,'Automatic interval in days. 0 disables automatic scheduling.','primary')}
    {page==='plans'&&btn('draft','New plan draft',planFields,undefined,'Create a draft plan version. Publishing makes it available for assignment.','primary')}
-  </div>
- </div>
+  </>}>
  {error&&<div role="alert" className="notice error"><p>{error}</p><div className="row"><button onClick={()=>{setError('');reload()}}>Retry</button><button onClick={()=>setError('')}>Dismiss</button>{/sign in|session|expired|unauthor/i.test(error)&&<a className="button" href={base+'login'}>Sign in again</a>}</div></div>}
 {message&&<div role="status" className="notice"><p style={{margin:0,minWidth:220,flex:'1 1 280px'}}>{message}</p><div className="row" style={{marginLeft:'auto'}}>{reset&&<><button className="primary" onClick={()=>{window.open(location.origin+'/reset-password?token='+encodeURIComponent(reset.token),'erp-reset-password','popup=yes,width=560,height=760');}}>Open reset password form</button><button onClick={()=>{void navigator.clipboard?.writeText(location.origin+'/reset-password?token='+encodeURIComponent(reset.token)).catch(()=>{});}}>Copy link</button></>}<button onClick={()=>{setMessage('');setReset(null)}}>Dismiss</button></div></div>}
  {data&&<>
@@ -578,8 +541,7 @@ const btn=(action:string,label:string,fields:Control['fields']={},fixed:Row={},h
 })}</div>:<Table rows={data.rows} only={companyList?['name','code','status','plan','subscription','adminEmail','expiresAt']:page==='registrations'?['companyName','projectName','companyCode','adminName','email','planKey','status','createdAt']:page==='modules'?['name','requires','core','available','companies','plans']:undefined} buttons={companyList||['support','billing','demos','enquiries','registrations','modules'].includes(page)?rowButtons:undefined} empty={page==='audit'?'No audit events match the current filter.':'No records found for this view.'}/>}
 {!!data.rows&&(num>1||data.rows.length===20)&&<nav className="row" style={{marginTop:14}}>{num>1&&<NavigationLink className="button" href={link(num-1)}>Previous</NavigationLink>}<span className="muted">Page {num}</span>{data.rows.length===20&&<NavigationLink className="button" href={link(num+1)}>Next</NavigationLink>}</nav>}
  </>}
- </>}
- </main>
+ </PlatformShell>
 <dialog ref={dialog} onClose={()=>setControl(undefined)}>{control&&<form method="dialog" onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget))}}><h2>{control.label}</h2>{control.hint?<p>{control.hint}</p>:<p>Confirm this action. A reason is recorded in the audit log.</p>}{Object.entries(control.fields||{}).map(([key,value])=>key==='mode'&&Array.isArray(value)?<div key={key} className="field-block"><span className="field-label">{human(key)}</span><div className="mode-toggle">{value.filter(v=>v!=='inherit').map(v=><label key={v} className={'mode-option '+v}><input type="radio" name={key} value={v} defaultChecked={value[0]===v}/>{v==='enable'?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>}<span>{v==='enable'?'Enable':'Disable'}</span></label>)}</div>{value.includes('inherit')&&<label className="mode-inherit"><input type="radio" name={key} value="inherit" defaultChecked={value[0]==='inherit'}/>Use plan default (inherit)</label>}</div>:<label key={key}>{human(key)}{Array.isArray(value)?<select name={key} defaultValue={value[0]}>{value.map(v=><option key={v} value={v}>{v}</option>)}</select>:['body','modules','reason'].includes(key)?<textarea rows={5} name={key} required defaultValue={String(value)}/>:key.toLowerCase().includes('password')?<PasswordInput name={key} autoComplete="new-password" required={key!=='scheduled'} defaultValue={String(value)}/>:<input name={key} type={key==='scheduled'?'datetime-local':'text'} inputMode={key.toLowerCase().includes('price')||key.toLowerCase().includes('percent')||key.toLowerCase().includes('limit')||key.toLowerCase().includes('days')?'decimal':undefined} autoComplete="off" required={key!=='scheduled'} defaultValue={String(value)}/>}</label>)}
  {company&&<label>Type {String(company.code||'')} to confirm<input name="confirm" required autoComplete="off" placeholder={String(company.code||'')}/></label>}
  <label>Reason<textarea name="reason" maxLength={400} required rows={3} placeholder="Why are you making this change?"/></label><div className="dialog-actions"><button type="button" onClick={()=>dialog.current?.close()}>Cancel</button><button className="primary" disabled={busy}>{busy?'Working…':'Confirm'}</button></div></form>}</dialog>

@@ -121,6 +121,7 @@ export async function objectExists(key: string): Promise<boolean> {
 
 /** Backup artifacts live outside the tenant document prefixes. */
 export const backupKey = (companyId: string, backupId: string) => `_backups/${companyId}/${backupId}.portable`;
+export const vaultKey = (companyId: string, backupId: string) => `_backups/${companyId}/${backupId}.vault`;
 
 /** Paginated byte usage under a company prefix (authoritative storage accounting). */
 export async function bucketUsage(prefix: string): Promise<{ bytes: number; objects: number }> {
