@@ -5,9 +5,9 @@ import {existsSync} from 'node:fs';
 export const evidence='docs/audit/resume-20270102/';
 export const launch=()=>chromium.launch(existsSync(chromium.executablePath())?{executablePath:chromium.executablePath()}:{channel:'chrome'});
 export const today=new Date().toISOString().slice(0,10);
-export async function login(who='maker',companyCode='qaone'){
+export async function login(who='maker',companyCode='qaone',secret=password){
  const api=await request.newContext({baseURL,extraHTTPHeaders:{origin:baseURL},timeout:90000,maxRedirects:0});
- const res=await api.post('/api/auth/login',{data:{companyCode,email:who+'@'+companyCode+'.invalid',password}});
+ const res=await api.post('/api/auth/login',{data:{companyCode,email:who+'@'+companyCode+'.invalid',password:secret}});
  assert.equal(res.status(),200,'Local login '+res.status());
  const {csrf}=await res.json();
  const call=async(path,data,expected=200,method=data?'POST':'GET')=>{

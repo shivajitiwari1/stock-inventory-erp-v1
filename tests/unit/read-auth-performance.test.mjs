@@ -97,3 +97,12 @@ test('transaction-bound write keeps existing registry row lock and live checks',
  assert.equal(c.user.id,'user-a');assert.match(mock.calls[1].sql,/for update/);assert.equal(mock.calls[1].db,conn);
  assert.ok(mock.calls.some(x=>x.sql.includes('company_modules')&&x.db===conn));assert.ok(mock.calls.some(x=>x.sql.includes('policies')&&x.db===conn));
 });
+
+test('a module can be disabled despite its own pages, but not while another module needs it',async()=>{
+ const {effective,effectiveSubmodules,lostModules,dependencies}=await import(realModulesURL);
+ const all=Object.keys(dependencies),now=effective(all,{},[]),current=[...now,...effectiveSubmodules({},[],now)];
+ const without=k=>lostModules(current,effective(all,{[k]:false},[]),k);
+ assert.deepEqual(without('dmr'),[]);
+ assert.deepEqual(without('mis'),['mrtn']);
+ assert.ok(without('po').includes('grn'));
+});

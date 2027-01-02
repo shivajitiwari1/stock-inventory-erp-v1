@@ -2,7 +2,7 @@ import {randomUUID,randomBytes} from 'node:crypto'
 import type {PoolConnection,RowDataPacket} from '@/lib/sql-types'
 import {check,query,tenantDB,transaction,audit} from './controlDb'
 import {entitlements,hash,token,activeSQL} from './session'
-import {dependencies,core,effective,effectiveSubmodules,SUBMODULE_KEYS,submoduleParent} from './modules'
+import {dependencies,core,effective,lostModules,SUBMODULE_KEYS,submoduleParent} from './modules'
 import {sections} from './platformRead'
 import {hashPassword,verifyPassword} from './auth'
 import {rateLimit} from './rateLimit'
@@ -61,12 +61,11 @@ async function changeAccess(b:Input,id:string,db:PoolConnection){
   }else if(b.mode==='inherit')delete overrides[k]
   else overrides[k]=b.mode==='enable'
   const next=effective(included,overrides,blocked)
-  const nextSubs=effectiveSubmodules(overrides,blocked,next)
   if(isSub){
    check(b.mode!=='enable'||global||!parent||next.includes(parent),'Parent module unavailable',409)
   }else{
    check(b.mode!=='enable'||global||next.includes(k),'Module or dependency unavailable',409)
-   check(!modules.some(x=>x!==k&&!next.includes(x)&&!nextSubs.includes(x)),'Disable dependent modules first',409)
+   check(!lostModules(modules,next,k).length,'Disable dependent modules first',409)
   }
   if(!isSub&&modules.includes(k)&&!next.includes(k)){
    const tenant=await tenantDB(row.companyId,row.namespace)

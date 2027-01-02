@@ -14,6 +14,8 @@ const DOC_LABELS: Record<string, string> = {
   PR: 'Purchase Requisition',
   PO: 'Purchase Order',
   RFQ: 'Request for Quotation',
+  SI: 'Supplier Invoice',
+  QI: 'Quality Inspection',
   COUNT: 'Physical Stock Count',
   ADJ: 'Stock Adjustment / Scrap',
 };

@@ -7,10 +7,10 @@ import { asString } from '@/lib/validation';
 import { newId } from '@/services/stockService';
 
 /** Document types that support a configurable approval chain. */
-const DOC_TYPES = ['MREQ', 'PR', 'PO', 'RFQ', 'COUNT', 'ADJ'] as const;
+const DOC_TYPES = ['MREQ', 'PR', 'PO', 'RFQ', 'SI', 'QI', 'COUNT', 'ADJ'] as const;
 
 /** Known roles that can be required at an approval step. */
-const KNOWN_ROLES = ['ADMIN', 'INVENTORY_MANAGER', 'STAFF', 'PROJECT_MANAGER', 'GM_PROJECT', 'STORE_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE', 'AUDITOR'];
+const KNOWN_ROLES = ['ADMIN', 'INVENTORY_MANAGER', 'STAFF', 'PROJECT_MANAGER', 'GM_PROJECT', 'STORE_MANAGER', 'QUALITY_INSPECTOR', 'FINANCE', 'AUDITOR', 'APPROVER'];
 
 async function runGET(request: NextRequest) {
   try {

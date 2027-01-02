@@ -81,6 +81,11 @@ export function effectiveSubmodules(overrides: Record<string, boolean>, blocked:
     .map((s) => s.key);
 }
 
+/** Other modules that would stop working. Submodule pages simply follow their parent. */
+export function lostModules(current: string[], next: string[], changed: string): string[] {
+  return current.filter((key) => key !== changed && !key.includes(':') && !next.includes(key));
+}
+
 function queryMatches(hrefQuery: string, actual: URLSearchParams): boolean {
   if (!hrefQuery) return true;
   const wanted = new URLSearchParams(hrefQuery);

@@ -20,7 +20,9 @@ const d1Query=async(sql,params)=>{mock.calls.push({sql,params});const m=sql.matc
 test('linear dashboard aggregation retains existing stats, movement names and tenant filters',async()=>{
  const r=await getDashboardData('co-a');assert.equal(mock.calls.length,6);
  assert.ok(mock.calls.every(c=>c.params.every(p=>p==='co-a')));
- assert.equal(r.stats.totalStock,10);assert.equal(r.stats.availableStock,9);assert.equal(r.stats.lowStockCount,1);assert.equal(r.stats.outOfStockCount,1);
+ assert.equal(r.stats.totalStock,10);assert.equal(r.stats.availableStock,9);
+ // p1 holds 3 + 6 across two rows, above its minimum of 5; p2 has none.
+ assert.equal(r.stats.lowStockCount,0);assert.equal(r.stats.outOfStockCount,1);assert.equal(r.stats.totalTrackedItems,2);
  assert.deepEqual(r.warehouseDistribution,[{name:'Main',value:9},{name:'Site',value:0},{name:'Empty',value:0}]);
  assert.equal(r.recentMovements[0].productName,'Steel');assert.equal(r.recentMovements[1].productName,'Unknown Product');
  assert.equal(r.recentMovements[1].warehouseName,'w3');assert.equal(r.erp.pendingApprovals,2);assert.equal(r.erp.dmr.billTotal,100);
@@ -31,4 +33,14 @@ test('dashboard maps are request-local and no nested product or warehouse scans 
 });
 test('warm process shares one physical pool across schema views without caching tenant marker',()=>{
  const s=read('lib/controlDb.ts');assert.match(s,/if \(globals\.erpBasePool\) return globals\.erpBasePool/);assert.match(s,/return globals\.erpBasePool = createPool/);assert.match(s,/base\(\)\.withSchema\(schema\)/);assert.match(s,/assertTenantMarker\(id, namespace, marker\)/);
+});
+test('stock alerts count products, including ones never stocked',async()=>{
+ const before={...fixtures};
+ fixtures.products=[{id:'a',name:'A',minQuantity:5},{id:'b',name:'B',minQuantity:5},{id:'never',name:'N',minQuantity:0}];
+ fixtures.inventory=[{productId:'a',warehouseId:'w1',totalQuantity:0,availableQuantity:0,lastUpdated:date},{productId:'a',warehouseId:'w2',totalQuantity:0,availableQuantity:0,lastUpdated:date},{productId:'b',warehouseId:'w1',totalQuantity:4,availableQuantity:4,lastUpdated:'2026-12-21T10:00:00Z'}];
+ try{
+  const {stats,stockTrend}=await getDashboardData('co-a');
+  assert.deepEqual([stats.outOfStockCount,stats.lowStockCount,stats.healthyItems,stats.totalTrackedItems],[2,1,0,3]);
+  assert.equal(stockTrend[0].product,'B','latest change first');
+ }finally{Object.assign(fixtures,before)}
 });

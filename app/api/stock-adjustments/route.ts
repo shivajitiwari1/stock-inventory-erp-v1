@@ -37,7 +37,7 @@ async function runGET(request: NextRequest) {
               (SELECT q.id FROM approval_requests q WHERE q.docType = 'ADJ' AND q.docId = a.id AND q.status = 'PENDING' LIMIT 1) AS approvalId,
               (SELECT s.approverName FROM approval_requests q JOIN approval_steps s ON s.requestId = q.id
                 WHERE q.docType = 'ADJ' AND q.docId = a.id AND s.decision IS NOT NULL ORDER BY s.stepNo DESC LIMIT 1) AS approverName
-       FROM stock_adjustments a ${where} ORDER BY a.createdAt DESC LIMIT ? OFFSET ?`,
+       FROM stock_adjustments a ${where} ORDER BY a.createdAt DESC, a.id DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
     );
     // The approver needs to see what will move before deciding.
