@@ -77,7 +77,7 @@ async function authorize(r:NextRequest,c:Context){
   }
  }
  // /api/documents enforces entity-specific RBAC internally (supports multiple modules).
-  if(!p.startsWith('/api/documents')) check(rule&&can(c.user,rule.page,action),'No route rule for this path',403)
+  if(!p.startsWith('/api/documents')){check(rule,'No route rule for this path',403);check(can(c.user,rule!.page,action),'You do not have permission to do this. Ask your company administrator.',403)}
  // Restoration/reactivation consumes the same active-warehouse allowance as
  // creation. Authorize first, then read under the tenant registry write lock.
  const warehouseActivationId=r.method==='PUT'?p.match(/^\/api\/warehouses\/([^/]+)\/?$/)?.[1]:undefined
