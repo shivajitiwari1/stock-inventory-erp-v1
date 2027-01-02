@@ -13,23 +13,24 @@
 | Quality inspection | PASS | PASS | PASS |
 | Supplier invoices | PASS | PASS | PASS |
 | Payables and payments | PASS | PASS | PASS |
-| Purchase return | PASS | Stock PASS, supplier balance FAIL | FAIL, owner decision |
+| Purchase return | PASS | PASS, stock and supplier balance | FIXED — VERIFIED (local) |
 | Stock issue | PASS | PASS | PASS |
 | Material return | PASS | PASS | FIXED, VERIFIED |
 | Reservations | PASS | PASS | PASS |
 | Stock transfers | PASS | PASS | PASS |
-| Stock adjustment | PASS | PASS, no approval step | Owner decision |
+| Stock adjustment and scrap | PASS | PASS, second-person approval | FIXED — VERIFIED (local) |
 | Physical verification | PASS | PASS | PASS |
 | Work orders, contractor bills | PASS | PASS | PASS |
 | Labour billing | PASS | PASS | PASS |
 | Projects | PASS | PASS | PASS |
-| MRN, bin transfer, scrap, consumption, supply receipts | PASS | NOT TESTED | IN PROGRESS |
-| DMR register, mapping, import, reports | PASS | NOT TESTED | IN PROGRESS |
+| MRN, bin transfer, consumption, supply receipts | PASS | NOT TESTED | IN PROGRESS |
+| DMR register, mapping, import, reports | PASS | Entry and export PASS; import and mapping NOT TESTED | IN PROGRESS |
 | Products, suppliers, contractors, departments, units, warehouses, other masters | PASS | NOT TESTED | IN PROGRESS |
 | Users, roles, sequences, approval settings, company settings | PASS | NOT TESTED | IN PROGRESS |
-| Reports (stock, purchase, supplier, GST, project, payment) | PASS | NOT TESTED | IN PROGRESS |
+| Reports (stock, purchase, supplier, GST, project, payment) | PASS | PASS, totals and Excel exports match transactions | FIXED — VERIFIED (local) |
 | Dashboard, notifications, alerts, audit logs, support | PASS | NOT TESTED | IN PROGRESS |
-| OCR, backup and restore | PASS | NOT TESTED | IN PROGRESS |
+| OCR | PASS | PASS live, image and PDF | FIXED — VERIFIED |
+| Backup and restore | PASS | NOT TESTED | IN PROGRESS |
 | Super Admin | Sign-in page only | BLOCKED, emailed code | BLOCKED |
 
 ## Cross-cutting checks
