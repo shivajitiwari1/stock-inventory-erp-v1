@@ -28,10 +28,11 @@
 | Products, suppliers, contractors, departments, units, warehouses, other masters | PASS | NOT TESTED | IN PROGRESS |
 | Users, roles, sequences, approval settings, company settings | PASS | NOT TESTED | IN PROGRESS |
 | Reports (stock, purchase, supplier, GST, project, payment) | PASS | PASS, totals and Excel exports match transactions | FIXED — VERIFIED (local) |
-| Dashboard, notifications, alerts, audit logs, support | PASS | NOT TESTED | IN PROGRESS |
+| Dashboard | PASS | PASS live, figures and card links | FIXED — VERIFIED |
+| Notifications, alerts, audit logs, support | PASS | NOT TESTED | IN PROGRESS |
 | OCR | PASS | PASS live, image and PDF | FIXED — VERIFIED |
 | Backup and restore | PASS | NOT TESTED | IN PROGRESS |
-| Super Admin | Sign-in page only | BLOCKED, emailed code | BLOCKED |
+| Super Admin | PASS, 22 pages and 6 company tabs | Access control and module switch PASS live; suspend, archive, delete, restore, plans and billing NOT TESTED | IN PROGRESS |
 
 ## Cross-cutting checks
 
