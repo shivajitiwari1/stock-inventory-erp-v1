@@ -1,10 +1,11 @@
-import {NextRequest,NextResponse} from 'next/server'
+import {after,NextRequest,NextResponse} from 'next/server'
 import {platformActor,csrf,cookie} from '@/lib/session'
 import {check,query,failure,audit} from '@/lib/controlDb'
 import {actions,tabs,title} from '@/lib/platformMenu'
 import {platformRead} from '@/lib/platformRead'
 import {platformWrite} from '@/lib/platformWrite'
 import {rateLimit} from '@/lib/rateLimit'
+import {processQueuedJobs} from '@/lib/recovery'
 
 type Route={params:Promise<{path:string[]}>}
 async function resolve(route:Route){
@@ -40,7 +41,10 @@ export async function POST(r:NextRequest,route:Route){
   check(Object.values(b).every(v=>typeof v==='string'&&v.length<=10000))
   action=b.action
   check((await rateLimit('actions:'+actor,50,60000)).ok,'Too many actions',429)
-  return NextResponse.json(await platformWrite(page,id,b,actor))
+  const result=await platformWrite(page,id,b,actor)
+  // Start now; the daily cron picks up anything that does not finish.
+  if(['backup','archive','restore'].includes(action))after(()=>processQueuedJobs(1).then(()=>{},e=>console.error('Recovery job did not start',e instanceof Error?e.message:'')))
+  return NextResponse.json(result)
  }catch(e){await audit(actor,action,company,'',{},'DENIED');return failure(e)}
 }
 

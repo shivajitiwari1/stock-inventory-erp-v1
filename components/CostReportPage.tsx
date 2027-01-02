@@ -87,12 +87,13 @@ export default function CostReportPage({ type, title, subtitle, columns, totalCo
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2 print:hidden">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h1 className="erp-page-title">{title}</h1>
           {subtitle && <p className="text-sm text-gray-500 dark:text-slate-400">{subtitle}</p>}
+          <p className="hidden text-sm print:block">Project: {projects.find((p) => p.id === projectId)?.name ?? 'All projects'}{showDates && (dateFrom || dateTo) ? ` · ${dateFrom || 'start'} to ${dateTo || 'today'}` : ''}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={input}>
             <option value="">All projects</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

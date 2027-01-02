@@ -1,9 +1,11 @@
+import {after} from 'next/server'
 import {tenantHandler} from '@/lib/tenantHandler'
-import {audit,context,query,check,config} from '@/lib/controlDb'
+import {processQueuedJobs,unseal} from '@/lib/recovery'
+import {audit,context,query,check} from '@/lib/controlDb'
 import {verifyPassword} from '@/lib/auth'
 import {rateLimit} from '@/lib/rateLimit'
 import {hash,token} from '@/lib/session'
-import {createCipheriv,randomBytes,scryptSync,createDecipheriv} from 'node:crypto'
+import {createCipheriv,randomBytes,scryptSync} from 'node:crypto'
 import type {ResultSetHeader} from '@/lib/sql-types'
 import {pool} from '@/lib/controlDb'
 import {backupKey,downloadObject,objectExists} from '@/lib/storage'
@@ -27,9 +29,7 @@ export const POST=tenantHandler(async r=>{
   check(grant.affectedRows===1,'Request a fresh download authorization')
   check(/^[0-9a-f]{16}$/.test(c.backupId))
   const data=(await downloadObject(backupKey(user.companyId,c.backupId))).data
-  const decipher=createDecipheriv('aes-256-gcm',Buffer.from(config().key,'hex'),data.subarray(0,12))
-  decipher.setAuthTag(data.subarray(12,28))
-  const plain=Buffer.concat([decipher.update(data.subarray(28)),decipher.final()])
+  const plain=unseal(data)
   check(JSON.parse(plain.toString()).tenant===user.companyId)
   const salt=randomBytes(16),nonce=randomBytes(12)
   const cipher=createCipheriv('aes-256-gcm',scryptSync(body.passphrase,salt,32),nonce)
@@ -43,6 +43,7 @@ export const POST=tenantHandler(async r=>{
   check(!(await query("select id from recovery_jobs where companyId=? and state='QUEUED'",[user.companyId])).length,'Already queued',409)
   await query("insert into recovery_jobs(id,companyId,generation,state,kind) values(uuid(),?,?,'QUEUED','BACKUP')",[user.companyId,c.generation])
   await audit(user.id,'export.request',user.companyId)
+  after(()=>processQueuedJobs(1).then(()=>{},e=>console.error('Recovery job did not start',e instanceof Error?e.message:'')))
   return Response.json({ok:true})
  }
  check(body.action==='authorize'&&c.backupId)

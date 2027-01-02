@@ -1,11 +1,11 @@
 # Handoff: ERP testing and fixes, 2 January 2027
 
-**Decision: CONDITIONALLY READY for client UAT.** Not production-ready: load, page speed and destructive Super Admin actions were not tested (see Not tested).
+**Decision: CONDITIONALLY READY for client UAT.** See Open and Not tested for what stands between this and production.
 
 ## Live state
 
-- Site: https://erp.ssgrouptech.com, deployed from branch `feature/erp-qa-20270102` with the Vercel CLI.
-- Source: pull request 7, `feature/erp-qa-20270102` into `main`.
+- Site: https://erp.ssgrouptech.com, deployment `dpl_DeHr7GvBbft36T86pajxCkBXxaPJ` from `feature/erp-qa-20270102`.
+- Source: pull request 7 is merged. The backup, print and Project Requests work is in a second pull request from the same branch; until it is merged, a deployment from `main` removes it.
 - Rollback: `vercel rollback dpl_BKw8CiMebhiuP2kWvK1VKr1Nf8cG` returns to the version live before this work (`7e82349`).
 
 ## Fixed and checked live
@@ -23,6 +23,11 @@
 | P2 | DMR entry form was hard to use | Rebuilt: two rows per material, totals box, fixed footer |
 | P1 | Super Admin could not disable any module that has menu pages ("Disable dependent modules first") | A module's own pages no longer count as dependents; switched DMR off and on for ACME |
 | P1 | Supplier invoices and inspections could only be approved by an administrator | Both are now in Approval Configuration, with an `APPROVER` role |
+| P0 | The scheduled backup address accepted anyone who sent an `x-vercel-cron` header | Only `CRON_SECRET` is accepted; live returns 401 without it |
+| P1 | Company backup, archive and restore never ran live | New worker in `lib/recovery.ts`; backup, hold, suspend, archive, restore and reactivate passed live on `QA20261220` |
+| P1 | Gate passes carried "SSB Group" as letterhead for every company | Uses the signed-in company's name |
+| P2 | Printouts: phone header over the document, pale text in dark mode, reports without a title | Print styles in `app/globals.css`; test `print.mjs` |
+| P2 | Project Requests was outside the Super Admin layout | Shared `components/PlatformShell.tsx`; test `project-requests.mjs` |
 | P2 | Dashboard out-of-stock and low-stock counted warehouse rows and ignored products never stocked | Counted per product; the four stock cards open the matching list |
 | P2 | Dashboard requisition, DMR and recent-stock figures were misleading | Open requisitions only, waiting RFQs and DMR entries added, newest stock first |
 | P3 | Company menu was not in working order | Ordered by workflow; current section stays open after refresh |
@@ -48,10 +53,18 @@ Each active company has an `Approver` user who can approve but not raise or edit
 |---|---|---|
 | P2 | Database TLS certificate is not verified in production | Set `SUPABASE_CA_CERT` in Vercel |
 | P2 | 7 dependency advisories remain (`exceljs`, `mysql2`/`prisma` tooling) | No compatible fix published for `exceljs` |
-| P2 | Two SSBGroup RFQs were submitted before the approver existed, so they still need an administrator | Cancel and resubmit them |
+| P1 | Restore cannot rebuild lost data. It proves the company still matches its encrypted archive and reopens it; loading a backup into an empty database has no tool yet | Decide whether to build it. Until then rely on Supabase's own database backups |
+| P2 | Backups exclude attachments and can only be read with the current `SESSION_SECRET` | Keep a safe copy of that secret before changing it |
+| P2 | The platform accepts at most 8 companies (`approval()` in `lib/platformWrite.ts`) | Owner decision before selling more |
 | P2 | PDFs over 4 MB cannot be uploaded | Direct browser-to-storage upload, if needed |
 | P3 | Lint reports about 310 existing problems | Separate clean-up |
 | P3 | Unused schema `erp_tenant_ssbgroup_26d310dd` (939 products, no registry entry) | Owner decision. It may hold client data; do not touch without approval |
+
+RFQ-00001 and RFQ-00002 in SSBGroup were cancelled in the database. Both were marked as synthetic test documents, so they were not resubmitted.
+
+## Speed (live, 2 January 2027)
+
+Median of three loads in desktop Chrome from the test computer. Largest paint 0.1 to 1.5 s on eight pages, layout shift at most 0.005, measured interactions at most 72 ms. API median about 365 ms with 1, 5 and 10 requests at once (142 requests in all); p95 475 ms at 5. At 10, the per-user rate limit refused 33 of 60 requests from the single test user. This does not show capacity for many users.
 
 ## Incident during testing
 
@@ -61,10 +74,11 @@ From 12:47 to 13:16 UTC some live requests failed with "read-only transaction". 
 
 ## Not tested
 
-- Super Admin suspend, archive, delete, restore, plan and billing changes; company backup, export and retention
+- Live: plan publishing (it would change the public price page), billing and company deletion (switched off in production). All three pass locally in `platform.mjs`
+- Company export live (rate-limited during the check); passes locally
 - GRN and gate entry attachments live (the test company has no such records); scanned PDFs, which the OCR engine does not support
-- Print layouts; the older MySQL scripts in `tests/integration`
-- Notification emails, load testing, Core Web Vitals
+- The DMR entry printout; the older MySQL scripts in `tests/integration`
+- Notification emails; load from many users at once; speed on slow phones
 - Creating transactions on the live site: workflows were run on an isolated local database
 
 ## Rerun
@@ -72,6 +86,6 @@ From 12:47 to 13:16 UTC some live requests failed with "read-only transaction". 
 ```
 node tests/local-qa/local.mjs init     # first time only
 node tests/local-qa/local.mjs serve
-node tests/local-qa/<procurement|inventory|billing|transfers|reservations|controls|reports|projects|authz|responsive|session|a11y>.mjs
+node tests/local-qa/<procurement|inventory|billing|transfers|reservations|controls|reports|projects|authz|responsive|session|a11y|print|project-requests|platform>.mjs
 node tests/local-qa/online.mjs company 0/2   # live, read-only; at most 2 shards at once
 ```

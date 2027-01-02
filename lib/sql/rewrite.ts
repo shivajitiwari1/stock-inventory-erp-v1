@@ -350,6 +350,13 @@ export function rewrite(sql: string, params: SqlParam[], schema: string): Rewrit
 
       if (expectTable) {
         expectTable = false;
+        if (lower === 'pg_catalog' && tokens[next]?.v === '.') {
+          // System tables are never tenant tables: keep `pg_catalog.name` as written.
+          const table = significant(tokens, next);
+          out.push('pg_catalog.' + quoteIdent(tokens[table].v.toLowerCase()));
+          i = table;
+          continue;
+        }
         if (cteNames.has(lower)) { out.push(quoteIdent(name)); continue; }
         out.push(quoteIdent(schema) + '.' + quoteIdent(name.toLowerCase()));
         continue;

@@ -950,3 +950,24 @@ th.table-sort-th:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2p
   font-weight: 600;
 }
 .erp-page-load-retry:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+
+/* Paper: dark ink on white whatever the screen theme, and as many pages as the content needs. */
+.erp-print-brand { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff !important; color-scheme: light; }
+  .erp-shell, .erp-shell > main { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+  /* Repeated class: must outrank the dark-theme !important rules. */
+  .erp-shell.erp-shell.erp-shell.erp-shell, .erp-shell.erp-shell.erp-shell.erp-shell *, .erp-shell.erp-shell.erp-shell.erp-shell *::before, .erp-shell.erp-shell.erp-shell.erp-shell *::after {
+    color: #111 !important; background-color: transparent !important; background-image: none !important;
+    border-color: #9ca3af !important; box-shadow: none !important; text-shadow: none !important; backdrop-filter: none !important;
+  }
+  .erp-shell main :has(> table) { overflow: visible !important; max-height: none !important; }
+  .erp-shell table { width: 100% !important; min-width: 0 !important; }
+  .erp-shell thead { display: table-header-group; }
+  .erp-shell tr, .erp-shell img { break-inside: avoid; }
+  .erp-shell thead th { position: static !important; }
+  .erp-shell .print\:hidden { display: none !important; }
+  .erp-print-brand { display: block; margin: 0 0 8px; font-size: 12px; font-weight: 700; }
+  .erp-shell:has(.erp-print-doc) .erp-print-brand { display: none; } /* these documents carry their own letterhead */
+}

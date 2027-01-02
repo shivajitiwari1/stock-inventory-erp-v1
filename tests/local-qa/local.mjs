@@ -32,7 +32,7 @@ input.search = '';
 const env = { ...process.env, ...Object.fromEntries(Object.keys(parseEnv(read('.env'))).map(k=>[k,''])),
   DATABASE_URL: input.href, MIGRATION_DATABASE_URL:input.href, DB_NAME:name, DB_HOST:config.host,
   ERP_QA:'1', ALLOW_TEST_DB:'1', DB_SSL:'disable', NODE_ENV:'development',
-  APP_URL:baseURL, E2E_BASE_URL:baseURL, NEXT_TELEMETRY_DISABLED:'1', SESSION_SECRET:randomBytes(48).toString('hex') };
+  APP_URL:baseURL, E2E_BASE_URL:baseURL, NEXT_TELEMETRY_DISABLED:'1', CRON_SECRET:'local-qa-cron', SUPABASE_URL:'http://127.0.0.1:3272', SUPABASE_SECRET_KEY:'local-qa-storage', SUPABASE_DOCUMENTS_BUCKET:'qa', SESSION_SECRET:randomBytes(32).toString('hex') };
 
 async function init() {
   const admin = await db('stock_inventory_erp_test');

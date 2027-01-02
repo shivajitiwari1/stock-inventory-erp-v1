@@ -85,20 +85,22 @@ export default function DmrReportsPage() {
           <h1 className="erp-page-title">DMR Reports</h1>
           <p className="erp-page-sub">Reports are generated from your authorized company records only.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 print:hidden">
           <button onClick={load} className="erp-chip" style={{ cursor: 'pointer' }}><FiRefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
           <button onClick={exportCsv} disabled={!arrays.length && !objects.length} className="erp-chip" style={{ cursor: 'pointer' }}><FiDownload className="h-3.5 w-3.5" /> Excel (CSV)</button>
           <button onClick={() => window.print()} className="erp-chip" style={{ cursor: 'pointer' }}><FiPrinter className="h-3.5 w-3.5" /> Print / PDF</button>
         </div>
       </div>
 
-      <div className="erp-segmented">
+      <p className="hidden text-sm print:block">{TYPES.find(([key]) => key === type)?.[1]}{filters.dateFrom || filters.dateTo ? ` · ${filters.dateFrom || 'start'} to ${filters.dateTo || 'today'}` : ''}{filters.vendor && ` · Supplier: ${filters.vendor}`}{filters.material && ` · Material: ${filters.material}`}{filters.mrn && ` · MRN: ${filters.mrn}`}</p>
+
+      <div className="erp-segmented print:hidden">
         {TYPES.map(([key, label]) => (
           <button key={key} onClick={() => setType(key)} className={`erp-seg ${type === key ? 'erp-seg-active' : ''}`}>{label}</button>
         ))}
       </div>
 
-      <div className="erp-toolbar">
+      <div className="erp-toolbar print:hidden">
         <input type="date" value={filters.dateFrom} onChange={e => setFilters(f => ({ ...f, dateFrom: e.target.value }))} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100" aria-label="Date from" />
         <input type="date" value={filters.dateTo} onChange={e => setFilters(f => ({ ...f, dateTo: e.target.value }))} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100" aria-label="Date to" />
         <input value={filters.vendor} onChange={e => setFilters(f => ({ ...f, vendor: e.target.value }))} placeholder="Supplier" className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100" />

@@ -13,7 +13,7 @@ test('pending navigation is invisible in the sidebar and retains authorization-f
   assert.match(source, /prefetch = false/);
 });
 test('both workspaces show the same main-content loader while old content is hidden', () => {
-  for (const path of ['components/AppShell.tsx', 'components/PlatformPanel.tsx']) {
+  for (const path of ['components/AppShell.tsx', 'components/PlatformShell.tsx']) {
     assert.match(read(path), /<main[^>]*>\s*<PageLoader navigation\s*\/>/);
   }
   const css = read('app/globals.css');
@@ -21,7 +21,8 @@ test('both workspaces show the same main-content loader while old content is hid
   assert.match(css, /:has\(\[data-erp-route-pending="true"\]\) > main > :not\(\.erp-navigation-loader\)\s*\{\s*display: none !important/);
   assert.match(css, /:has\(\[data-erp-route-pending="true"\]\) > main > \.erp-navigation-loader\s*\{\s*display: flex/);
   assert.match(css, /prefers-reduced-motion/);
-  assert.match(read('components/PlatformPanel.tsx'), /!data&&!error\?<PageLoader\/>/);
+  assert.match(read('components/PlatformPanel.tsx'), /loading=\{!data&&!error\}/);
+  assert.match(read('components/PlatformShell.tsx'), /loading\?<PageLoader\/>/);
 });
 test('initial loading blocks content until its first request settles, then leaves filter controls in place', () => {
   const src = read('components/PageLoader.tsx').match(/export function useInitialPageLoading[\s\S]*?\n\}/)[0].replace('export ', '');

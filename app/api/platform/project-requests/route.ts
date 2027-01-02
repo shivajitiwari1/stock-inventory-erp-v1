@@ -25,7 +25,7 @@ export async function GET(r: NextRequest) {
       const companies = await query(
         'select c.id, c.name, c.code, c.status from companies c join registry r on r.companyId = c.id order by c.name'
       );
-      return NextResponse.json({ companies, csrf: csrf(actor.digest) });
+      return NextResponse.json({ companies, actor: actor.name || actor.email, csrf: csrf(actor.digest) });
     }
     const db = await tenantFor(companyId);
     const requests = await rows(db,

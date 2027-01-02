@@ -440,3 +440,7 @@
 /* Platform profile quick actions */
 .platform .profile-actions{display:grid;gap:8px}
 .platform .profile-actions .button{width:100%;justify-content:flex-start;min-height:38px}
+
+/* Project request dialog */
+.platform .request-fields{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));margin-bottom:8px}
+.platform .request-reject{margin-top:18px;padding-top:10px;border-top:1px solid var(--line)}
