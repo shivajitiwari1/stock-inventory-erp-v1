@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 const a=await login(), b=await login('maker','qatwo'), staff=await login('viewer');
 const item={productId:'bolt',warehouseId:'store'};
 async function balance(){
- const [result]=await rows(`select "availableQuantity" as available, "totalQuantity" as total,
+ const [result]=await rows(`select "availableQuantity" as available, "availableQuantity"+"reservedQuantity"+"damagedQuantity"+"lostQuantity" as buckets, "totalQuantity" as total,
  (select sum("qtyDelta")::int from stock_ledger where "productId"='bolt' and "warehouseId"='store') ledger
  from inventory where "productId"='bolt' and "warehouseId"='store'`);
- console.log(result);assert.equal(result.available,result.total);assert.equal(result.total,result.ledger);
+ console.log(result);assert.equal(result.buckets,result.total);assert.equal(result.total,result.ledger);
  return result.available;
 }
 const start=await balance();

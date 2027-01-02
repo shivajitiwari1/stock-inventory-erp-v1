@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
     '/api/ocr/**': [
       './node_modules/@tesseract.js-data/eng/**/*',
       './node_modules/tesseract.js-core/**/*',
+      // The OCR worker thread and the PDF worker are loaded by path at runtime,
+      // so file tracing cannot discover them or their dependencies.
+      './node_modules/tesseract.js/src/**/*',
+      './node_modules/{bmp-js,is-url,wasm-feature-detect,regenerator-runtime,zlibjs,node-fetch,whatwg-url,tr46,webidl-conversions}/**/*',
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
     ],
   },
   async headers() {

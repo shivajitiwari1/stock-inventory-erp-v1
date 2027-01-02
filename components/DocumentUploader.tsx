@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import { FiUpload, FiCamera, FiPaperclip, FiTrash2, FiX, FiRefreshCw, FiCheck, FiDownload, FiEye, FiChevronLeft, FiChevronRight, FiZoomIn, FiZoomOut, FiRotateCw, FiFileText } from 'react-icons/fi';
 
 export interface DocItem {
@@ -33,30 +34,6 @@ type Props = {
 
 const DEFAULT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf';
 
-async function compressImage(file: File, maxBytes: number): Promise<File> {
-  if (!file.type.startsWith('image/') || file.size <= maxBytes * 0.7) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const maxDim = 2000;
-    const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bmp.width * scale));
-    canvas.height = Math.max(1, Math.round(bmp.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    for (const q of [0.82, 0.72, 0.62, 0.52]) {
-      const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q));
-      if (!blob) break;
-      if (blob.size <= maxBytes || q === 0.52) {
-        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-        return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() });
-      }
-    }
-    return file;
-  } catch { return file; }
-}
-
 function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
@@ -65,7 +42,7 @@ function formatBytes(n: number) {
 function isImage(mime: string, name: string) { return mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(name); }
 
 export default function DocumentUploader({
-  title = 'Supporting Documents', documents, canEdit = false, canDelete, accept = DEFAULT_ACCEPT, maxSizeMb = 15,
+  title = 'Supporting Documents', documents, canEdit = false, canDelete, accept = DEFAULT_ACCEPT, maxSizeMb = MAX_UPLOAD_MB,
   categories, category, onCategoryChange, onUpload, onDelete, uploading = false, busyId, fileUrl = (p) => `/api/files/${p}`,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -78,7 +55,6 @@ export default function DocumentUploader({
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState<DocItem | null>(null);
-  const maxBytes = maxSizeMb * 1024 * 1024;
   const allowDelete = canDelete ?? canEdit;
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -96,8 +72,8 @@ export default function DocumentUploader({
     if (!files.length) return;
     const prepared: File[] = [];
     for (const f of files) {
-      const cf = await compressImage(f, maxBytes);
-      if (cf.size > maxBytes) { setError(`"${f.name}" exceeds ${maxSizeMb}MB limit.`); continue; }
+      let cf: File;
+      try { cf = await prepareUpload(f, maxSizeMb); } catch (e) { setError((e as Error).message); continue; }
       // duplicate name+size guard in pending/selected batch
       if (pending.some((p) => p.name === cf.name && p.size === cf.size) || prepared.some((p) => p.name === cf.name && p.size === cf.size)) { setError(`"${cf.name}" is already selected.`); continue; }
       prepared.push(cf);

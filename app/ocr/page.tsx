@@ -1,4 +1,5 @@
 'use client';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -133,19 +134,20 @@ export default function OcrPage() {
   };
 
   const upload = async (files: FileList | File[] | null) => {
-    const file = files?.[0];
-    if (!file) return;
+    const picked = files?.[0];
+    if (!picked) return;
     setUploading(true); setMessage('');
     try {
+      const file = await prepareUpload(picked);
       const fd = new FormData();
       fd.append('file', file);
       fd.append('docType', docType);
       const res = await fetch('/api/ocr/documents', { method: 'POST', body: fd });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) { setMessage(data.error ?? 'Upload failed'); return; }
-      setMessage(`${file.name} queued for OCR - the local worker will process it.`);
+      setMessage(`${file.name} uploaded. Reading it now; the result appears here in about a minute.`);
       load();
-    } finally { setUploading(false); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Upload failed'); } finally { setUploading(false); }
   };
 
   const openDetail = async (id: string) => {

@@ -47,6 +47,7 @@ async function runGET(request: NextRequest) {
               CASE a.docType
                 WHEN 'MREQ' THEN (SELECT docNo FROM mreq_requests WHERE id = a.docId)
                 WHEN 'PO'   THEN (SELECT docNo FROM purchase_orders WHERE id = a.docId)
+                WHEN 'ADJ'  THEN (SELECT docNo FROM stock_adjustments WHERE id = a.docId)
                 WHEN 'SI'   THEN (SELECT docNo FROM supplier_invoices WHERE id = a.docId)
                 WHEN 'SI_VARIANCE' THEN (SELECT docNo FROM supplier_invoices WHERE id = a.docId)
                 ELSE a.docId

@@ -141,7 +141,7 @@ test('GST slab dropdown syncs with saved rate percent / slab id (legacy DMR edit
 
 test('DMR create attachments snapshot picked files before clearing the input', () => {
  const page = read('app/dmr/page.tsx');
- assert.match(page, /const queuePendingFiles = \(e: React\.ChangeEvent<HTMLInputElement>\) => \{[\s\S]*?const files = Array\.from\(e\.target\.files \?\? \[\]\);[\s\S]*?setPendingFiles\(\(p\) => \[\.\.\.p, \.\.\.files\]\);[\s\S]*?e\.target\.value = '';/);
+ assert.match(page, /const queuePendingFiles = async \(e: React\.ChangeEvent<HTMLInputElement>\) => \{\s*const files = Array\.from\(e\.target\.files \?\? \[\]\);\s*e\.target\.value = '';[\s\S]*?await prepareUpload\(file\); setPendingFiles\(\(p\) => \[\.\.\.p, ready\]\)/);
  assert.equal((page.match(/onChange=\{queuePendingFiles\}/g) || []).length, 2);
  assert.doesNotMatch(page, /setPendingFiles\(\(p\) => \[\.\.\.p, \.\.\.Array\.from\(e\.target\.files!\)\]\)/);
 });

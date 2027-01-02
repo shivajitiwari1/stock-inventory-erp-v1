@@ -15,6 +15,7 @@ const DOC_LABELS: Record<string, string> = {
   PO: 'Purchase Order',
   RFQ: 'Request for Quotation',
   COUNT: 'Physical Stock Count',
+  ADJ: 'Stock Adjustment / Scrap',
 };
 
 export default function ApprovalConfigPage() {

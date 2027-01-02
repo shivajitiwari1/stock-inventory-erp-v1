@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 import { FiAlertTriangle, FiCheckCircle, FiDatabase, FiFilePlus, FiRefreshCw, FiUploadCloud, FiX } from 'react-icons/fi';
 import { DMR_COLUMNS, normHeader } from '@/lib/dmrColumns';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at 4.5 MB
 
 interface ClientSheet { name: string; rows: number; headers: string[]; sample: string[][] }
 

@@ -5,14 +5,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
+interface Credit { total: string; cgst: string; sgst: string; utgst: string; igst: string; refundDue: string }
 interface ReturnRow {
   id: string; docNo: string; supplierName: string | null; reason: string;
   itemCount: number; createdByName: string | null; createdAt: string;
+  credit: Credit | null;
 }
 interface GrnOption { id: string; docNo: string; mrnNo: string | null; supplierName: string | null; status: string; warehouseId: string }
 interface GrnLine { id: string; productId: string; productName: string; unit: string; acceptedQty: string; returnedQty?: string; rate: string }
 interface GrnDetail extends GrnOption { items: GrnLine[] }
 interface DraftLine extends GrnLine { returnQty: string }
+
+const rupees = (value: string | number) => '₹' + Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gstOf = (c: Credit) => Number(c.cgst) + Number(c.sgst) + Number(c.utgst) + Number(c.igst);
 
 const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
@@ -83,7 +88,9 @@ export default function PurchaseReturnPage() {
       });
       const data = await res.json();
       if (!res.ok) { setMessage(data.error ?? 'Return failed'); return; }
-      setMessage(`Posted ${data.docNo} (${data.lines} lines)`);
+      const credit: Credit | null = data.credit;
+      setMessage(`Posted ${data.docNo} (${data.lines} lines). ` + (!credit ? 'No approved invoice covers these units, so nothing was credited.'
+        : `Supplier payable reduced by ${rupees(credit.total)} including GST ${rupees(gstOf(credit))}.` + (Number(credit.refundDue) > 0 ? ` ${rupees(credit.refundDue)} was already paid; recover it from the supplier.` : '')));
       setShowCreate(false);
       setGrnId(''); setGrn(null); setLines([]); setReason('');
       fetchRows();
@@ -120,19 +127,21 @@ export default function PurchaseReturnPage() {
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">Reason</th>
                 <th className="px-4 py-2.5 text-center">Lines</th>
+                <th className="px-4 py-2.5 text-right">Supplier credit</th>
                 <th className="px-4 py-2.5">By</th>
                 <th className="px-4 py-2.5">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No purchase returns yet</td></tr>
+              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No purchase returns yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id}>
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.supplierName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.reason}</td>
                     <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{r.credit ? <>{rupees(r.credit.total)}<div className="text-xs text-gray-500 dark:text-slate-400">GST {rupees(gstOf(r.credit))}</div>{Number(r.credit.refundDue) > 0 && <div className="text-xs text-amber-700 dark:text-amber-400">Refund due {rupees(r.credit.refundDue)}</div>}</> : '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{r.createdByName ?? '—'}</td>
                     <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">{new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
                   </tr>
@@ -186,7 +195,7 @@ export default function PurchaseReturnPage() {
                   })}
                 </div>
               )}
-              <p className="text-[11px] text-gray-400">Return quantity can never exceed the accepted quantity minus what was already returned. Stock is deducted from AVAILABLE atomically.</p>
+              <p className="text-[11px] text-gray-400">Return quantity can never exceed the accepted quantity minus what was already returned. Stock is deducted from AVAILABLE atomically. Units already on an approved invoice are credited against that bill, with GST.</p>
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { d1Query } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { asString } from '@/lib/validation';
+import { creditsForPeriod, negate } from '@/lib/supplierCredit';
+import { formatPaise, toPaise } from '@/lib/accountsPayable';
 
 /**
  * GST summary report (company-scoped).
@@ -57,12 +59,26 @@ async function runGET(request: NextRequest) {
       params
     );
 
+    // Returned goods reverse the GST of the approved invoice they were billed on.
+    const credits = status ? [] : await creditsForPeriod(d1Query, user.companyId, { from, to, projectId });
+    const creditRows = credits.map((r) => ({
+      id: r.docNo, docNo: r.docNo, invoiceNo: null, invoiceDate: r.docDate, supplierName: r.partyName, supplierGstin: r.gstin, projectId: r.projectId,
+      subtotal: negate(r.credit.taxable), cgstAmount: negate(r.credit.cgst), sgstAmount: negate(r.credit.sgst), utgstAmount: negate(r.credit.utgst),
+      igstAmount: negate(r.credit.igst), totalAmount: negate(r.credit.total),
+      taxAmount: formatPaise(toPaise(r.credit.taxable) - toPaise(r.credit.total)), status: 'PURCHASE_RETURN',
+    }));
+    const net = { ...totals[0] };
+    for (const [total, column] of [['taxableTotal', 'subtotal'], ['cgstTotal', 'cgstAmount'], ['sgstTotal', 'sgstAmount'], ['utgstTotal', 'utgstAmount'],
+      ['igstTotal', 'igstAmount'], ['taxTotal', 'taxAmount'], ['grossTotal', 'totalAmount']] as const) {
+      if (creditRows.length) net[total] = formatPaise(creditRows.reduce((sum, r) => sum + toPaise(r[column]), toPaise(Number(net[total] ?? 0).toFixed(2))));
+    }
+
     return NextResponse.json({
       ok: true,
       filters: { from, to, projectId, status: status || 'APPROVED_AND_PAID' },
-      totals: totals[0] ?? { invoiceCount: 0, taxableTotal: 0, cgstTotal: 0, sgstTotal: 0, utgstTotal: 0, igstTotal: 0, taxTotal: 0, grossTotal: 0 },
-      rows,
-      note: 'GST summary is derived from supplier invoice tax snapshots/amounts. Intra-state: CGST+SGST or CGST+UTGST; Inter-state: IGST. By default only APPROVED and PAID invoices are included; pass status to filter explicitly.',
+      totals: net,
+      rows: [...creditRows, ...rows],
+      note: 'GST summary is derived from supplier invoice tax snapshots/amounts. Intra-state: CGST+SGST or CGST+UTGST; Inter-state: IGST. By default only APPROVED and PAID invoices are included; pass status to filter explicitly. Purchase returns of invoiced goods appear as negative rows and reduce the totals.',
     });
   } catch (err) {
     return handleApiError(err);

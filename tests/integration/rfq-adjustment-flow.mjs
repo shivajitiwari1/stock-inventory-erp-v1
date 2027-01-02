@@ -123,7 +123,8 @@ try {
     adjustmentType: 'ADJUSTMENT', reason: 'QA opening correction',
     items: [{ productId: product2Id, warehouseId: 'wh_main', bucket: 'AVAILABLE', qtyDelta: 10 }],
   });
-  check('Adjustment +10 posted (201)', adj1.status === 201 && /^ADJ-/.test(adj1.data?.docNo ?? ''), adj1);
+  const adjOk = await checker('POST', `/api/approvals/${adj1.data?.approvalId}`, { decision: 'APPROVED' });
+  check('Adjustment +10 approved by checker', adj1.status === 201 && adjOk.status === 200 && /^ADJ-/.test(adj1.data?.docNo ?? ''), adj1);
 
   const [inv1] = await conn.query('SELECT availableQuantity FROM inventory WHERE productId = ? AND warehouseId = ?', [product2Id, 'wh_main']);
   check('Inventory available = 10', Number(inv1[0]?.availableQuantity) === 10, inv1[0]);
@@ -146,7 +147,8 @@ try {
       { productId: product2Id, warehouseId: 'wh_main', bucket: 'DAMAGED', qtyDelta: 4 },
     ],
   });
-  check('Scrap posted (201)', scrap.status === 201 && /^SCR-/.test(scrap.data?.docNo ?? ''), scrap);
+  const scrapOk = await checker('POST', `/api/approvals/${scrap.data?.approvalId}`, { decision: 'APPROVED' });
+  check('Scrap approved by checker', scrap.status === 201 && scrapOk.status === 200 && /^SCR-/.test(scrap.data?.docNo ?? ''), scrap);
 
   const [inv2] = await conn.query('SELECT availableQuantity, damagedQuantity, totalQuantity FROM inventory WHERE productId = ? AND warehouseId = ?', [product2Id, 'wh_main']);
   check('After scrap: available 6, damaged 4, total 10',

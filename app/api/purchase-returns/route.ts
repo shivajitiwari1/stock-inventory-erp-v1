@@ -6,12 +6,15 @@ import { getAuthUser, requirePermission, handleApiError, parsePagination } from 
 import { asString, asId, asPositiveNumber, asNonNegativeNumber } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
 import { postStockEvent, newId } from '@/services/stockService';
+import { creditPurchaseReturn, parseCredit } from '@/lib/supplierCredit';
+import { getClientIp } from '@/lib/auditLog';
 import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 /**
  * Purchase Return: material physically goes back to the supplier.
  * Stock is deducted from AVAILABLE through the central engine, and the
- * linked GRN item's returnedQty is capped at what was accepted.
+ * linked GRN item's returnedQty is capped at what was accepted. Units already
+ * billed on an approved invoice also reduce that supplier payable.
  */
 async function runGET(request: NextRequest) {
   try {
@@ -22,12 +25,13 @@ async function runGET(request: NextRequest) {
     const { page, pageSize, offset } = parsePagination(sp);
     const where = 'WHERE r.companyId = ?';
     const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM purchase_returns r ${where}`, [user.companyId]);
-    const rows = await d1Query(
-      `SELECT r.*, (SELECT COUNT(*) FROM purchase_return_items i WHERE i.returnId = r.id) AS itemCount
+    const rows = await d1Query<Record<string, unknown>>(
+      `SELECT r.*, (SELECT COUNT(*) FROM purchase_return_items i WHERE i.returnId = r.id) AS itemCount,
+              (SELECT a.changes FROM audit_logs a WHERE a.entityType = 'purchase_return' AND a.entityId = r.id AND a.action = 'SUPPLIER_CREDIT' LIMIT 1) AS creditJson
        FROM purchase_returns r ${where} ORDER BY r.createdAt DESC LIMIT ? OFFSET ?`,
       [user.companyId, pageSize, offset]
     );
-    return NextResponse.json({ rows, total, page, pageSize });
+    return NextResponse.json({ rows: rows.map(({ creditJson, ...row }) => ({ ...row, credit: parseCredit(creditJson) })), total, page, pageSize });
   } catch (err) {
     return handleApiError(err);
   }
@@ -59,6 +63,10 @@ async function runPOST(request: NextRequest) {
         return NextResponse.json({ error: 'Each item needs productId, warehouseId and positive quantity' }, { status: 400 });
       }
       lines.push({ grnItemId: asId(r.grnItemId), productId, warehouseId, quantity, rate: asNonNegativeNumber(r.rate), binId: asId(r.binId) });
+    }
+
+    if (lines.some((line) => Boolean(line.grnItemId) !== Boolean(grnId))) {
+      return NextResponse.json({ error: 'A return against a GRN needs the GRN line for every item' }, { status: 400 });
     }
 
     const classification = await validateInventoryClassification(user.companyId, {
@@ -105,6 +113,7 @@ async function runPOST(request: NextRequest) {
       );
 
       let lineNo = 0;
+      const returned = new Map<string, number>();
       for (const line of lines) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id, unitType FROM products WHERE id = ? AND companyId = ?', [line.productId, user.companyId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
@@ -125,6 +134,7 @@ async function runPOST(request: NextRequest) {
           await conn.query('UPDATE grn_items SET returnedQty = returnedQty + ? WHERE id = ?', [line.quantity, line.grnItemId]);
         }
 
+        returned.set(line.productId, (returned.get(line.productId) ?? 0) + line.quantity);
         lineNo += 1;
         const itemId = newId('prtni');
         await postStockEvent(conn, {
@@ -150,7 +160,11 @@ async function runPOST(request: NextRequest) {
         projectId: effectiveProjectId,
       });
 
-      return { id: returnId, docNo, lines: lines.length };
+      const credit = grnId ? await creditPurchaseReturn(conn, {
+        companyId: user.companyId, grnId, returnId, docNo, returned, actor: user, auditId: newId('aud'), ipAddress: getClientIp(request),
+      }) : null;
+
+      return { id: returnId, docNo, lines: lines.length, credit };
     });
 
     return NextResponse.json(result, { status: 201 });

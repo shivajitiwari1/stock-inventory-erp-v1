@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run } from '@/lib/d1';
 import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
-import { netPayableOf, outstandingOf, statusOf, agingBucket, summarize } from '@/lib/accountsPayable';
+import { netPayableOf, outstandingOf, refundDueOf, statusOf, agingBucket, summarize } from '@/lib/accountsPayable';
 import { dueDateFor, paymentTermSnapshot } from '@/lib/paymentTerms';
 
 async function runGET(request: NextRequest) {
@@ -22,6 +22,7 @@ async function runGET(request: NextRequest) {
     const withState = rows.map((r) => ({
       ...r,
       outstanding: outstandingOf(r as never),
+      refundDue: refundDueOf(r as never),
       paymentStatus: statusOf(r as never),
       aging: agingBucket(r.dueDate as string | null),
     }));

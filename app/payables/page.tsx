@@ -20,6 +20,7 @@ interface Payable {
   netPayable: number | string;
   paidAmount: number | string;
   outstanding?: string;
+  refundDue?: string;
   paymentStatus?: string;
   approvalStatus?: string;
   aging?: string;
@@ -192,7 +193,7 @@ export default function PayablesPage() {
                   <td className="px-4 py-3 text-gray-500">{r.dueDate || '—'}{r.aging && r.aging !== 'CURRENT' ? <span className="ml-1 text-xs text-red-500">({r.aging})</span> : null}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{money(r.netPayable)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-green-700">{money(r.paidAmount)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums font-semibold">{money(r.outstanding)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-semibold">{money(r.outstanding)}{Number(r.refundDue) > 0 && <div className="text-xs font-medium text-amber-700 dark:text-amber-400">Supplier owes {money(r.refundDue)}</div>}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${STATUS_STYLES[r.paymentStatus || 'UNPAID']}`}>{String(r.paymentStatus).replaceAll('_', ' ')}</span></td>
                   <td className="px-4 py-3">
                     {r.paymentStatus === 'PAID' ? <span className="text-xs text-green-600">Settled</span> :

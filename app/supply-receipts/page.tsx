@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import { useEffect, useState } from 'react';
 import { FiPlus, FiEdit, FiTrash2, FiSearch, FiPaperclip, FiExternalLink, FiX, FiLoader } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
@@ -468,12 +469,17 @@ function ReceiptModal({ receipt, suppliers, warehouses, products, onClose, onSav
           {/* File upload */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-              Upload Receipt <span className="text-gray-400 text-xs">(optional — PDF, JPG, PNG, max 10MB)</span>
+              Upload Receipt <span className="text-gray-400 text-xs">(optional — PDF, JPG, PNG, max {MAX_UPLOAD_MB} MB; larger photos are reduced)</span>
             </label>
             {receipt?.receiptFile && !file && (
               <p className="text-xs text-green-600 mb-1">Current file: <a href={receipt.receiptFile} target="_blank" rel="noopener noreferrer" className="underline">view</a></p>
             )}
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)}
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={async (e) => {
+                const input = e.currentTarget;
+                setUploadError('');
+                try { setFile(input.files?.[0] ? await prepareUpload(input.files[0]) : null); }
+                catch (err) { input.value = ''; setFile(null); setUploadError((err as Error).message); }
+              }}
               className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
           </div>
 

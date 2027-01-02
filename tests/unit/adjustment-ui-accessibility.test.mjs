@@ -65,7 +65,7 @@ function harness({ type = 'ADJUSTMENT', lines, respond, canEdit = true } = {}) {
 
 test('server rejection stays inside the active dialog, announces the error, and preserves form values and signed payload', async () => {
   const h = harness({respond: () => ({ok: false, json: async () => ({error: 'Warehouse capacity exceeded (capacity 2, projected 3)'})})});
-  await h.click('Post');
+  await h.click('Submit for approval');
   const dlg = h.dialog();
   assert.ok(dlg, 'named dialog remains open');
   const alert = find(dlg, node => node.props.role === 'alert');
@@ -83,7 +83,7 @@ test('server rejection stays inside the active dialog, announces the error, and 
 
 test('empty-line validation appears inside dialog without any write', async () => {
   const h = harness({lines: []});
-  await h.click('Post');
+  await h.click('Submit for approval');
   const alert = find(h.dialog(), node => node.props.role === 'alert');
   assert.equal(alert?.props.children, 'Add at least one valid line');
   assert.equal(h.requests.length, 0);
@@ -91,7 +91,7 @@ test('empty-line validation appears inside dialog without any write', async () =
 
 test('transport failure gives an ambiguous-outcome warning without automatic retry or lost form', async () => {
   const h = harness({respond: () => { throw new Error('network unavailable'); }});
-  await h.click('Post');
+  await h.click('Submit for approval');
   const alert = find(h.dialog(), node => node.props.role === 'alert');
   assert.match(alert?.props.children, /Check the document list before retrying/);
   assert.equal(h.requests.length, 1);
@@ -121,14 +121,14 @@ test('both forms have visible native labels, a named dialog and named icon contr
 
 test('scrap retains balanced source/destination payload and success is outside the closed dialog', async () => {
   const h = harness({type: 'SCRAP', respond: () => ({ok: true, json: async () => ({docNo: 'QA-SCRAP', lines: 2})})});
-  await h.click('Post');
+  await h.click('Submit for approval');
   assert.deepEqual(JSON.parse(h.requests[0].options.body).items, [
     {productId: 'qa-product', warehouseId: 'qa-warehouse', bucket: 'AVAILABLE', qtyDelta: -1},
     {productId: 'qa-product', warehouseId: 'qa-warehouse', bucket: 'DAMAGED', qtyDelta: 1},
   ]);
   assert.equal(h.dialog(), undefined);
   const success = find(h.render(), node => node.props.role === 'status');
-  assert.equal(success?.props.children, 'Posted QA-SCRAP (2 ledger lines)');
+  assert.equal(success?.props.children, 'QA-SCRAP sent for approval. Stock changes once another user approves it.');
   assert.deepEqual(h.states[9], {reason: '', notes: ''});
 });
 

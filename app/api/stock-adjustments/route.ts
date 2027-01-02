@@ -5,15 +5,16 @@ import { d1Query, withTransaction } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError, parsePagination } from '@/lib/rbac';
 import { asString, asId } from '@/lib/validation';
 import { allocateDocumentNumber, fiscalYearFor } from '@/services/sequenceService';
-import { postStockEvent, newId } from '@/services/stockService';
-import { validateInventoryClassification, resolveEffectiveProjectId, getWeightedAvgCost, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
+import { newId } from '@/services/stockService';
+import { getApprovalSteps, submitForApproval } from '@/services/approvalService';
+import { validateInventoryClassification, resolveEffectiveProjectId, applyInventoryClassificationColumns } from '@/lib/inventoryClassification';
 
 const BUCKETS = ['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'] as const;
 const TYPES = ['ADJUSTMENT', 'SCRAP'] as const;
 
 /**
- * Stock adjustment / scrap documents. Every quantity change posts through the
- * central stock service inside ONE transaction (idempotent, non-negative).
+ * Stock adjustment / scrap documents. Creating one only submits it: stock moves
+ * when a second user approves it (see services/adjustmentService.ts).
  */
 async function runGET(request: NextRequest) {
   try {
@@ -30,13 +31,22 @@ async function runGET(request: NextRequest) {
 
     const where = `WHERE ${conditions.join(' AND ')}`;
     const [{ total }] = await d1Query<{ total: number }>(`SELECT COUNT(*) AS total FROM stock_adjustments a ${where}`, params);
-    const rows = await d1Query(
+    const rows = await d1Query<Record<string, unknown>>(
       `SELECT a.*, (SELECT COUNT(*) FROM stock_adjustment_items i WHERE i.adjustmentId = a.id) AS itemCount,
-              (SELECT COALESCE(SUM(i.qtyDelta), 0) FROM stock_adjustment_items i WHERE i.adjustmentId = a.id) AS totalDelta
+              (SELECT COALESCE(SUM(i.qtyDelta), 0) FROM stock_adjustment_items i WHERE i.adjustmentId = a.id) AS totalDelta,
+              (SELECT q.id FROM approval_requests q WHERE q.docType = 'ADJ' AND q.docId = a.id AND q.status = 'PENDING' LIMIT 1) AS approvalId,
+              (SELECT s.approverName FROM approval_requests q JOIN approval_steps s ON s.requestId = q.id
+                WHERE q.docType = 'ADJ' AND q.docId = a.id AND s.decision IS NOT NULL ORDER BY s.stepNo DESC LIMIT 1) AS approverName
        FROM stock_adjustments a ${where} ORDER BY a.createdAt DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset]
     );
-    return NextResponse.json({ rows, total, page, pageSize });
+    // The approver needs to see what will move before deciding.
+    const pending = rows.filter((row) => row.approvalId).map((row) => String(row.id));
+    const items = pending.length ? await d1Query<Record<string, unknown>>(
+      `SELECT i.adjustmentId, p.name AS productName, w.name AS warehouseName, i.bucket, i.qtyDelta
+       FROM stock_adjustment_items i LEFT JOIN products p ON p.id = i.productId LEFT JOIN warehouses w ON w.id = i.warehouseId
+       WHERE i.adjustmentId IN (${pending.map(() => '?').join(', ')}) ORDER BY i.id`, pending) : [];
+    return NextResponse.json({ rows: rows.map((row) => ({ ...row, items: items.filter((item) => item.adjustmentId === row.id) })), total, page, pageSize });
   } catch (err) {
     return handleApiError(err);
   }
@@ -100,35 +110,23 @@ async function runPOST(request: NextRequest) {
 
       await conn.query(
         `INSERT INTO stock_adjustments (id, companyId, docNo, adjustmentType, reason, notes, status, createdBy, createdByName)
-         VALUES (?, ?, ?, ?, ?, ?, 'POSTED', ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, ?)`,
         [adjustmentId, user.companyId, docNo, adjustmentType, reason, asString(body.notes, 2000), user.id, user.name]
       );
 
-      let lineNo = 0;
+      // Early warning only; the approval re-checks every balance under lock.
+      const change = new Map<string, number>();
+      const bins: Record<string, string> = {};
       for (const line of lines) {
         const [productRows] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND companyId = ?', [line.productId, user.companyId]);
         if (!productRows[0]) throw Object.assign(new Error(`Unknown product: ${line.productId}`), { status: 400 });
         const [whRows] = await conn.query<RowDataPacket[]>('SELECT id FROM warehouses WHERE id = ? AND companyId = ?', [line.warehouseId, user.companyId]);
         if (!whRows[0]) throw Object.assign(new Error(`Unknown warehouse: ${line.warehouseId}`), { status: 400 });
 
-        lineNo += 1;
+        const key = `${line.productId}|${line.warehouseId}|${line.bucket}`;
+        change.set(key, (change.get(key) ?? 0) + line.qtyDelta);
         const itemId = newId('adji');
-        await postStockEvent(conn, {
-          companyId: user.companyId,
-          productId: line.productId,
-          warehouseId: line.warehouseId,
-          bucket: line.bucket,
-          qtyDelta: line.qtyDelta,
-          unitCost: await getWeightedAvgCost(conn, user.companyId, line.productId),
-          sourceType: adjustmentType,
-          sourceId: adjustmentId,
-          sourceLineId: itemId,
-          actorId: user.id,
-          actorName: user.name,
-          projectId: effectiveProjectId,
-          binId: line.binId,
-          idempotencyScope: `ADJ:${adjustmentId}:${lineNo}`,
-        });
+        if (line.binId) bins[itemId] = line.binId;
         await conn.query(
           `INSERT INTO stock_adjustment_items (id, adjustmentId, productId, warehouseId, bucket, qtyDelta)
            VALUES (?, ?, ?, ?, ?, ?)`,
@@ -136,12 +134,28 @@ async function runPOST(request: NextRequest) {
         );
       }
 
+      for (const [key, delta] of change) {
+        if (delta >= 0) continue;
+        const [productId, warehouseId, bucket] = key.split('|');
+        const column = { AVAILABLE: 'availableQuantity', RESERVED: 'reservedQuantity', DAMAGED: 'damagedQuantity', LOST: 'lostQuantity' }[bucket as Line['bucket']];
+        const [stock] = await conn.query<RowDataPacket[]>(`SELECT ${column} AS qty FROM inventory WHERE productId = ? AND warehouseId = ? AND companyId = ?`, [productId, warehouseId, user.companyId]);
+        const have = Number(stock[0]?.qty ?? 0);
+        if (have + delta < -1e-9) throw Object.assign(new Error(`Insufficient ${bucket.toLowerCase()} stock (have ${have}, need ${Math.abs(delta)})`), { status: 409 });
+      }
+
       await applyInventoryClassificationColumns(conn, 'stock_adjustments', adjustmentId, user.companyId, {
         ...classification,
         projectId: effectiveProjectId,
       });
 
-      return { id: adjustmentId, docNo, lines: lines.length };
+      const { requestId } = await submitForApproval(conn, {
+        companyId: user.companyId, docType: 'ADJ', docId: adjustmentId,
+        requestedBy: user.id, requestedByName: user.name,
+        snapshot: { docNo, adjustmentType, reason, bins },
+        steps: await getApprovalSteps(conn, user.companyId, 'ADJ'),
+      });
+
+      return { id: adjustmentId, docNo, lines: lines.length, status: 'SUBMITTED', approvalId: requestId };
     });
 
     return NextResponse.json(result, { status: 201 });

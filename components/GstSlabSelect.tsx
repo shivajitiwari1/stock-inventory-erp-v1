@@ -17,6 +17,8 @@ export default function GstSlabSelect({
   defaultSupplyType = 'INTRA',
   className = '',
   label = 'GST %',
+  compact = false,
+  fieldClassName,
 }: {
   /** Selected slab id (or legacy percent string). */
   value: string;
@@ -26,6 +28,9 @@ export default function GstSlabSelect({
   defaultSupplyType?: 'INTRA' | 'INTER';
   className?: string;
   label?: string;
+  /** Slab choice only, for dense line rows that show their own tax total. */
+  compact?: boolean;
+  fieldClassName?: string;
 }) {
   const [rates, setRates] = useState<TaxRateConfig[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -72,7 +77,7 @@ export default function GstSlabSelect({
     onChange(rate ? String(rate.ratePercent ?? '0') : '', rate);
   };
 
-  const inputCls = 'w-full px-2 py-1.5 border border-gray-300 dark:border-slate-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100';
+  const inputCls = fieldClassName ?? 'w-full px-2 py-1.5 border border-gray-300 dark:border-slate-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100';
 
   return (
     <div className={`space-y-1 ${className}`}>
@@ -91,20 +96,20 @@ export default function GstSlabSelect({
           <option value="">{!loaded ? 'Loading GST slabs…' : 'Select GST slab'}</option>
           {applicable.map((r) => (
             <option key={String(r.id)} value={String(r.id)}>
-              {r.name || r.code} ({String(r.ratePercent)}%){r.taxCategory && r.taxCategory !== 'TAXABLE' ? ` · ${String(r.taxCategory).replaceAll('_', ' ')}` : ''}
+              {r.name || r.code} ({Number(r.ratePercent)}%){r.taxCategory && r.taxCategory !== 'TAXABLE' ? ` · ${String(r.taxCategory).replaceAll('_', ' ')}` : ''}
             </option>
           ))}
         </select>
       )}
 
-      {selected && (
+      {!compact && selected && (
         <select value={supplyType} onChange={(e) => setSupplyType(e.target.value as 'INTRA' | 'INTER')} className={inputCls} aria-label="Supply type">
           <option value="INTRA">Intra-state (CGST + {isUnionTerritory ? 'UTGST' : 'SGST'})</option>
           <option value="INTER">Inter-state (IGST)</option>
         </select>
       )}
 
-      {split && (
+      {!compact && split && (
         <div className="grid grid-cols-2 gap-1 text-xs text-gray-600 dark:text-slate-400" data-testid="gst-breakup">
           {split.supplyType === 'INTRA' ? (
             <>
