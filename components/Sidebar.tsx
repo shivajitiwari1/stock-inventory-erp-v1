@@ -29,7 +29,6 @@ const ICONS: Record<IconKey, IconType> = {
 
 export const Sidebar: React.FC = () => {
   const [menuSearch, setMenuSearch] = useState('');
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [cpCurrentPassword, setCpCurrentPassword] = useState('');
   const [cpNewPassword, setCpNewPassword] = useState('');
@@ -41,6 +40,7 @@ export const Sidebar: React.FC = () => {
   const params = useSearchParams();
   const pathname = base + (base === '/admin/masters' ? '?entity=' + (params.get('entity') || 'categories') : base === '/company-settings' && params.get('tab') && params.get('tab') !== 'company' ? '?tab=' + params.get('tab') : '');
   const isActive = (path: string, item: MenuItemDef) => path === item.href;
+  const [openGroup, setOpenGroup] = useState<string | null>(() => TENANT_MENU.find((g) => g.items.some((it) => isActive(pathname, it)))?.key ?? null);
   const { user, logout, canView } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { isOpen, isMobile, toggle, close } = useSidebar();

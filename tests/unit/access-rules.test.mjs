@@ -73,3 +73,14 @@ test('role action aliases let non-admin roles be granted workflow actions', () =
   assert.equal(rbac.can({ ...user({}), portal: 'platform' }, 'po', 'view'), false);
   assert.equal(rbac.can({ ...user({ edit: true }), permissions: { po: { edit: true } } }, 'po', 'post'), false, 'view still required');
 });
+
+test('company menu follows the operational order and lists each page once', () => {
+  const hrefs = menu.flattenMenu(menu.TENANT_MENU).map((i) => i.href);
+  assert.equal(new Set(hrefs).size, hrefs.length);
+  const inOrder = (...steps) => {
+    const at = steps.map((h) => hrefs.indexOf(h));
+    assert.ok(at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])), steps.join(' > '));
+  };
+  inOrder('/products', '/mreq', '/pr', '/rfq', '/quotations', '/quotation-comparison', '/po', '/gate-entry', '/mrn', '/grn', '/quality-inspection', '/purchase-return', '/inventory', '/reservations', '/stock-issues', '/consumption', '/material-return', '/supplier-invoices', '/payables', '/payment-reports');
+  inOrder('/contractors', '/work-orders', '/labour-billing', '/payables');
+});
