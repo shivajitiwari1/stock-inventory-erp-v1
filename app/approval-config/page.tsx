@@ -14,7 +14,10 @@ const DOC_LABELS: Record<string, string> = {
   PR: 'Purchase Requisition',
   PO: 'Purchase Order',
   RFQ: 'Request for Quotation',
+  SI: 'Supplier Invoice',
+  QI: 'Quality Inspection',
   COUNT: 'Physical Stock Count',
+  ADJ: 'Stock Adjustment / Scrap',
 };
 
 export default function ApprovalConfigPage() {
@@ -84,10 +87,10 @@ export default function ApprovalConfigPage() {
               {(drafts[docType] ?? []).map((role, idx) => (
                 <div key={idx} className="flex items-center gap-2">
                   <span className="w-14 text-xs text-gray-400">Step {idx + 1}</span>
-                  <select value={role} onChange={(e) => setStep(docType, idx, e.target.value)} className={`${input} flex-1`}>
+                  <select aria-label="Role" value={role} onChange={(e) => setStep(docType, idx, e.target.value)} className={`${input} flex-1`}>
                     {data.knownRoles.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
                   </select>
-                  <button onClick={() => removeStep(docType, idx)} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiTrash2 /></button>
+                  <button aria-label="Delete" onClick={() => removeStep(docType, idx)} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiTrash2 /></button>
                 </div>
               ))}
               {(drafts[docType] ?? []).length === 0 && (

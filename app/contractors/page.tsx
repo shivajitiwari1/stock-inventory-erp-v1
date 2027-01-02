@@ -167,7 +167,7 @@ export default function ContractorsPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="w-4 h-4" />
           </button>
         </div>
@@ -216,7 +216,7 @@ export default function ContractorsPage() {
                   <td className="px-6 py-4 text-sm text-gray-500 dark:text-slate-400 hidden md:table-cell">{c.company || '—'}</td>
                   <td className="px-6 py-4 text-sm space-x-2">
                     {canDo('contractors', 'edit') && (
-                    <button onClick={() => { setEditing(c); setShowModal(true); }} className="text-blue-600 hover:text-blue-800 inline-block">
+                    <button aria-label="Edit" onClick={() => { setEditing(c); setShowModal(true); }} className="text-blue-600 hover:text-blue-800 inline-block">
                       <FiEdit className="w-4 h-4" />
                     </button>
                     )}
@@ -327,7 +327,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{contractor ? 'Edit' : 'Add'} Contractor / Worker</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -344,7 +344,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Role *</label>
-            <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as 'Contractor' | 'Daily Worker' })}
+            <select aria-label="Role" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as 'Contractor' | 'Daily Worker' })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
               {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
@@ -383,7 +383,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Contractor Category</label>
-              <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}
+              <select aria-label="Category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
@@ -400,7 +400,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Tax Profile</label>
-              <select value={form.taxProfileId} onChange={e => setForm({ ...form, taxProfileId: e.target.value })}
+              <select aria-label="Tax profile" value={form.taxProfileId} onChange={e => setForm({ ...form, taxProfileId: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 <option value="">None</option>
                 {lookups.taxes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.ratePercent}%)</option>)}
@@ -408,7 +408,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Payment Terms</label>
-              <select value={form.paymentTermsId} onChange={e => setForm({ ...form, paymentTermsId: e.target.value })}
+              <select aria-label="Payment terms" value={form.paymentTermsId} onChange={e => setForm({ ...form, paymentTermsId: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 <option value="">None</option>
                 {lookups.terms.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.days ?? 0} days)</option>)}
@@ -416,7 +416,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Department</label>
-              <select value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}
+              <select aria-label="Department" value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 <option value="">None</option>
                 {lookups.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -424,7 +424,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Permitted Project</label>
-              <select value={form.projectId} onChange={e => setForm({ ...form, projectId: e.target.value })}
+              <select aria-label="Project" value={form.projectId} onChange={e => setForm({ ...form, projectId: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 <option value="">All projects</option>
                 {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -432,7 +432,7 @@ function ContractorModal({ contractor, lookups = { taxes: [], terms: [], departm
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</label>
-              <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
+              <select aria-label="Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>

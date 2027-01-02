@@ -1,0 +1,38 @@
+﻿import {login,rows,launch,browserPage,evidence} from './client.mjs';
+import assert from 'node:assert/strict';
+const api=await login(), browser=await launch(), page=await browserPage(browser,api,360);
+try{
+ const stock=async()=> (await rows(`select "availableQuantity" qty, "reservedQuantity" held from inventory where "productId"='bolt' and "warehouseId"='store'`))[0];
+ const before=await stock();
+ const items=[{warehouseId:'store',productId:'bolt',quantity:2}];
+ for(const expiresAt of ['invalid','2027-02-30','2027-01-02T25:00'])await api('/reservations',{expiresAt,items},400);
+ await api('/reservations',{items:[{...items[0],quantity:1.5}]},400);
+ await api('/stock-transfers',{fromWarehouseId:'store',toWarehouseId:'depot',productId:'bolt',productName:'QA Bolt',quantity:1.5},400);
+ assert.deepEqual(await stock(),before);
+ const expired=await api('/reservations',{items,expiresAt:'2020-12-12'},201);
+ const guard=await api('/reservations/'+expired.id,{action:'fulfill'},409);
+ assert.match(guard.error,/expired/);
+ await api('/reservations/'+expired.id,{action:'release'});
+ await page.goto('/reservations');
+ await page.getByRole('button',{name:'New Reservation'}).click();
+ const dlg=page.getByRole('dialog',{name:'New Reservation'});
+ const reserve=dlg.getByRole('button',{name:'Reserve'});
+ await reserve.click();await dlg.getByRole('alert').waitFor();
+ await dlg.getByLabel('Product').selectOption('bolt');
+ await dlg.getByLabel('Warehouse').selectOption('store');
+ await dlg.getByPlaceholder('Qty').fill('2');
+ const input=dlg.locator('input[type=datetime-local]');
+ await input.fill('2030-06-14T12:45');
+ const expected=await input.evaluate(el=>new Date(el.value).toISOString().slice(0,19).replace('T',' '));
+ await page.screenshot({path:evidence+'reservation.png'});
+ assert.equal(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+ const [r]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/reservations')),reserve.click()]);
+ const doc=await r.json();assert.equal(r.status(),201,doc.error);
+ const [stored]=await rows('select "expiresAt"::text expiry from stock_reservations where id=$1',[doc.id]);
+ console.log(doc.docNo,expected,stored);assert.equal(stored.expiry,expected);
+ assert.deepEqual(await stock(),{qty:before.qty-2,held:before.held+2});
+ await page.getByText(doc.docNo,{exact:false}).first().waitFor();
+ await api('/reservations/'+doc.id,{action:'release'});
+ await api('/reservations/'+doc.id,{action:'release'},409);
+ assert.deepEqual(await stock(),before);
+} finally {await browser.close();await api.close()}

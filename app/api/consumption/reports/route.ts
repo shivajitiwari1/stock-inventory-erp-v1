@@ -89,7 +89,7 @@ async function runGET(request: NextRequest) {
                 COALESCE((SELECT SUM(poi.orderedQty * poi.rate)
                             FROM purchase_orders po JOIN purchase_order_items poi ON poi.poId = po.id
                            WHERE po.companyId = cc.companyId AND po.costCentreId = cc.id
-                             AND po.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED')), 0) AS committedValue,
+                             AND po.status NOT IN ('DRAFT', 'SUBMITTED', 'CANCELLED', 'REJECTED')), 0) AS committedValue,
                 COALESCE((SELECT SUM(gi.acceptedQty * gi.rate)
                             FROM grn_receipts gr JOIN grn_items gi ON gi.grnId = gr.id
                            WHERE gr.companyId = cc.companyId AND gr.costCentreId = cc.id
@@ -143,7 +143,7 @@ async function runGET(request: NextRequest) {
                 COALESCE(si.issueCount, 0) AS issueCount,
                 COALESCE(pay.payableTotal, 0) AS payableTotal,
                 COALESCE(pay.paidAmount, 0) AS paidAmount,
-                COALESCE(pay.payableTotal, 0) - COALESCE(pay.paidAmount, 0) AS outstandingPayable
+                COALESCE(pay.outstanding, 0) AS outstandingPayable
          FROM projects pj
          LEFT JOIN (SELECT projectId, SUM(COALESCE(budgetAmount, 0)) AS budgetValue
                       FROM cost_centres WHERE companyId = ? GROUP BY projectId) ccBudget ON ccBudget.projectId = pj.id
@@ -151,7 +151,7 @@ async function runGET(request: NextRequest) {
                            SUM(poi.orderedQty * poi.rate) AS committedValue,
                            SUM(GREATEST(poi.orderedQty - COALESCE(poi.acceptedQty, 0), 0) * poi.rate) AS openCommitment
                       FROM purchase_orders po JOIN purchase_order_items poi ON poi.poId = po.id
-                     WHERE po.companyId = ? AND po.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED')
+                     WHERE po.companyId = ? AND po.status NOT IN ('DRAFT', 'SUBMITTED', 'CANCELLED', 'REJECTED')
                      GROUP BY po.projectId) po ON po.projectId = pj.id
          LEFT JOIN (SELECT gr.projectId, SUM(gi.acceptedQty * gi.rate) AS receivedValue
                       FROM grn_receipts gr JOIN grn_items gi ON gi.grnId = gr.id
@@ -161,7 +161,7 @@ async function runGET(request: NextRequest) {
                            SUM(si.quantity - COALESCE(si.returnedQty, 0)) AS consumedQty,
                            COUNT(*) AS issueCount
                       FROM stock_issues si WHERE si.companyId = ? GROUP BY si.projectId) si ON si.projectId = pj.id
-         LEFT JOIN (SELECT projectId, SUM(netPayable) AS payableTotal, SUM(paidAmount) AS paidAmount
+         LEFT JOIN (SELECT projectId, SUM(netPayable) AS payableTotal, SUM(paidAmount) AS paidAmount, SUM(GREATEST(netPayable - paidAmount, 0)) AS outstanding
                       FROM payables WHERE companyId = ? AND COALESCE(cancelledFlag, 0) = 0
                      GROUP BY projectId) pay ON pay.projectId = pj.id
          WHERE ${conditions.join(' AND ')}
@@ -187,7 +187,7 @@ async function runGET(request: NextRequest) {
         consumedQty: 'Stock issue quantity net of returns',
         payableTotal: 'Booked payable net amount',
         paidAmount: 'Payments recorded on payables',
-        outstandingPayable: 'Payable - paid',
+        outstandingPayable: 'Unpaid balance of open bills',
       };
     } else {
       return NextResponse.json({ error: 'Unknown report type' }, { status: 400 });

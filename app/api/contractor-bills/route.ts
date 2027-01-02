@@ -5,6 +5,7 @@ import { RowDataPacket } from '@/lib/sql-types';
 import { getAuthUser, handleApiError } from '@/lib/rbac';
 import { writeAuditLog, getAuditUser, getClientIp } from '@/lib/auditLog';
 import { computeBill, quantityByItem } from '@/lib/workOrders';
+import { checkMeasurementLimit } from '@/lib/workOrderMeasurementLimit';
 import { validateClassification, inheritClassification } from '@/lib/classification';
 import { resolveTaxRate, taxContext, gstTotals, serializeTaxSnapshot, resolvePaymentTerm } from '@/lib/finance';
 
@@ -48,6 +49,7 @@ async function runPOST(request: NextRequest) {
       const wo = woRows[0];
       if (!wo) throw Object.assign(new Error('Work order not found'), { status: 404 });
       if (!['APPROVED', 'IN_PROGRESS'].includes(String(wo.status))) throw Object.assign(new Error('Work order must be approved or in progress'), { status: 409 });
+      await checkMeasurementLimit(conn, user.companyId, woId);
 
       // Classification, GST slab and payment terms are inherited from the Work
       // Order unless the bill sets them explicitly.

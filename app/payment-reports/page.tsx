@@ -105,7 +105,7 @@ export default function PaymentReportsPage() {
             <option value="CONTRACTOR">Contractors</option>
           </select>
         )}
-        <select value={projectId} onChange={e => setProjectId(e.target.value)} className={inputCls}>
+        <select aria-label="Project" value={projectId} onChange={e => setProjectId(e.target.value)} className={inputCls}>
           <option value="">All projects</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>

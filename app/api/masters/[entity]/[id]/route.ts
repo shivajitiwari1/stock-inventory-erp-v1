@@ -2,6 +2,7 @@ import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
+import { context as tenantContext } from '@/lib/controlDb';
 import { MASTER_ENTITIES, MASTER_ALLOWED_FIELDS, parseMasterField } from '@/lib/masters';
 
 type RouteContext = { params: Promise<{ entity: string; id: string }> };
@@ -67,6 +68,33 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         [id, user.companyId]
       );
       if (children.length) return NextResponse.json({ error: 'Location has bins. Reassign them before changing its warehouse.' }, { status: 409 });
+    } else if (entity === 'projects') {
+      if (updates.name !== undefined && String(updates.name ?? '').trim().length < 2) {
+        return NextResponse.json({ error: 'Project name is required' }, { status: 400 });
+      }
+      const startDate = updates.startDate !== undefined ? updates.startDate : existing.startDate;
+      const endDate = updates.endDate !== undefined ? updates.endDate : existing.endDate;
+      if (startDate && endDate && String(endDate) < String(startDate)) {
+        return NextResponse.json({ error: 'Project end date cannot be before the start date' }, { status: 400 });
+      }
+      if (updates.status === 'ACTIVE' && existing.status !== 'ACTIVE') {
+        const [count] = await d1Query<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM projects WHERE companyId = ? AND status = 'ACTIVE'",
+          [user.companyId]
+        );
+        const limit = Math.max(1, Number(tenantContext().terms?.projectLimit ?? 1));
+        if (Number(count?.n ?? 0) >= limit) {
+          return NextResponse.json({ error: 'Plan project limit reached' }, { status: 409 });
+        }
+      } else if (updates.status && updates.status !== 'ACTIVE' && existing.status === 'ACTIVE') {
+        const others = await d1Query(
+          "SELECT id FROM projects WHERE companyId = ? AND id <> ? AND status = 'ACTIVE' LIMIT 1",
+          [user.companyId, id]
+        );
+        if (!others.length) {
+          return NextResponse.json({ error: 'At least one active project is required' }, { status: 409 });
+        }
+      }
     }
 
     const sets = Object.keys(updates).map((k) => `${k} = ?`).join(', ');
@@ -94,6 +122,16 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
 
     const [existing] = await d1Query(`SELECT id FROM ${config.table} WHERE id = ? AND companyId = ?`, [id, user.companyId]);
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    if (entity === 'projects') {
+      const otherActive = await d1Query(
+        "SELECT id FROM projects WHERE companyId = ? AND id <> ? AND status = 'ACTIVE' LIMIT 1",
+        [user.companyId, id]
+      );
+      if (!otherActive.length) {
+        return NextResponse.json({ error: 'At least one active project is required' }, { status: 409 });
+      }
+    }
 
     for (const check of config.archiveChecks ?? []) {
       const hit = await d1Query(check.sql, [id, user.companyId]);

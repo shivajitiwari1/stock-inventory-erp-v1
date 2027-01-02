@@ -1,6 +1,6 @@
 export const groups:[string,...[string,string][]][]=[
   ['Dashboard',['dashboard','Dashboard']],
-  ['Companies',['companies','All Companies'],['registrations','Registration Requests'],['suspended','Suspended Companies'],['archived','Archived Companies']],
+  ['Companies',['companies','All Companies'],['registrations','Registration Requests'],['projects','Project Requests'],['suspended','Suspended Companies'],['archived','Archived Companies']],
   ['Module Management',['modules','Available Modules'],['access','Company Module Access']],
   ['Subscriptions & Pricing',['plans','Subscription Plans'],['subscriptions','Company Subscriptions'],['billing','Payments & Billing']],
   ['Customer Support',['support','Support Tickets'],['demos','Demo Requests'],['enquiries','Customer Enquiries']],

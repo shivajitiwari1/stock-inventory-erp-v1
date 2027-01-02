@@ -1,4 +1,5 @@
 import {tenantHandler} from '@/lib/tenantHandler';
+import { checkMeasurementLimit } from '@/lib/workOrderMeasurementLimit';
 import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, withTransaction } from '@/lib/d1';
 import { RowDataPacket } from '@/lib/sql-types';
@@ -40,6 +41,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         if (String(bill.status) !== 'SUBMITTED') throw Object.assign(new Error('Only submitted bills can be approved'), { status: 409 });
         if (String(bill.createdBy ?? '') === user.id) throw Object.assign(new Error('Self-approval is not allowed'), { status: 403 });
         if (bill.payableId) throw Object.assign(new Error('Bill already has a payable'), { status: 409 });
+        await checkMeasurementLimit(conn, user.companyId, bill.woId);
         const payableId = `pay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const now = new Date().toISOString();
         await conn.query(

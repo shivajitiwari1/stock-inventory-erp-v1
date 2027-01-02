@@ -52,6 +52,14 @@ async function runPOST(request: NextRequest, context: { params: Promise<{ entity
     for (const req of config.required) {
       if (!fields[req]) return NextResponse.json({ error: `${req} is required` }, { status: 400 });
     }
+    if (entity === 'projects') {
+      if (String(fields.name ?? '').trim().length < 2) {
+        return NextResponse.json({ error: 'Project name is required' }, { status: 400 });
+      }
+      if (fields.startDate && fields.endDate && String(fields.endDate) < String(fields.startDate)) {
+        return NextResponse.json({ error: 'Project end date cannot be before the start date' }, { status: 400 });
+      }
+    }
 
     for (const [field, table] of Object.entries(config.relations ?? {})) {
       const value = fields[field];

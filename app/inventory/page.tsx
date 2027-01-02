@@ -3,6 +3,7 @@ import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState, useMemo } from 'react';
 import { FiSearch, FiFilter, FiDownload, FiBox, FiLayers, FiX } from 'react-icons/fi';
+import { useSearchParams } from 'next/navigation';
 import ExcelJS from 'exceljs';
 import { formatDate } from '@/lib/format';
 
@@ -19,15 +20,21 @@ interface InventoryItem {
   minQuantity: number;
   lastUpdated: string;
   status: 'out' | 'low' | 'good';
+  overall: 'out' | 'low' | 'good';
   [key: string]: any;
 }
 
+const UNSTOCKED = 'Not stocked yet';
+/** Filters the dashboard links to; the all-* ones judge a product across every warehouse. */
+const LINKED_FILTERS = ['available', 'all-low', 'all-out', 'good', 'low', 'out'];
+
 export default function InventoryPage() {
+  const linkedFilter = useSearchParams().get('status') ?? '';
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(LINKED_FILTERS.includes(linkedFilter) ? linkedFilter : '');
   const [showArchivedWh, setShowArchivedWh] = useState(false);
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -44,9 +51,17 @@ export default function InventoryPage() {
           invRes.json(), prodRes.json(), whRes.json(),
         ]);
 
-        const enriched = (invData || []).map((item: any) => {
-          const product = (products || []).find((p: any) => p.id === item.productId) || {};
-          const warehouse = (warehouses || []).find((w: any) => w.id === item.warehouseId) || {};
+        const level = (available: number, min: number) => available <= 0 ? 'out' : available <= min ? 'low' : 'good';
+        const productById = new Map<string, any>((products || []).map((p: any) => [p.id, p]));
+        const warehouseById = new Map<string, any>((warehouses || []).map((w: any) => [w.id, w]));
+        const totals = new Map<string, number>();
+        for (const item of invData || []) totals.set(item.productId, (totals.get(item.productId) || 0) + (Number(item.availableQuantity) || 0));
+        const unstocked = (products || []).filter((p: any) => !totals.has(p.id))
+          .map((p: any) => ({ id: 'none-' + p.id, productId: p.id, warehouseId: '', reservedQuantity: 0, totalQuantity: 0, lastUpdated: '' }));
+
+        const enriched = [...(invData || []), ...unstocked].map((item: any) => {
+          const product = productById.get(item.productId) || {};
+          const warehouse = item.warehouseId ? warehouseById.get(item.warehouseId) || {} : { name: UNSTOCKED };
           const availableQuantity = Number(item.availableQuantity) || 0;
           const minQuantity = Number(product.minQuantity) || 0;
           return {
@@ -56,7 +71,8 @@ export default function InventoryPage() {
             warehouseArchived: warehouse.status === 'ARCHIVED',
             availableQuantity,
             minQuantity,
-            status: availableQuantity === 0 ? 'out' : availableQuantity <= minQuantity ? 'low' : 'good',
+            status: level(availableQuantity, minQuantity),
+            overall: level(totals.get(item.productId) || 0, minQuantity),
           };
         });
 
@@ -81,12 +97,14 @@ export default function InventoryPage() {
   // Filtered list
   const filtered = useMemo(() => {
     const base = inventory.filter(item => {
-      if (!showArchivedWh && item.warehouseArchived) return false;
+      const companyWide = statusFilter.startsWith('all-');
+      if (!showArchivedWh && !companyWide && item.warehouseArchived) return false;
       const matchSearch = !search ||
         item.productName.toLowerCase().includes(search.toLowerCase()) ||
         item.warehouseName.toLowerCase().includes(search.toLowerCase());
       const matchWarehouse = !warehouseFilter || item.warehouseName === warehouseFilter;
-      const matchStatus = !statusFilter || item.status === statusFilter;
+      const matchStatus = !statusFilter
+        || (companyWide ? item.overall === statusFilter.slice(4) : statusFilter === 'available' ? item.availableQuantity > 0 : item.status === statusFilter);
       return matchSearch && matchWarehouse && matchStatus;
     });
     if (!sortKey) return base;
@@ -247,6 +265,9 @@ export default function InventoryPage() {
           <option value="good">In Stock</option>
           <option value="low">Low Stock</option>
           <option value="out">Out of Stock</option>
+          <option value="available">Any Available Stock</option>
+          <option value="all-low">Low across all warehouses</option>
+          <option value="all-out">Out of stock everywhere</option>
         </select>
         {(search || warehouseFilter || statusFilter) && (
           <button
@@ -272,7 +293,7 @@ export default function InventoryPage() {
         <div className="erp-panel-head">
           <div>
             <h2 className="erp-panel-title">Inventory Details</h2>
-            <p className="erp-panel-sub">Showing {filtered.length} of {inventory.length} records</p>
+            <p className="erp-panel-sub">Showing {filtered.length} of {inventory.length} records · {new Set(filtered.map((item) => item.productId)).size} products</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="erp-pill erp-pill-good"><span className="h-1.5 w-1.5 rounded-full bg-current" /> In Stock</span>

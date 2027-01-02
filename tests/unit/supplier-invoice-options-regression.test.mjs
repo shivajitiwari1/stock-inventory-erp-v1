@@ -72,6 +72,7 @@ function harness({ termResponse, saved = true } = {}) {
     if (name === '@/components/ui/form') return {FormDatePicker:()=>null,FormFileUpload:()=>null,FormInput:()=>null,FormSection:()=>null,FormSelect};
     if (name === '@/components/DocumentUploader' || name === 'next/link') return {__esModule:true,default:()=>null};
     if (name === '@/lib/supplier-invoice-option-list') return helpers.exports;
+    if (name === '@/lib/prepareUpload') return { MAX_UPLOAD_MB: 4, prepareUpload: async (file) => file };
     return require(name);
   };
   const mod = {exports:{}};

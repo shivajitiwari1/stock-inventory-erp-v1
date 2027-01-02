@@ -241,7 +241,7 @@ export default function LabourBillingPage() {
               <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 [&>*]:min-w-0 [&_select]:w-full [&_input]:w-full">
                 <label className="block"><span className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">Contractor</span>
                   <select value={form.contractorId} onChange={(e) => setForm({ ...form, contractorId: e.target.value })} aria-label="Contractor" className={input}>
                     <option value="">Select contractor</option>
@@ -313,18 +313,18 @@ export default function LabourBillingPage() {
               <textarea placeholder="Remarks…" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} rows={2} className={`${input} w-full`} />
               </label>
 
-              <div className="space-y-2 overflow-x-auto">
-                <div className="grid min-w-[760px] grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+              <div className="space-y-2">
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_60px_70px_80px_70px_90px_30px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
                   <span>Worker</span><span>Work description</span><span>UOM</span><span>Qty</span><span>Rate</span><span>GST %</span><span className="text-right">Amount</span><span />
                 </div>
                 {lines.map((l, idx) => (
-                  <div key={idx} className="grid min-w-[760px] grid-cols-[1fr_1fr_60px_70px_80px_70px_90px_30px] gap-2 items-center">
-                    <input value={l.workerName} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workerName: e.target.value } : x))} placeholder="Worker / gang" className={input} />
-                    <input value={l.workDescription} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workDescription: e.target.value } : x))} placeholder="Work done" className={input} />
-                    <input value={l.uom} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, uom: e.target.value } : x))} placeholder="DAY" className={input} />
-                    <input type="number" min="0" step="any" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
-                    <input type="number" min="0" step="any" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={input} />
-                    <input type="number" min="0" step="any" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} placeholder={selectedRate ? String(Number(selectedRate.ratePercent)) : ''} className={input} />
+                  <div key={idx} className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_60px_70px_80px_70px_90px_30px] gap-2 items-end md:items-center rounded-lg border border-gray-200 dark:border-slate-700 p-3 md:border-0 md:p-0">
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">Worker</span><input value={l.workerName} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workerName: e.target.value } : x))} placeholder="Worker / gang" className={`${input} w-full min-w-0`} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">Work description</span><input value={l.workDescription} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, workDescription: e.target.value } : x))} placeholder="Work done" className={`${input} w-full min-w-0`} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">UOM</span><input value={l.uom} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, uom: e.target.value } : x))} placeholder="DAY" className={`${input} w-full min-w-0`} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">Qty</span><input type="number" min="0" step="any" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={`${input} w-full min-w-0`} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">Rate</span><input type="number" min="0" step="any" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={`${input} w-full min-w-0`} /></label>
+                    <label className="block min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 md:sr-only">GST %</span><input type="number" min="0" step="any" value={l.taxPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: e.target.value } : x))} placeholder={selectedRate ? String(Number(selectedRate.ratePercent)) : ''} className={`${input} w-full min-w-0`} /></label>
                     <span className="text-sm text-right text-gray-700 dark:text-slate-300 tabular-nums">{((Number(l.quantity) || 0) * (Number(l.rate) || 0)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
                     <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : [emptyLine()])} className="text-gray-400 hover:text-red-500" aria-label="Remove line"><FiX /></button>
                   </div>

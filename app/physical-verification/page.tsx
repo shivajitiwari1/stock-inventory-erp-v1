@@ -177,14 +177,14 @@ export default function PhysicalVerificationPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Physical Count</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
-              <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={`${input} w-full`}>
+              <select aria-label="Warehouse" value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={`${input} w-full`}>
                 <option value="">Select warehouse…</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
-              <select value={form.countType} onChange={(e) => setForm({ ...form, countType: e.target.value })} className={`${input} w-full`}>
+              <select aria-label="Count type" value={form.countType} onChange={(e) => setForm({ ...form, countType: e.target.value })} className={`${input} w-full`}>
                 <option value="CYCLE">Cycle count</option>
                 <option value="FULL">Full count</option>
                 <option value="BLIND">Blind count</option>
@@ -208,7 +208,7 @@ export default function PhysicalVerificationPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100">{detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.warehouseName} · {detail.countType}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">

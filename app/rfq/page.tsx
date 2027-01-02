@@ -17,7 +17,7 @@ interface ProductOption { id: string; name: string; unitType: string | null }
 
 interface DraftLine { productId: string; productName: string; unit: string; quantity: string }
 
-const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+const input = 'min-w-0 w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300',
@@ -39,6 +39,7 @@ export default function RfqPage() {
   const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState<RfqDetail | null>(null);
+  const [createError, setCreateError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [prs, setPrs] = useState<PrOption[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
@@ -64,6 +65,7 @@ export default function RfqPage() {
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = async () => {
+    setCreateError('');
     setShowCreate(true);
     if (!prs.length) {
       const res = await fetch('/api/pr?status=APPROVED');
@@ -104,6 +106,11 @@ export default function RfqPage() {
   };
 
   const create = async () => {
+    setCreateError('');
+    if (!form.prId && lines.some(l => !l.productId || !(Number(l.quantity) > 0))) {
+      setCreateError('Choose a product and enter a positive quantity on each line.');
+      return;
+    }
     setSaving(true);
     setMessage('');
     try {
@@ -117,18 +124,25 @@ export default function RfqPage() {
           departmentId: form.departmentId || undefined,
           workLocationId: form.workLocationId || undefined,
           costCentreId: form.costCentreId || undefined,
-          items: lines.filter((l) => l.productId && Number(l.quantity) > 0)
+          items: form.prId ? [] : lines
             .map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      if (!res.ok) {
+        setCreateError(data.error === 'Provide items or a PR with lines'
+          ? 'Select an approved purchase requisition or add a product and quantity.'
+          : data.error || 'Could not create the RFQ.');
+        return;
+      }
       setMessage(`Created ${data.docNo}`);
       setShowCreate(false);
       setLines([]);
       setForm({ prId: '', title: '', requiredDate: '', dueDate: '', terms: '', projectId: '', departmentId: '', workLocationId: '', costCentreId: '' });
       fetchRows();
       openDetail(data.id);
+    } catch {
+      setCreateError('Could not confirm the save. Check the list before retrying.');
     } finally { setSaving(false); }
   };
 
@@ -154,7 +168,7 @@ export default function RfqPage() {
       {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CLOSED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -200,20 +214,24 @@ export default function RfqPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="New RFQ" className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New RFQ</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
-            <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <select value={form.prId} onChange={(e) => setForm({ ...form, prId: e.target.value })} className={input}>
+            <div className="px-5 py-4 space-y-3" onChange={() => setCreateError('')}>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+                <select aria-label="Purchase requisition" value={form.prId} onChange={(e) => setForm({ ...form, prId: e.target.value })} className={input}>
                   <option value="">From PR (optional)…</option>
                   {prs.map((p) => <option key={p.id} value={p.id}>{p.docNo}</option>)}
                 </select>
                 <input placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
-                <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
-                <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className={input} />
+                <label className="min-w-0 text-xs font-medium text-gray-600 dark:text-slate-300">Required by
+                  <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input + ' mt-1'} />
+                </label>
+                <label className="min-w-0 text-xs font-medium text-gray-600 dark:text-slate-300">Quote due
+                  <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className={input + ' mt-1'} />
+                </label>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input} aria-label="Project">
@@ -245,8 +263,8 @@ export default function RfqPage() {
                       className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
                   </div>
                   {lines.map((l, idx) => (
-                    <div key={idx} className="grid grid-cols-[1fr_100px_32px] gap-2 items-center">
-                      <select value={l.productId} className={input}
+                    <div key={idx} className="grid grid-cols-[minmax(0,1fr)_76px_32px] gap-2 items-center">
+                      <select aria-label="Product" value={l.productId} className={input}
                         onChange={(e) => {
                           const p = products.find((x) => x.id === e.target.value);
                           setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value, productName: p?.name ?? '', unit: p?.unitType ?? '' } : x));
@@ -256,13 +274,14 @@ export default function RfqPage() {
                       </select>
                       <input type="number" min="0" step="any" placeholder="Qty" value={l.quantity}
                         onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
-                      <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
+                      <button aria-label={`Remove line ${idx + 1}`} onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex flex-wrap justify-end gap-2">
+              {createError && <p role="alert" className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{createError}</p>}
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
               <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Create Draft'}</button>
             </div>
@@ -278,7 +297,7 @@ export default function RfqPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiFileText /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.title ?? 'No title'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">

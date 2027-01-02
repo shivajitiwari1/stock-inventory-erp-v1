@@ -131,7 +131,7 @@ export default function SuppliersPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="w-4 h-4" />
           </button>
         </div>
@@ -192,7 +192,7 @@ export default function SuppliersPage() {
                     >
                       <FiFileText className="w-4 h-4" />
                     </button>
-                    <button
+                    <button aria-label="Edit"
                       onClick={() => { setEditingSupplier(supplier); setShowModal(true); }}
                       className="text-blue-600 hover:text-blue-800 inline-block"
                     >
@@ -200,6 +200,7 @@ export default function SuppliersPage() {
                     </button>
                     {canDo('suppliers', 'delete') && (
                       <button
+                        aria-label="Delete"
                         onClick={() => handleDelete(supplier.id)}
                         disabled={!!deletingId}
                         className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed inline-block"
@@ -294,7 +295,7 @@ function SupplierTransactionsModal({ supplier, onClose }: { supplier: Supplier; 
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -391,7 +392,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold">{supplier ? 'Edit Supplier' : 'Add Supplier'}</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -399,7 +400,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
         {saveError && (
           <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-4">
             <span>{saveError}</span>
-            <button onClick={() => setSaveError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+            <button aria-label="Dismiss message" onClick={() => setSaveError(null)} className="shrink-0 text-red-500 hover:text-red-700">
               <FiX className="w-4 h-4" />
             </button>
           </div>
@@ -416,7 +417,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
             <input type="text" placeholder="Postal Code" value={formData.postalCode} onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="GST No (e.g. 27AAAAA0000A1Z5)" maxLength={15} value={formData.gstNo ?? ''} onChange={(e) => setFormData({ ...formData, gstNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="PAN No (e.g. ABCDE1234F)" maxLength={10} value={formData.panNo ?? ''} onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            <select value={formData.companyType ?? ''} onChange={(e) => setFormData({ ...formData, companyType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+            <select aria-label="Company type" value={formData.companyType ?? ''} onChange={(e) => setFormData({ ...formData, companyType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
               <option value="">Company Type</option>
               <option value="Proprietorship">Proprietorship</option>
               <option value="Partnership">Partnership</option>
@@ -425,7 +426,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
               <option value="Public Limited">Public Limited</option>
               <option value="Others">Others</option>
             </select>
-            <select value={formData.goodType ?? ''} onChange={(e) => setFormData({ ...formData, goodType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+            <select aria-label="Good type" value={formData.goodType ?? ''} onChange={(e) => setFormData({ ...formData, goodType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
               <option value="">Good Type</option>
               <option value="Raw Material">Raw Material</option>
               <option value="Finished Goods">Finished Goods</option>
@@ -436,7 +437,7 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
             </select>
           </div>
           <textarea placeholder="Address" value={formData.address ?? ''} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" rows={3} />
-          <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+          <select aria-label="Status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
           </select>

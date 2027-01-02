@@ -103,7 +103,7 @@ export function RegisterForm() {
   const [step, setStep] = useState(0);
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [form, setForm] = useState({
-    companyCode:'',companyName: '', companyType: '', industry: '', gstin: '', country: 'India', address: '',
+    companyCode:'', companyName: '', projectName: '', companyType: '', industry: '', gstin: '', country: 'India', address: '',
     adminName: '', email: '', mobile: '', planKey: '',
     password: '', confirmPassword: '', terms: false, website: '',
   });
@@ -121,6 +121,7 @@ export function RegisterForm() {
     setState({ ok: null, message: '' });
     if (step === 0) {
       if (!form.companyName.trim()) { setState({ ok: false, message: 'Company name is required' }); return; }
+      if (form.projectName.trim().length < 2) { setState({ ok: false, message: 'Project name is required' }); return; }
     } else if (step === 1) {
       if (!form.adminName.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) { setState({ ok: false, message: 'Administrator name and a valid email are required' }); return; }
     }
@@ -138,7 +139,7 @@ export function RegisterForm() {
       const res = await fetch('/api/public/register', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyCode:form.companyCode,confirmPassword:form.confirmPassword,companyName: form.companyName, companyType: form.companyType, industry: form.industry,
+          companyCode:form.companyCode,confirmPassword:form.confirmPassword,companyName: form.companyName, projectName: form.projectName, companyType: form.companyType, industry: form.industry,
           gstin: form.gstin || undefined, country: form.country, address: form.address,
           adminName: form.adminName, email: form.email, mobile: form.mobile,
           planKey: form.planKey || undefined, password: form.password,
@@ -181,7 +182,9 @@ export function RegisterForm() {
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className={label} htmlFor="r-company">Company name *</label>
               <input id="r-company" required maxLength={255} value={form.companyName} onChange={(e) => set({ companyName: e.target.value })} className={input} /></div>
-              <label>Company code<input required className={input} maxLength={40} pattern="[a-zA-Z0-9-]{2,40}" value={form.companyCode} onChange={e=>set({companyCode:e.target.value})}/></label>
+              <label className={label}>Company code *<input required className={input} maxLength={40} pattern="[a-zA-Z0-9-]{2,40}" value={form.companyCode} onChange={e=>set({companyCode:e.target.value})}/></label>
+            <div><label className={label} htmlFor="r-project">Project name *</label>
+              <input id="r-project" required minLength={2} maxLength={255} placeholder="e.g. Riverside Site Phase 2" value={form.projectName} onChange={(e) => set({ projectName: e.target.value })} className={input} /></div>
             <div><label className={label} htmlFor="r-type">Company type</label>
               <input id="r-type" maxLength={100} placeholder="e.g. Private Limited" value={form.companyType} onChange={(e) => set({ companyType: e.target.value })} className={input} /></div>
             <div><label className={label} htmlFor="r-industry">Industry</label>
@@ -301,7 +304,7 @@ export function SupportTicketPanel() {
         <h3 className="font-semibold text-gray-800 dark:text-slate-200">Raise a support ticket</h3>
         <input required maxLength={200} placeholder="Subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className={input} />
         <textarea required rows={4} maxLength={4000} placeholder="Describe the issue" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={input} />
-        <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
+        <select aria-label="Priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
           {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <Status ok={state.ok} message={state.message} />

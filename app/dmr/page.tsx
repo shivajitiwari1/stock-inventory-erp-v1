@@ -1,4 +1,5 @@
 'use client';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import PageLoader, { useInitialPageLoading } from '@/components/PageLoader';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 import GstSlabSelect from '@/components/GstSlabSelect';
@@ -6,7 +7,7 @@ import { useAuth } from '@/components/AuthContext';
 import { useProject } from '@/components/ProjectContext';
 import { isDmrMaker } from '@/lib/dmrApproval';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { printHtmlDocument } from '@/lib/printDocument';
 import { isDmrExcelImportEnabled } from '@/lib/dmrImportAccess';
 import {
@@ -72,8 +73,13 @@ const emptyItem = (): ItemDraft => ({
   productId: '', materialName: '', description: '', category: '', qty: '', uom: '', rate: '', discountPercent: '', taxPercent: '', remarks: '',
 });
 
-const inputCls = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500';
+const inputCls = 'w-full h-10 px-3 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500';
 const labelCls = 'block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1';
+const sectionTitle = 'text-sm font-bold text-gray-800 dark:text-slate-100';
+
+function Field({ label, className = '', error, children }: { label: string; className?: string; error?: ReactNode; children: ReactNode }) {
+  return <div className={`min-w-0 ${className}`}><label className="block"><span className={labelCls}>{label}</span>{children}</label>{error}</div>;
+}
 const PAGE_SIZE = 25;
 
 const ENTRY_STATUS_STYLES: Record<string, string> = {
@@ -300,6 +306,7 @@ export default function DmrRegisterPage() {
 
   /* ── Form helpers ─────────────────────────────────────────────────────── */
 
+  const billTotal = formTotals.total + (parseFloat(form.freightAmount) || 0);
   const openCreate = () => {
     setEditingId(null);
     const f = emptyForm();
@@ -365,10 +372,15 @@ export default function DmrRegisterPage() {
 
   // Snapshot files before clearing the input: React may run a deferred state
   // updater after this handler returns, when e.target.files is already empty.
-  const queuePendingFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [fileError, setFileError] = useState('');
+  const queuePendingFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (files.length) setPendingFiles((p) => [...p, ...files]);
     e.target.value = '';
+    setFileError('');
+    for (const file of files) {
+      try { const ready = await prepareUpload(file); setPendingFiles((p) => [...p, ready]); }
+      catch (err) { setFileError((err as Error).message); }
+    }
   };
 
   const uploadDocs = async (files: File[], category: string) => {
@@ -763,7 +775,7 @@ export default function DmrRegisterPage() {
       </div>
 
       {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span>{error}</span><button onClick={() => { setError(''); void fetchEntries(); }} className="shrink-0 font-semibold underline">Retry</button></div>}
-      {notice && <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300"><span>{notice}</span><button onClick={() => setNotice('')} className="shrink-0"><FiX /></button></div>}
+      {notice && <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')} className="shrink-0"><FiX /></button></div>}
 
       <div className="flex gap-2">
         <button onClick={() => setTab('entries')} className={`px-4 py-2 rounded-xl text-sm font-semibold ${tab === 'entries' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200'}`}>DMR Entries</button>
@@ -782,37 +794,37 @@ export default function DmrRegisterPage() {
             </div>
             <div>
               <label className={labelCls}>Project</label>
-              <select value={projectId} onChange={withPageReset(setProjectId)} className={inputCls}>
+              <select aria-label="Project" value={projectId} onChange={withPageReset(setProjectId)} className={inputCls}>
                 <option value="">All projects</option>
                 {projects.map((p) => <option key={p.id} value={p.id}>{String(p.name)}</option>)}
               </select>
             </div>
             <div>
               <label className={labelCls}>Warehouse</label>
-              <select value={warehouseId} onChange={withPageReset(setWarehouseId)} className={inputCls}>
+              <select aria-label="Warehouse" value={warehouseId} onChange={withPageReset(setWarehouseId)} className={inputCls}>
                 <option value="">All warehouses</option>
                 {warehouses.filter((w) => !projectId || !w.projectId || String(w.projectId) === projectId || Number(w.shared ?? 0) === 1).map((w) => <option key={w.id} value={w.id}>{String(w.name)}</option>)}
               </select>
             </div>
             <div>
               <label className={labelCls}>Supplier</label>
-              <input value={supplierFilter} onChange={withPageReset(setSupplierFilter)} placeholder="Supplier name" className={inputCls} />
+              <input aria-label="Supplier filter" value={supplierFilter} onChange={withPageReset(setSupplierFilter)} placeholder="Supplier name" className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Material</label>
-              <input value={materialFilter} onChange={withPageReset(setMaterialFilter)} placeholder="Material / code" className={inputCls} />
+              <input aria-label="Material filter" value={materialFilter} onChange={withPageReset(setMaterialFilter)} placeholder="Material / code" className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Date from</label>
-              <input type="date" value={dateFrom} onChange={withPageReset(setDateFrom)} className={inputCls} />
+              <input type="date" aria-label="Date from" value={dateFrom} onChange={withPageReset(setDateFrom)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Date to</label>
-              <input type="date" value={dateTo} onChange={withPageReset(setDateTo)} className={inputCls} />
+              <input type="date" aria-label="Date to" value={dateTo} onChange={withPageReset(setDateTo)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Entry Source</label>
-              <select value={source} onChange={withPageReset(setSource)} className={inputCls}>
+              <select aria-label="Source" value={source} onChange={withPageReset(setSource)} className={inputCls}>
                 <option value="">All sources</option>
                 <option value="MANUAL">Manual</option>
                 <option value="GRN_MRN_LINKED">GRN/MRN Linked</option>
@@ -821,7 +833,7 @@ export default function DmrRegisterPage() {
             </div>
             <div>
               <label className={labelCls}>Status</label>
-              <select value={status} onChange={withPageReset(setStatus)} className={inputCls}>
+              <select aria-label="Status" value={status} onChange={withPageReset(setStatus)} className={inputCls}>
                 <option value="">All</option>
                 <option value="DRAFT">Draft</option>
                 <option value="SUBMITTED">Submitted</option>
@@ -893,8 +905,8 @@ export default function DmrRegisterPage() {
             <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
               <span>Page {page} of {pages}</span>
               <div className="flex gap-2">
-                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
-                <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
+                <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
+                <button aria-label="Next page" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
           </div>
@@ -942,8 +954,8 @@ export default function DmrRegisterPage() {
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
             <span>{importedTotal.toLocaleString()} imported lines · Page {importedPage} of {importedPages}</span>
             <div className="flex gap-2">
-              <button disabled={importedPage <= 1} onClick={() => setImportedPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
-              <button disabled={importedPage >= importedPages} onClick={() => setImportedPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
+              <button aria-label="Previous page" disabled={importedPage <= 1} onClick={() => setImportedPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
+              <button aria-label="Next page" disabled={importedPage >= importedPages} onClick={() => setImportedPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         </div>
@@ -951,25 +963,25 @@ export default function DmrRegisterPage() {
 
       {/* ── Create / Edit form ─────────────────────────────────────────── */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4 lg:pl-80 overflow-y-auto" onClick={() => !saving && setShowForm(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800 rounded-t-2xl z-10">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-2 pt-16 sm:px-4 lg:py-4 lg:pl-80" onClick={() => !saving && setShowForm(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="dmr-form-title" className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full min-w-0 max-w-6xl max-h-full flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between shrink-0 px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-slate-700">
               <div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">{editingId ? 'Edit DMR Entry' : 'New DMR Entry'}</h2>
+                <h2 id="dmr-form-title" className="text-lg font-bold text-gray-900 dark:text-slate-100">{editingId ? 'Edit DMR Entry' : 'New DMR Entry'}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Manual entry — no Excel import required. Stock is not posted from DMR.</p>
               </div>
-              <button onClick={() => !saving && setShowForm(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => !saving && setShowForm(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
 
-            <div className="p-6 space-y-6">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
               {formError && <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-400/25 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{formError}</div>}
 
-              <section>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-3">Project and Location</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <label className={labelCls}>Project Name *</label>
-                    <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, warehouseId: '' })} className={inputCls}>
+                    <select aria-label="Project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, warehouseId: '' })} className={inputCls}>
                       <option value="">Select project</option>
                       {projects.map((p) => <option key={p.id} value={p.id}>{String(p.name)}</option>)}
                     </select>
@@ -977,7 +989,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Warehouse Name *</label>
-                    <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={inputCls}>
+                    <select aria-label="Warehouse" value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={inputCls}>
                       <option value="">Select warehouse</option>
                       {filteredWarehouses.map((w) => <option key={w.id} value={w.id}>{String(w.name)}</option>)}
                     </select>
@@ -996,7 +1008,7 @@ export default function DmrRegisterPage() {
                 </div>
               </section>
 
-              <section>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-3">Receipt Information</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
@@ -1005,7 +1017,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Link GRN / MRN</label>
-                    <select value={form.grnId} onChange={(e) => void applyGrn(e.target.value)} className={inputCls}>
+                    <select aria-label="GRN" value={form.grnId} onChange={(e) => void applyGrn(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {grns.map((g) => <option key={g.id} value={g.id}>{String(g.docNo)}{g.mrnNo ? ` · MRN ${String(g.mrnNo)}` : ''} · {String(g.supplierName ?? '')}</option>)}
                     </select>
@@ -1022,7 +1034,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Purchase Order Reference</label>
-                    <select value={form.poId} onChange={(e) => void applyPo(e.target.value)} className={inputCls}>
+                    <select aria-label="Purchase order" value={form.poId} onChange={(e) => void applyPo(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {pos.map((p) => <option key={p.id} value={p.id}>{String(p.docNo)} · {String(p.supplierName ?? '')}</option>)}
                     </select>
@@ -1035,7 +1047,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Gate Entry Reference</label>
-                    <select value={form.gateEntryId} onChange={(e) => void applyGateEntry(e.target.value)} className={inputCls}>
+                    <select aria-label="Gate entry" value={form.gateEntryId} onChange={(e) => void applyGateEntry(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {gateEntries.map((g) => <option key={g.id} value={g.id}>{String(g.docNo)} · {String(g.supplierName ?? '')}</option>)}
                     </select>
@@ -1047,21 +1059,19 @@ export default function DmrRegisterPage() {
                 </div>
               </section>
 
-              <section>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-3">Supplier Information</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div>
-                    <label className={labelCls}>Supplier Name *</label>
-                    <input value={form.supplierName} onChange={(e) => setForm({ ...form, supplierName: e.target.value, supplierId: '' })} list="dmr-suppliers" className={inputCls} placeholder="Supplier name" />
+                  <Field label="Supplier Name *" error={<>{form.supplierId && <p className="mt-1 text-[11px] text-green-700 dark:text-green-400">Linked to supplier master</p>}{err('supplierName')}{err('supplierId')}</>}>
+                    <input value={form.supplierName} list="dmr-suppliers" className={inputCls} placeholder="Type or choose a supplier"
+                      onChange={(e) => {
+                        const match = suppliers.filter((x) => String(x.name).trim().toLowerCase() === e.target.value.trim().toLowerCase());
+                        setForm({ ...form, supplierName: e.target.value, supplierId: match.length === 1 ? String(match[0].id) : '' });
+                      }} />
                     <datalist id="dmr-suppliers">
-                      {suppliers.map((s) => <option key={s.id} value={String(s.name)} />)}
+                      {suppliers.map((x) => <option key={x.id} value={String(x.name)} />)}
                     </datalist>
-                    <select value={form.supplierId} onChange={(e) => { const s = suppliers.find((x) => String(x.id) === e.target.value); setForm({ ...form, supplierId: e.target.value, supplierName: s ? String(s.name) : form.supplierName }); }} className={`${inputCls} mt-2`}>
-                      <option value="">— or select supplier master —</option>
-                      {suppliers.map((s) => <option key={s.id} value={s.id}>{String(s.name)}</option>)}
-                    </select>
-                    {err('supplierName')}{err('supplierId')}
-                  </div>
+                  </Field>
                   <div>
                     <label className={labelCls}>Supplier Bill Number</label>
                     <input value={form.billNo} onChange={(e) => setForm({ ...form, billNo: e.target.value })} className={inputCls} placeholder="Bill no" />
@@ -1089,116 +1099,89 @@ export default function DmrRegisterPage() {
                 </div>
               </section>
 
-              <section>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Material Details</h3>
-                  <button type="button" onClick={() => setLines([...lines, emptyItem()])} className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline">+ Add material line</button>
-                </div>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
+                <h3 className={`${sectionTitle} mb-3`}>Material Details</h3>
                 {err('items')}
-                <div className="space-y-4">
+                <datalist id="dmr-categories">
+                  {[...new Set(products.map((p) => p.category).filter(Boolean))].map((c) => <option key={String(c)} value={String(c)} />)}
+                </datalist>
+                <datalist id="dmr-uoms">{uoms.map((u) => <option key={String(u.code)} value={String(u.code)} />)}</datalist>
+                <ol className="rounded-xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-200 dark:divide-slate-700">
                   {lines.map((l, idx) => {
                     const t = lineTotals[idx];
+                    const set = (change: Partial<ItemDraft>) => setLines(lines.map((x, i) => i === idx ? { ...x, ...change } : x));
                     return (
-                      <div key={idx} className="rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400">Line {idx + 1}</p>
-                          {lines.length > 1 && (
-                            <button type="button" onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="text-red-500 hover:text-red-700" title="Remove line"><FiTrash2 className="w-4 h-4" /></button>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div>
-                            <label className={labelCls}>Product / Material Code</label>
-                            <select value={l.productId} onChange={(e) => {
+                      <li key={idx} className="p-3 sm:p-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-12 gap-3">
+                          <Field label="Product" className="col-span-2 sm:col-span-4" error={err(`items[${idx}].productId`)}>
+                            <select value={l.productId} className={inputCls} onChange={(e) => {
                               const p = products.find((x) => String(x.id) === e.target.value);
-                              setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value, materialName: p ? String(p.name) : x.materialName, category: p && p.category ? String(p.category) : x.category, uom: p && p.unitType ? String(p.unitType) : x.uom } : x));
-                            }} className={inputCls}>
-                              <option value="">Free-text material</option>
+                              set({ productId: e.target.value, ...(p ? { materialName: String(p.name) } : {}), ...(p?.category ? { category: String(p.category) } : {}), ...(p?.unitType ? { uom: String(p.unitType) } : {}) });
+                            }}>
+                              <option value="">Not in product list</option>
                               {products.map((p) => <option key={p.id} value={p.id}>{String(p.sku ?? '') ? `${String(p.sku)} · ` : ''}{String(p.name)}</option>)}
                             </select>
-                            {err(`items[${idx}].productId`)}
+                          </Field>
+                          <Field label="Material name *" className="col-span-2 sm:col-span-5" error={err(`items[${idx}].materialName`)}>
+                            <input value={l.materialName} onChange={(e) => set({ materialName: e.target.value })} className={inputCls} placeholder="e.g. OPC 53 cement" />
+                          </Field>
+                          <div className="col-span-2 sm:col-span-3 flex items-end gap-2">
+                            <Field label="Category" className="flex-1">
+                              <input value={l.category} onChange={(e) => set({ category: e.target.value })} className={inputCls} placeholder="Category" list="dmr-categories" />
+                            </Field>
+                            {lines.length > 1 && (
+                              <button type="button" onClick={() => setLines(lines.filter((_, i) => i !== idx))} aria-label={`Remove material ${idx + 1}`} title="Remove material"
+                                className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg text-gray-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"><FiTrash2 className="w-4 h-4" /></button>
+                            )}
                           </div>
-                          <div>
-                            <label className={labelCls}>Material Name and Description *</label>
-                            <input value={l.materialName} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, materialName: e.target.value } : x))} className={inputCls} placeholder="Material name" />
-                            {err(`items[${idx}].materialName`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>Description</label>
-                            <input value={l.description} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, description: e.target.value } : x))} className={inputCls} placeholder="Specification / notes" />
-                          </div>
-                          <div>
-                            <label className={labelCls}>Category</label>
-                            <input value={l.category} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, category: e.target.value } : x))} className={inputCls} placeholder="Category" list="dmr-categories" />
-                            <datalist id="dmr-categories">
-                              {[...new Set(products.map((p) => p.category).filter(Boolean))].map((c) => <option key={String(c)} value={String(c)} />)}
-                            </datalist>
-                          </div>
-                          <div>
-                            <label className={labelCls}>Quantity *</label>
-                            <input inputMode="decimal" value={l.qty} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, qty: e.target.value } : x))} className={inputCls} placeholder="0.00" />
-                            {err(`items[${idx}].qty`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>UOM *</label>
-                            <input value={l.uom} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, uom: e.target.value } : x))} className={inputCls} placeholder="e.g. NOS, KG, MT" list="dmr-uoms" />
-                            <datalist id="dmr-uoms">{uoms.map((u) => <option key={String(u.code)} value={String(u.code)} />)}</datalist>
-                            {err(`items[${idx}].uom`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>Unit Rate *</label>
-                            <input inputMode="decimal" value={l.rate} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value } : x))} className={inputCls} placeholder="0.00" />
-                            {err(`items[${idx}].rate`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>Discount %</label>
-                            <input inputMode="decimal" value={l.discountPercent} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, discountPercent: e.target.value } : x))} className={inputCls} placeholder="0" />
-                            {err(`items[${idx}].discountPercent`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>GST Slab</label>
-                            <GstSlabSelect
-                              value={l.taxPercent}
-                              onChange={(percent) => setLines(lines.map((x, i) => i === idx ? { ...x, taxPercent: percent } : x))}
-                              taxableAmount={(() => {
-                                const qty = parseFloat(l.qty) || 0;
-                                const rate = parseFloat(l.rate) || 0;
-                                const disc = parseFloat(l.discountPercent) || 0;
-                                return Math.max(qty * rate * (1 - disc / 100), 0).toFixed(2);
-                              })()}
-                            />
-                            {err(`items[${idx}].taxPercent`)}
-                          </div>
-                          <div>
-                            <label className={labelCls}>Remarks</label>
-                            <input value={l.remarks} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, remarks: e.target.value } : x))} className={inputCls} placeholder="Line remarks" />
-                          </div>
-                          <div className="sm:col-span-2 lg:col-span-2 flex items-end">
-                            <p className="text-xs text-gray-500 dark:text-slate-400">
-                              Amount: <strong className="text-gray-800 dark:text-slate-100">{money(t.gross)}</strong> · Discount: {money(t.discount)} · Taxable: {money(t.taxable)} · Tax: {money(t.tax)} · <strong className="text-gray-800 dark:text-slate-100">Total: {money(t.total)}</strong>
-                            </p>
+                          <Field label="Quantity *" className="sm:col-span-2" error={err(`items[${idx}].qty`)}>
+                            <input inputMode="decimal" value={l.qty} onChange={(e) => set({ qty: e.target.value })} className={`${inputCls} text-right tabular-nums`} placeholder="0.00" />
+                          </Field>
+                          <Field label="Unit *" className="sm:col-span-2" error={err(`items[${idx}].uom`)}>
+                            <input value={l.uom} onChange={(e) => set({ uom: e.target.value })} className={inputCls} placeholder="NOS, KG" list="dmr-uoms" />
+                          </Field>
+                          <Field label="Rate (₹) *" className="sm:col-span-2" error={err(`items[${idx}].rate`)}>
+                            <input inputMode="decimal" value={l.rate} onChange={(e) => set({ rate: e.target.value })} className={`${inputCls} text-right tabular-nums`} placeholder="0.00" />
+                          </Field>
+                          <Field label="Discount %" className="sm:col-span-2" error={err(`items[${idx}].discountPercent`)}>
+                            <input inputMode="decimal" value={l.discountPercent} onChange={(e) => set({ discountPercent: e.target.value })} className={`${inputCls} text-right tabular-nums`} placeholder="0" />
+                          </Field>
+                          <Field label="GST" className="sm:col-span-2" error={err(`items[${idx}].taxPercent`)}>
+                            <GstSlabSelect compact label="GST" fieldClassName={inputCls} value={l.taxPercent} onChange={(percent) => set({ taxPercent: percent })} />
+                          </Field>
+                          <div className="sm:col-span-2 text-right">
+                            <p className={labelCls}>Line total</p>
+                            <p className="h-10 leading-10 text-sm font-bold tabular-nums text-gray-900 dark:text-slate-100">₹{money(t.total)}</p>
                           </div>
                         </div>
-                      </div>
+                        <details className="mt-2 group" open={Boolean(l.description || l.remarks) || undefined}>
+                          <summary className="inline-block cursor-pointer rounded text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">Description and remarks</summary>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                            <Field label="Description"><input value={l.description} onChange={(e) => set({ description: e.target.value })} className={inputCls} placeholder="Specification, grade, size" /></Field>
+                            <Field label="Remarks"><input value={l.remarks} onChange={(e) => set({ remarks: e.target.value })} className={inputCls} placeholder="Remarks for this material" /></Field>
+                          </div>
+                        </details>
+                      </li>
                     );
                   })}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 max-w-2xl ml-auto">
-                  <div>
-                    <label className={labelCls}>Freight Amount</label>
-                    <input inputMode="decimal" value={form.freightAmount} onChange={(e) => setForm({ ...form, freightAmount: e.target.value })} className={inputCls} placeholder="0.00" />
+                </ol>
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <button type="button" onClick={() => setLines([...lines, emptyItem()])} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-slate-600 px-4 text-sm font-semibold text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700"><FiPlus className="w-4 h-4" /> Add material</button>
+                  <dl className="w-full sm:w-80 rounded-xl border border-gray-200 dark:border-slate-700 p-4 space-y-2 text-sm text-gray-600 dark:text-slate-300">
+                    {([['Subtotal', formTotals.gross], ['Discount', -formTotals.discount], ['Taxable value', formTotals.taxable], ['GST', formTotals.tax]] as const).map(([name, value]) => (
+                      <div key={name} className="flex justify-between gap-4"><dt>{name}</dt><dd className="tabular-nums text-gray-900 dark:text-slate-100">{money(value || 0)}</dd></div>
+                    ))}
+                    <div className="flex items-center justify-between gap-4">
+                      <dt><label htmlFor="dmr-freight">Freight</label></dt>
+                      <dd className="w-32"><input id="dmr-freight" inputMode="decimal" value={form.freightAmount} onChange={(e) => setForm({ ...form, freightAmount: e.target.value })} className={`${inputCls} text-right tabular-nums`} placeholder="0.00" /></dd>
+                    </div>
                     {err('freightAmount')}
-                  </div>
-                  <div className="flex items-end pb-1">
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Subtotal {money(formTotals.gross)} · Discount {money(formTotals.discount)} · Taxable {money(formTotals.taxable)} · Tax {money(formTotals.tax)}</p>
-                  </div>
-                  <div className="flex items-end pb-1">
-                    <p className="text-base font-bold text-gray-900 dark:text-slate-100">Bill Total: {money(formTotals.total + (parseFloat(form.freightAmount) || 0))}</p>
-                  </div>
+                    <div className="flex justify-between gap-4 border-t border-gray-200 dark:border-slate-700 pt-2 font-bold text-gray-900 dark:text-slate-100"><dt>Bill total</dt><dd className="tabular-nums">₹{money(billTotal)}</dd></div>
+                  </dl>
                 </div>
               </section>
 
-              <section>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-3">Additional Information</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
@@ -1221,7 +1204,7 @@ export default function DmrRegisterPage() {
                 </div>
               </section>
 
-              <section>
+              <section className="border-t border-gray-200 dark:border-slate-700 pt-5 first:border-t-0 first:pt-0">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-2">Supporting Documents</h3>
                 {editingId ? (
                   <>
@@ -1244,14 +1227,15 @@ export default function DmrRegisterPage() {
                   </>
                 ) : (
                   <div>
-                    <p className="text-[11px] text-gray-400 mb-2">Files are queued locally and uploaded to this record right after it is saved. Cancelling discards them.</p>
+                    <p className="text-[11px] text-gray-400 mb-2">JPG, PNG, WEBP or PDF, up to {MAX_UPLOAD_MB} MB each; larger photos are reduced. Files upload when you save.</p>
+                    {fileError && <p role="alert" className="mb-2 text-xs text-red-600 dark:text-red-400">{fileError}</p>}
                     <div className="flex flex-wrap gap-2">
                       <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white cursor-pointer">
                         <FiUpload className="w-3.5 h-3.5" /> Upload File
                         <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" className="hidden"
                           onChange={queuePendingFiles} />
                       </label>
-                      <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white cursor-pointer">
+                      <label className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 cursor-pointer">
                         Capture Photo
                         <input type="file" accept="image/*" capture="environment" className="hidden"
                           onChange={queuePendingFiles} />
@@ -1271,18 +1255,18 @@ export default function DmrRegisterPage() {
                 )}
               </section>
 
-              <div className="flex flex-wrap gap-3 pt-2 sticky bottom-0 bg-white dark:bg-slate-800 pb-2">
-                <button disabled={saving} onClick={() => void saveForm(false)} className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
-                  {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Draft'}
+            </div>
+
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-gray-200 dark:border-slate-700">
+              <p className="text-sm text-gray-600 dark:text-slate-300">Bill total <strong className="ml-1 text-base tabular-nums text-gray-900 dark:text-slate-100">₹{money(billTotal)}</strong></p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={saving} onClick={() => setShowForm(false)} className="h-10 px-4 rounded-lg text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => void saveForm(false)} className={editingId ? 'h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50' : 'h-10 px-4 rounded-lg border border-gray-300 dark:border-slate-600 text-sm font-semibold text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-50'}>
+                  {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Save Draft'}
                 </button>
                 {!editingId && (
-                  <button disabled={saving} onClick={() => void saveForm(true)} className="px-5 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
-                    Save &amp; Submit
-                  </button>
+                  <button type="button" disabled={saving} onClick={() => void saveForm(true)} className="h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">Save &amp; Submit</button>
                 )}
-                <button disabled={saving} onClick={() => setShowForm(false)} className="px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 text-sm font-semibold border border-gray-200 dark:border-slate-600">
-                  Cancel
-                </button>
               </div>
             </div>
           </div>
@@ -1298,7 +1282,7 @@ export default function DmrRegisterPage() {
                 <h2 className="font-bold text-gray-900 dark:text-slate-100">{detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? '—'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''} · {detail.entrySource}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
 
             <div className="p-6 space-y-5">
@@ -1447,7 +1431,7 @@ export default function DmrRegisterPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">Imported DMR line #{importedDetail.rowNumber} <span className="text-xs font-semibold text-purple-600 dark:text-purple-300">(EXCEL_IMPORT)</span></h2>
-              <button onClick={() => setImportedDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setImportedDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
             <div className="px-5 py-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
               {([

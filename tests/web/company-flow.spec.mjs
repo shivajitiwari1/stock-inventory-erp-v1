@@ -78,6 +78,7 @@ try {
   await page.waitForTimeout(800);
   await page.fill('#r-company', company.name);
   await page.getByLabel('Company code').fill(company.code);
+  await page.fill('#r-project', `${company.name} Phase 1`);
   await page.fill('#r-type', 'Private Limited');
   await page.fill('#r-industry', 'Trading');
   await page.fill('#r-country', 'India');
@@ -119,6 +120,10 @@ try {
     check('tenant marker present (schemaVersion 23)', marker[0]?.schemaVersion === 23, marker);
     const { rows: tbl } = await client.query(`select count(*)::int n from information_schema.tables where table_schema='${expected.nspname}'`);
     check('tenant schema has the full table set', tbl[0].n >= 80, tbl[0].n);
+    const { rows: projects } = await client.query(`select code, name, "isDefault" from "${expected.nspname}".projects order by "createdAt"`);
+    check('registration project provisioned as the initial project',
+      projects.length === 1 && projects[0].name === `${company.name} Phase 1` && projects[0].isDefault === 1,
+      projects);
   }
   const { rows: reg } = await client.query('select provisioning from platform.registry order by "companyId" desc limit 1');
   check('registry marked READY', reg[0]?.provisioning === 'READY', reg);

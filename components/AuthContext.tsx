@@ -60,7 +60,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const original=window.fetch
     localStorage.removeItem('currentUser')
     if(location.pathname==='/login'){setIsLoading(false);return}
-    original('/api/auth/me',{cache:'no-store',signal:controller.signal}).then(async res=>{
+    // A rate limit, brief outage or cancelled request (Safari, on navigation) is not a sign-out: retry before treating the session as gone.
+    const identify=async(attempt=0):Promise<Response>=>{
+      const res=await original('/api/auth/me',{cache:'no-store',signal:controller.signal}).catch(e=>{if(controller.signal.aborted||attempt>=3)throw e;return null})
+      if(res&&((res.status!==429&&res.status<500)||attempt>=3))return res
+      const wait=Number(res?.headers.get('retry-after'))
+      await new Promise(done=>setTimeout(done,Math.min(wait>0?wait*1000:1000*2**attempt,15000)))
+      controller.signal.throwIfAborted()
+      return identify(attempt+1)
+    }
+    identify().then(async res=>{
       if(!res.ok)throw Error()
       const {csrf,...identity}=await res.json()
       if(controller.signal.aborted)return

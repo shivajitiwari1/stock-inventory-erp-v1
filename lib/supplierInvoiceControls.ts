@@ -30,7 +30,8 @@ export function invoicePaymentBlockReason(matchOk: boolean, payable: Record<stri
   if (Number(payable.holdFlag) !== 0 || Number(payable.cancelledFlag) !== 0) return 'Payment blocked: linked payable is on hold or cancelled.';
   const net = Number(payable.netPayable);
   const paid = Number(payable.paidAmount);
-  if (!Number.isFinite(net) || !Number.isFinite(paid) || net < 0 || paid < 0 || paid > net) return 'Payment blocked: payable amounts are invalid.';
+  if (paid > net && net >= 0) return `Payment blocked: already paid ${(paid - net).toFixed(2)} more than the bill after supplier credit. Recover it from the supplier.`;
+  if (!Number.isFinite(net) || !Number.isFinite(paid) || net < 0 || paid < 0) return 'Payment blocked: payable amounts are invalid.';
   if (paid >= net) return 'Payment blocked: no outstanding amount. Reconcile the invoice with the payment ledger.';
   return null;
 }

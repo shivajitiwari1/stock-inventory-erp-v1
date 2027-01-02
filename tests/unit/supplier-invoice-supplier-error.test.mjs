@@ -48,6 +48,7 @@ function mount() {
     if (name === '@/components/ProjectContext') return { useProject: () => ({ projects: [], selectedProjectId: '' }) };
     if (name === '@/components/ui/form') return { FormSelect: formSelect, FormDatePicker: () => null, FormInput: () => null, FormSection: () => null, FormFileUpload: () => null };
     if (name === '@/components/DocumentUploader' || name === 'next/link') return { __esModule: true, default: () => null };
+    if (name === '@/lib/prepareUpload') return { MAX_UPLOAD_MB: 4, prepareUpload: async (file) => file };
     return require(name);
   };
   const mod = { exports: {} };

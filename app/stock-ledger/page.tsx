@@ -97,11 +97,11 @@ export default function StockLedgerPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 flex flex-wrap gap-3 items-center">
-        <select value={filters.warehouseId} onChange={(e) => setFilter('warehouseId', e.target.value)} className={input}>
+        <select aria-label="Warehouse" value={filters.warehouseId} onChange={(e) => setFilter('warehouseId', e.target.value)} className={input}>
           <option value="">All warehouses</option>
           {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
-        <select value={filters.bucket} onChange={(e) => setFilter('bucket', e.target.value)} className={input}>
+        <select aria-label="Bucket" value={filters.bucket} onChange={(e) => setFilter('bucket', e.target.value)} className={input}>
           <option value="">All buckets</option>
           {['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'].map((b) => <option key={b} value={b}>{b}</option>)}
         </select>

@@ -1,4 +1,5 @@
 'use client';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import { reportDateInputs } from '@/components/ui/DateInput';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
@@ -568,7 +569,7 @@ export default function SupplierInvoicesPage() {
             className={`${input} w-full pl-9`}
           />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -699,8 +700,11 @@ export default function SupplierInvoicesPage() {
                   </FormSelect>
                   {!editing && <div className="sm:col-span-2 lg:col-span-3">
                     <FormFileUpload label="Invoice Attachment" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={!form.grnId}
-                      helper={form.grnId ? 'PDF or image, max 15 MB. Stored with this invoice.' : 'Link a GRN to attach the invoice document.'}
-                      file={invoiceFile} onFile={setInvoiceFile} />
+                      helper={form.grnId ? `PDF or image, max ${MAX_UPLOAD_MB} MB; larger photos are reduced. Stored with this invoice.` : 'Link a GRN to attach the invoice document.'}
+                      file={invoiceFile} onFile={async (file) => {
+                        try { setInvoiceFile(file ? await prepareUpload(file) : null); }
+                        catch (err) { setInvoiceFile(null); setMessage((err as Error).message); }
+                      }} />
                   </div>}
                 </div>
               </FormSection>

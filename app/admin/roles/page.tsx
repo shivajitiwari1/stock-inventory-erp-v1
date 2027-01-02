@@ -168,7 +168,7 @@ export default function RolesPage() {
       {message && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-300">
           <span>{message}</span>
-          <button onClick={() => setMessage('')} className="shrink-0 opacity-70 hover:opacity-100"><FiX className="h-4 w-4" /></button>
+          <button aria-label="Dismiss message" onClick={() => setMessage('')} className="shrink-0 opacity-70 hover:opacity-100"><FiX className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -293,7 +293,7 @@ export default function RolesPage() {
           <div className="w-full max-w-md space-y-3 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gradient-to-b dark:from-[#142137] dark:to-[#0e192b]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">New Role</h2>
-              <button onClick={() => setShowCreate(false)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"><FiX className="h-5 w-5" /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"><FiX className="h-5 w-5" /></button>
             </div>
             <input placeholder="Role name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
             <input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={input} />

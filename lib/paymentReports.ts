@@ -1,6 +1,7 @@
 import { d1Query } from '@/lib/d1';
 import { outstandingOf, statusOf, agingBucket } from '@/lib/accountsPayable';
 import { toUnits, formatUnits } from '@/lib/gst';
+import { creditsForPeriod, negate } from '@/lib/supplierCredit';
 
 export type PaymentReportType = 'aging' | 'outstanding' | 'upcoming';
 
@@ -134,7 +135,14 @@ export async function buildGstSummary(companyId: string, filters: { asOf?: strin
     labourArgs
   );
 
-  const rows = [...supplierRows, ...contractorRows, ...labourRows].sort((a, b) => String(a.docDate ?? '').localeCompare(String(b.docDate ?? '')) || String(a.docNo).localeCompare(String(b.docNo)));
+  // Returned goods reverse the input GST of the invoice they were billed on.
+  const creditRows: GstDocRow[] = (await creditsForPeriod(d1Query, companyId, { ...filters, from, to })).map((r) => ({
+    docType: 'PURCHASE_RETURN', docNo: r.docNo, docDate: r.docDate, partyName: r.partyName, gstin: r.gstin, supplyType: r.supplyType,
+    taxableAmount: negate(r.credit.taxable), cgstAmount: negate(r.credit.cgst), sgstAmount: negate(r.credit.sgst),
+    utgstAmount: negate(r.credit.utgst), igstAmount: negate(r.credit.igst), totalAmount: negate(r.credit.total),
+  }));
+
+  const rows = [...supplierRows, ...contractorRows, ...labourRows, ...creditRows].sort((a, b) => String(a.docDate ?? '').localeCompare(String(b.docDate ?? '')) || String(a.docNo).localeCompare(String(b.docNo)));
   const totals = rows.reduce((acc, r) => {
     acc.taxable += toUnits(r.taxableAmount ?? 0);
     acc.cgst += toUnits(r.cgstAmount ?? 0);

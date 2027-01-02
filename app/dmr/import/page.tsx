@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 import { FiAlertTriangle, FiCheckCircle, FiDatabase, FiFilePlus, FiRefreshCw, FiUploadCloud, FiX } from 'react-icons/fi';
 import { DMR_COLUMNS, normHeader } from '@/lib/dmrColumns';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at 4.5 MB
 
 interface ClientSheet { name: string; rows: number; headers: string[]; sample: string[][] }
 
@@ -231,7 +231,7 @@ export default function DmrImportPage() {
         </div>
       </div>
 
-      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span className="flex items-center gap-2"><FiAlertTriangle /> {error}</span><button onClick={() => setError('')} className="shrink-0"><FiX /></button></div>}
+      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span className="flex items-center gap-2"><FiAlertTriangle /> {error}</span><button aria-label="Dismiss message" onClick={() => setError('')} className="shrink-0"><FiX /></button></div>}
 
       {busy && <div className="erp-panel"><div className="erp-panel-body text-sm text-gray-500 dark:text-slate-400">Reading workbook…</div></div>}
 

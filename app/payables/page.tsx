@@ -20,6 +20,7 @@ interface Payable {
   netPayable: number | string;
   paidAmount: number | string;
   outstanding?: string;
+  refundDue?: string;
   paymentStatus?: string;
   approvalStatus?: string;
   aging?: string;
@@ -132,7 +133,7 @@ export default function PayablesPage() {
               } finally {
                 setBusy(null);
               }
-            }} disabled={busy === 'reminders'} className="bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 flex items-center gap-2 disabled:opacity-60">
+            }} disabled={busy === 'reminders'} className="bg-amber-700 text-white px-4 py-2 rounded-lg hover:bg-amber-800 flex items-center gap-2 disabled:opacity-60">
               {busy === 'reminders' ? <FiLoader className="w-4 h-4 animate-spin" /> : <FiClock className="w-4 h-4" />} Send Due Reminders
             </button>
             <button onClick={() => setShowNew(true)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2">
@@ -145,7 +146,7 @@ export default function PayablesPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0"><FiX className="w-4 h-4" /></button>
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0"><FiX className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -163,7 +164,7 @@ export default function PayablesPage() {
           <FiSearch className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
           <input type="text" placeholder="Search by party, bill no or project..." value={search} onChange={e => setSearch(e.target.value)} className={`${inputCls} pl-10`} />
         </div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${inputCls} sm:w-56`}>
+        <select aria-label="Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${inputCls} sm:w-56`}>
           <option value="">All payment statuses</option>
           {['UNPAID', 'PARTIALLY_PAID', 'OVERDUE', 'PAID', 'ON_HOLD', 'CANCELLED'].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}
         </select>
@@ -192,7 +193,7 @@ export default function PayablesPage() {
                   <td className="px-4 py-3 text-gray-500">{r.dueDate || '—'}{r.aging && r.aging !== 'CURRENT' ? <span className="ml-1 text-xs text-red-500">({r.aging})</span> : null}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{money(r.netPayable)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-green-700">{money(r.paidAmount)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums font-semibold">{money(r.outstanding)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-semibold">{money(r.outstanding)}{Number(r.refundDue) > 0 && <div className="text-xs font-medium text-amber-700 dark:text-amber-400">Supplier owes {money(r.refundDue)}</div>}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${STATUS_STYLES[r.paymentStatus || 'UNPAID']}`}>{String(r.paymentStatus).replaceAll('_', ' ')}</span></td>
                   <td className="px-4 py-3">
                     {r.paymentStatus === 'PAID' ? <span className="text-xs text-green-600">Settled</span> :
@@ -239,7 +240,7 @@ export default function PayablesPage() {
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Payment history — {historyTarget.partyName}</h2>
-              <button onClick={() => setHistoryTarget(null)} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setHistoryTarget(null)} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
             </div>
             {payments.length === 0 ? <p className="text-sm text-gray-400 py-6 text-center">No payments recorded.</p> : (
               <table className="w-full text-sm">
@@ -290,7 +291,7 @@ function NewBillModal({ lookups, onClose, onSaved, onError }: {
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">New Bill</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
         </div>
         {error && <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
         <form onSubmit={submit} className="space-y-3">
@@ -363,7 +364,7 @@ function PaymentModal({ payable, onClose, onSaved, onError }: { payable: Payable
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Record payment</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
         </div>
         <p className="text-sm text-gray-500 mb-3">{payable.partyName} · outstanding {money(payable.outstanding)}</p>
         {error && <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}

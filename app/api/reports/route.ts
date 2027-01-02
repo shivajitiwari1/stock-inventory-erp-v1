@@ -151,11 +151,19 @@ function generateMovementReport(movements: any[], warehouseId?: string | null) {
     totalTransfers: 0,
   };
 
+  // Movement types are the stock engine's source types; the first name in each
+  // list is the legacy one. Reservations only move stock between buckets.
+  const kinds: [keyof typeof summary, string[]][] = [
+    ['totalIn', ['STOCK_IN', 'OPENING', 'GRN', 'MRTN']],
+    ['totalOut', ['STOCK_OUT', 'MIS', 'PURCHASE_RETURN', 'GRN-REV', 'RESERVATION_FULFILL']],
+    ['totalAdjustments', ['ADJUSTMENT', 'COUNT', 'SCRAP']],
+    ['totalTransfers', ['TRANSFER', 'STN-OUT']],
+  ];
   items.forEach((mov: any) => {
-    if (mov.type === 'STOCK_IN') summary.totalIn += mov.quantity;
-    else if (mov.type === 'STOCK_OUT') summary.totalOut += mov.quantity;
-    else if (mov.type === 'ADJUSTMENT') summary.totalAdjustments += Math.abs(mov.quantity);
-    else if (mov.type === 'TRANSFER') summary.totalTransfers += mov.quantity;
+    // Scrap writes a line for each bucket; count the quantity once.
+    if (mov.type === 'SCRAP' && mov.reason !== 'AVAILABLE') return;
+    const kind = kinds.find(([, types]) => types.includes(mov.type));
+    if (kind) summary[kind[0]] += Math.abs(Number(mov.quantity));
   });
 
   return {

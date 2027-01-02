@@ -1,42 +1,20 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import React from 'react';
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { FiPackage, FiTrendingUp, FiAlertTriangle, FiClock, FiCheckCircle, FiFileText } from 'react-icons/fi';
+import type { DashboardData } from '@/lib/dashboard';
+import { useAuth } from './AuthContext';
+import NavigationLink from './NavigationLink';
 import { useTheme } from './ThemeContext';
 
-export interface DashboardStats {
-  totalStock: number;
-  availableStock: number;
-  lowStockCount: number;
-  outOfStockCount: number;
-  totalTrackedItems: number;
-  healthyItems: number;
-  lastUpdated: string;
-}
-
-export interface DashboardErpStats {
-  pendingApprovals: number;
-  openPurchaseOrders: number;
-  totalPurchaseOrders: number;
-  postedGrns: number;
-  totalGrns: number;
-  openMreqs: number;
-  totalPrs: number;
-  invoiceApprovedTotal: number;
-  pendingInvoices: number;
-  openCounts: number;
-  dmr: { lines: number; mrns: number; billTotal: number };
-}
-
-export interface DashboardData {
-  stats: DashboardStats;
-  erp?: DashboardErpStats;
-  stockTrend: any[];
-  warehouseDistribution: any[];
-  recentMovements: any[];
-  products: any[];
-}
+const SHORT_TYPES = new Set(['GRN', 'MRN', 'DMR']);
+/** STOCK_ISSUE -> Stock issue */
+const movementLabel = (type: string) => {
+  if (SHORT_TYPES.has(type)) return type;
+  const words = type.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
   const { theme } = useTheme();
@@ -57,25 +35,31 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
     fontSize: '13px',
   };
   const tooltipLabelStyle = { color: '#1d4ed8', fontWeight: 700, marginBottom: 4 };
-  const { products } = data;
+  const { canView } = useAuth();
+  const stockLinks = canView('inventory');
+  const number = (value: number) => value.toLocaleString('en-IN');
 
-  const StatCard = ({ icon: Icon, label, value, color, bgColor }: any) => (
-    <div className={`relative overflow-hidden rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-0.5 ring-1 ring-white/10 ${bgColor}`}>
-      <div className="absolute top-0 right-0 w-24 h-24 bg-white/10 rounded-full -mr-10 -mt-10"></div>
-      <div className="relative p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-white/85 text-xs sm:text-sm font-semibold uppercase tracking-wider">{label}</p>
-            <p className="text-3xl font-bold text-white mt-2 truncate">{value}</p>
-          </div>
-          <div className="p-3 rounded-xl bg-white/15 ring-1 ring-white/25 shadow-lg shrink-0">
+  const StatCard = ({ icon: Icon, label, value, hint, href, bgColor }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number; hint: string; href: string; bgColor: string }) => {
+    const className = `relative block overflow-hidden rounded-2xl shadow-lg ring-1 ring-white/10 ${bgColor}`;
+    const body = (
+      <>
+        <span aria-hidden="true" className="absolute top-0 right-0 w-24 h-24 bg-white/10 rounded-full -mr-10 -mt-10" />
+        <span className="relative p-6 flex items-center justify-between gap-3">
+          <span className="flex-1 min-w-0">
+            <span className="block text-white/90 text-xs sm:text-sm font-semibold uppercase tracking-wider">{label}</span>
+            <span className="block text-3xl font-bold text-white mt-2 truncate">{number(value)}</span>
+            <span className="block text-xs text-white/90 mt-1">{hint}</span>
+          </span>
+          <span className="p-3 rounded-xl bg-white/15 ring-1 ring-white/25 shadow-lg shrink-0">
             <Icon className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
-          </div>
-        </div>
-        <div className={`absolute bottom-0 left-0 h-1 bg-gradient-to-r ${color} w-full`}></div>
-      </div>
-    </div>
-  );
+          </span>
+        </span>
+      </>
+    );
+    return stockLinks
+      ? <NavigationLink href={href} className={`${className} transition-all duration-300 hover:shadow-2xl hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500`}>{body}</NavigationLink>
+      : <div className={className}>{body}</div>;
+  };
 
   const MetricCard = ({ icon: Icon, label, value, tone, hint }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; tone: 'violet' | 'indigo' | 'teal' | 'amber'; hint?: string }) => {
     const tones = {
@@ -99,33 +83,38 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
   return (
     <div className="space-y-8">
       {/* Main Statistics Cards */}
+      <p className="!mb-3 text-xs text-gray-500 dark:text-slate-400">Figures cover the whole company, across all projects.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           icon={FiPackage}
           label="Total Stock Quantity"
           value={data.stats.totalStock}
-          color="from-blue-500 to-blue-600"
+          hint={`Across ${number(data.stats.totalTrackedItems)} product${data.stats.totalTrackedItems === 1 ? "" : "s"}`}
+          href="/inventory"
           bgColor="bg-gradient-to-br from-blue-600 to-blue-700"
         />
         <StatCard
           icon={FiTrendingUp}
           label="Available Stock"
           value={data.stats.availableStock}
-          color="from-green-500 to-green-600"
+          hint={'Not reserved or damaged'}
+          href="/inventory?status=available"
           bgColor="bg-gradient-to-br from-green-600 to-green-700"
         />
         <StatCard
           icon={FiAlertTriangle}
           label="Low Stock Alert"
           value={data.stats.lowStockCount}
-          color="from-amber-500 to-orange-600"
+          hint={'Products at or below minimum'}
+          href="/inventory?status=all-low"
           bgColor="bg-gradient-to-br from-amber-500 to-orange-600"
         />
         <StatCard
           icon={FiClock}
           label="Out of Stock Items"
           value={data.stats.outOfStockCount}
-          color="from-red-500 to-red-600"
+          hint={`Of ${number(data.stats.totalTrackedItems)} product${data.stats.totalTrackedItems === 1 ? "" : "s"}`}
+          href="/inventory?status=all-out"
           bgColor="bg-gradient-to-br from-red-600 to-red-700"
         />
       </div>
@@ -164,11 +153,13 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
           <div className="bg-white dark:bg-slate-800/90 rounded-2xl shadow-lg p-4 border border-gray-100 dark:border-slate-700/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="font-semibold text-gray-700 dark:text-slate-200">Document pipeline</span>
             <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED/APPROVED MREQs (excludes DRAFT)">MREQ open: <b>{data.erp.openMreqs}</b></span>
-            <span className="text-gray-600 dark:text-slate-300" title="Total PR records (all statuses)">Purchase requisitions: <b>{data.erp.totalPrs}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED/APPROVED requisitions">PR open: <b>{data.erp.openPrs}</b></span>
+            <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED RFQs">RFQs awaiting approval: <b>{data.erp.pendingRfqs}</b></span>
             <span className="text-gray-600 dark:text-slate-300" title="Counts SUBMITTED invoices (excludes DRAFT)">Pending invoices: <b>{data.erp.pendingInvoices}</b></span>
             <span className="text-gray-600 dark:text-slate-300" title="Counts COUNTING/SUBMITTED stock counts (excludes DRAFT)">Open stock counts: <b>{data.erp.openCounts}</b></span>
             <span className="ml-auto text-xs text-gray-500 dark:text-slate-400 border border-dashed border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1">
-              Historical DMR: {data.erp.dmr.lines.toLocaleString('en-IN')} lines · {data.erp.dmr.mrns.toLocaleString('en-IN')} MRNs · ₹{data.erp.dmr.billTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })} recorded (not live stock)
+              DMR register: {number(data.erp.dmr.entries)} entries · ₹{data.erp.dmr.entryTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              {data.erp.dmr.lines > 0 && <> · Imported history: {number(data.erp.dmr.lines)} lines · {number(data.erp.dmr.mrns)} MRNs · ₹{data.erp.dmr.billTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</>}
             </span>
           </div>
         </>
@@ -179,28 +170,19 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
         {/* Stock Trend Chart */}
         <div className="bg-white dark:bg-slate-800/90 rounded-2xl shadow-lg p-4 sm:p-6 border border-gray-100 dark:border-slate-700/80 min-w-0">
           <div className="flex items-center justify-between mb-4 sm:mb-6">
-            <h3 className="text-lg sm:text-xl font-bold text-gray-800 dark:text-slate-100">Recently Updated Stock Rows</h3>
+            <h3 className="text-lg sm:text-xl font-bold text-gray-800 dark:text-slate-100">Recently Updated Stock</h3>
             <div className="p-2 bg-blue-100 rounded-lg dark:bg-indigo-100">
               <FiTrendingUp className="w-5 h-5 text-blue-600" />
             </div>
           </div>
           <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={data.stockTrend} margin={{ top: 5, right: 16, left: 8, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-              <XAxis dataKey="date" stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} interval="preserveStartEnd" minTickGap={24} />
-              <YAxis stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} width={52} />
-              <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
-              <Legend wrapperStyle={{ color: chartAxisColor, fontSize: '12px' }} />
-              <Line
-                type="monotone"
-                dataKey="quantity"
-                stroke="#3b82f6"
-                strokeWidth={3}
-                dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
-                activeDot={{ r: 6, stroke: '#3b82f6', strokeWidth: 2, fill: isDark ? '#1e293b' : '#ffffff' }}
-                name="Available Quantity"
-              />
-            </LineChart>
+            <BarChart data={data.stockTrend} margin={{ top: 5, right: 16, left: 8, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} />
+              <XAxis dataKey="product" stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} tickFormatter={(name: string) => name.length > 14 ? name.slice(0, 13) + '…' : name} minTickGap={8} />
+              <YAxis stroke={chartAxisColor} fontSize={11} tick={{ fill: chartAxisColor }} width={52} allowDecimals={false} />
+              <Tooltip cursor={false} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} labelFormatter={(name, rows) => { const row = rows?.[0]?.payload; return row ? `${name} · ${row.warehouse} · ${row.date}` : name; }} />
+              <Bar dataKey="quantity" name="Available Quantity" fill={COLORS[0]} radius={[6, 6, 0, 0]} maxBarSize={44} />
+            </BarChart>
           </ResponsiveContainer>
         </div>
 
@@ -237,7 +219,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
         <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/40 dark:to-blue-900/20 rounded-2xl p-6 border border-blue-200 dark:border-blue-800/50 shadow-lg shadow-blue-200/40 dark:shadow-black/20">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-3xl font-bold text-blue-600 dark:text-blue-300">{data.stats.totalStock}</div>
+              <div className="text-3xl font-bold text-blue-600 dark:text-blue-300">{number(data.stats.totalStock)}</div>
               <div className="text-sm text-blue-600 dark:text-blue-300/90 font-medium">Total Stock Quantity</div>
             </div>
             <div className="p-3 bg-blue-200 dark:bg-blue-500/20 rounded-xl">
@@ -252,7 +234,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
                 {data.stats.totalTrackedItems > 0 ? ((data.stats.healthyItems / data.stats.totalTrackedItems) * 100).toFixed(1) : '0.0'}%
               </div>
               <div className="text-sm text-green-600 dark:text-emerald-300/90 font-medium">Stock Availability Rate</div>
-              <div className="text-[11px] text-green-700/80 dark:text-emerald-200/70 mt-1">{data.stats.healthyItems} of {data.stats.totalTrackedItems} tracked items healthy</div>
+              <div className="text-[11px] text-green-700/80 dark:text-emerald-200/70 mt-1">{number(data.stats.healthyItems)} of {number(data.stats.totalTrackedItems)} products above minimum</div>
             </div>
             <div className="p-3 bg-green-200 dark:bg-emerald-500/20 rounded-xl">
               <FiTrendingUp className="w-6 h-6 text-green-700 dark:text-emerald-300" />
@@ -262,7 +244,7 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
         <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-amber-950/40 dark:to-amber-900/20 rounded-2xl p-6 border border-yellow-200 dark:border-amber-800/50 shadow-lg shadow-yellow-200/40 dark:shadow-black/20">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-3xl font-bold text-yellow-600 dark:text-amber-300">{data.stats.lowStockCount + data.stats.outOfStockCount}</div>
+              <div className="text-3xl font-bold text-yellow-600 dark:text-amber-300">{number(data.stats.lowStockCount + data.stats.outOfStockCount)}</div>
               <div className="text-sm text-yellow-600 dark:text-amber-300/90 font-medium">Items Needing Attention</div>
             </div>
             <div className="p-3 bg-yellow-200 dark:bg-amber-500/20 rounded-xl">
@@ -296,20 +278,8 @@ const Dashboard: React.FC<{ data: DashboardData }> = ({ data }) => {
                 <tr key={movement.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/40 transition-colors duration-200">
                   <td className="px-3 sm:px-6 py-3 text-sm font-medium text-gray-900 dark:text-slate-100">{movement.productName}</td>
                   <td className="px-3 sm:px-6 py-3 text-sm">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
-                      movement.type === 'STOCK_IN'
-                        ? 'bg-green-100 text-green-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : movement.type === 'ADJUSTMENT'
-                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                        : movement.type === 'TRANSFER'
-                        ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
-                        : 'bg-red-100 text-red-700 dark:bg-rose-500/15 dark:text-rose-300'
-                    }`}>
-                      {movement.type === 'STOCK_IN' ? 'Stock In'
-                        : movement.type === 'STOCK_OUT' ? 'Stock Out'
-                        : movement.type === 'ADJUSTMENT' ? 'Adj.'
-                        : movement.type === 'TRANSFER' ? 'Transfer'
-                        : movement.type}
+                    <span className="px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                      {movementLabel(String(movement.type))}
                     </span>
                   </td>
                   <td className="px-3 sm:px-6 py-3 text-sm text-gray-900 dark:text-slate-100 font-medium">{movement.quantity}</td>

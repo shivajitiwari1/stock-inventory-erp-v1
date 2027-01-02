@@ -93,7 +93,7 @@ export default function CostReportPage({ type, title, subtitle, columns, totalCo
           {subtitle && <p className="text-sm text-gray-500 dark:text-slate-400">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={input}>
+          <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={input}>
             <option value="">All projects</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

@@ -141,19 +141,19 @@ export default function DmrReconciliationPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 flex flex-wrap items-center gap-3">
-        <select value={severity} onChange={onFilterChange(setSeverity)}
+        <select aria-label="Severity" value={severity} onChange={onFilterChange(setSeverity)}
           className="px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
           <option value="">All severities</option>
           <option value="ERROR">Error</option>
           <option value="WARNING">Warning</option>
           <option value="INFO">Info</option>
         </select>
-        <select value={code} onChange={onFilterChange(setCode)}
+        <select aria-label="Code" value={code} onChange={onFilterChange(setCode)}
           className="px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
           <option value="">All codes</option>
           {summary.map((s) => <option key={s.code} value={s.code}>{s.code}</option>)}
         </select>
-        <select value={resolvedFilter} onChange={onFilterChange(setResolvedFilter)}
+        <select aria-label="Resolved" value={resolvedFilter} onChange={onFilterChange(setResolvedFilter)}
           className="px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
           <option value="0">Open</option>
           <option value="1">Resolved</option>
@@ -230,7 +230,7 @@ export default function DmrReconciliationPage() {
         <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
           <span>Page {page} of {pages}</span>
           <div className="flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}
+            <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}
               className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700">
               <FiChevronLeft className="w-4 h-4" />
             </button>

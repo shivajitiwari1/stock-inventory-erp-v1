@@ -77,7 +77,8 @@ try {
     adjustmentType: 'ADJUSTMENT', reason: 'QA seed',
     items: [{ productId, warehouseId: 'wh_main', bucket: 'AVAILABLE', qtyDelta: 10 }],
   });
-  check('Seed +10 available', seed.status === 201, seed);
+  const seedOk = await checker('POST', `/api/approvals/${seed.data?.approvalId}`, { decision: 'APPROVED' });
+  check('Seed +10 available', seed.status === 201 && seedOk.status === 200, seedOk);
 
   // ── Reservation ──
   const rsv = await maker('POST', '/api/reservations', {

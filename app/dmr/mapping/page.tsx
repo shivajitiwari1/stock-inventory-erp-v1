@@ -103,7 +103,7 @@ export default function DmrMappingPage() {
           <FiSearch />
           <input value={vendor} onChange={e => { setVendor(e.target.value); setPage(1); }} placeholder="Filter by supplier..." />
         </div>
-        <select value={status} onChange={e => setStatus(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100">
+        <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm dark:border-white/10 dark:bg-[#0c1627] dark:text-slate-100">
           <option value="">All statuses</option>
           <option value="mapped">Mapped</option>
           <option value="unmatched">Unmatched</option>

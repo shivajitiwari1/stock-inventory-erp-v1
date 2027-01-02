@@ -47,8 +47,8 @@ async function runPOST(request: NextRequest) {
     const transferType = ['INTERNAL', 'CENTRAL_TO_PROJECT', 'PROJECT_TO_CENTRAL', 'PROJECT_TO_PROJECT'].includes(String(body.transferType))
       ? String(body.transferType) : 'INTERNAL';
 
-    if (!Number.isFinite(qty) || qty <= 0) {
-      return NextResponse.json({ error: 'quantity must be positive' }, { status: 400 });
+    if (!Number.isInteger(qty) || qty <= 0 || qty > 2147483647) {
+      return NextResponse.json({ error: 'Transfer quantity must be a positive whole number.' }, { status: 400 });
     }
     if (!body.fromWarehouseId || !body.toWarehouseId) {
       return NextResponse.json({ error: 'fromWarehouseId and toWarehouseId are required' }, { status: 400 });

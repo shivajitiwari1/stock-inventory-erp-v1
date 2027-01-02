@@ -29,7 +29,6 @@ const ICONS: Record<IconKey, IconType> = {
 
 export const Sidebar: React.FC = () => {
   const [menuSearch, setMenuSearch] = useState('');
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [cpCurrentPassword, setCpCurrentPassword] = useState('');
   const [cpNewPassword, setCpNewPassword] = useState('');
@@ -41,6 +40,7 @@ export const Sidebar: React.FC = () => {
   const params = useSearchParams();
   const pathname = base + (base === '/admin/masters' ? '?entity=' + (params.get('entity') || 'categories') : base === '/company-settings' && params.get('tab') && params.get('tab') !== 'company' ? '?tab=' + params.get('tab') : '');
   const isActive = (path: string, item: MenuItemDef) => path === item.href;
+  const [openGroup, setOpenGroup] = useState<string | null>(() => TENANT_MENU.find((g) => g.items.some((it) => isActive(pathname, it)))?.key ?? null);
   const { user, logout, canView } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { isOpen, isMobile, toggle, close } = useSidebar();
@@ -242,7 +242,7 @@ export const Sidebar: React.FC = () => {
                   <p className="text-xs text-gray-500 dark:text-slate-400">Use at least 10 characters.</p>
                 </div>
               </div>
-              <button onClick={() => setShowChangePassword(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setShowChangePassword(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"><FiX className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleChangePassword} className="space-y-3.5">
               <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Current Password</label><PasswordInput value={cpCurrentPassword} onChange={e => setCpCurrentPassword(e.target.value)} required autoComplete="current-password" className={inputCls} /></div>

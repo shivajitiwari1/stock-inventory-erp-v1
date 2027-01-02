@@ -7,6 +7,7 @@
  * master price or an unrelated document.
  */
 import { unresolvedInvoiceTax } from './supplierInvoiceControls';
+import { creditLinesForGrn } from './supplierCredit';
 
 export interface Queryable {
   query: (sql: string, params?: unknown[]) => Promise<[unknown, unknown]>;
@@ -156,6 +157,15 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
     for (const o of otherLines) invoicedElsewhere.set(o.productId, Number(o.invoiced));
   }
 
+  // Units credited by a purchase return are no longer billed on their invoice.
+  const creditedHere = new Map<string, number>();
+  if (grn && [...grnByProduct.values()].some((line) => line.returned > 0)) {
+    for (const line of await creditLinesForGrn(db, companyId, grn.id)) {
+      const target = line.invoiceId === invoiceId ? creditedHere : invoicedElsewhere;
+      target.set(line.productId, (target.get(line.productId) ?? 0) + (target === creditedHere ? line.quantity : -line.quantity));
+    }
+  }
+
   const priceVarianceApproved = Boolean((await q<{ id: string }>(db,
     `SELECT id FROM approval_requests
      WHERE companyId = ? AND docType = 'SI_VARIANCE' AND docId = ? AND status = 'APPROVED' LIMIT 1`,
@@ -186,7 +196,7 @@ export async function computeInvoiceMatch(db: Queryable, companyId: string, invo
     const poTaxPercent = poApproved && poLine ? Number(poLine.tax.toFixed(4)) : null;
 
     if (grn && !grnLine) flags.push('PRODUCT_NOT_IN_GRN');
-    if (remainingBillableQty !== null && (invoiceQtyByProduct.get(item.productId) ?? 0) > remainingBillableQty + 1e-9) flags.push('QTY_OVER_GRN');
+    if (remainingBillableQty !== null && (invoiceQtyByProduct.get(item.productId) ?? 0) - (creditedHere.get(item.productId) ?? 0) > remainingBillableQty + 1e-9) flags.push('QTY_OVER_GRN');
     if (!po) flags.push('NO_PO');
     else if (!poApproved) flags.push('PO_NOT_APPROVED');
     else if (linePoRate === null) flags.push('NO_PO_RATE');

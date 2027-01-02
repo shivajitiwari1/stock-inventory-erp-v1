@@ -7,6 +7,7 @@ import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 import { decideApproval } from '@/services/approvalService';
 import { computeInvoiceMatch } from '@/lib/supplierInvoiceMatch';
 import { finalizeSupplierInvoiceApproval } from '@/lib/supplierInvoiceApproval';
+import { settleAdjustment } from '@/services/adjustmentService';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -31,14 +32,17 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query<RowDataPacket[]>(
-        'SELECT id, docType, docId FROM approval_requests WHERE id = ? AND companyId = ? FOR UPDATE',
+        'SELECT id, docType, docId, snapshotJson FROM approval_requests WHERE id = ? AND companyId = ? FOR UPDATE',
         [id, user.companyId]
       );
       const approval = rows[0];
       if (!approval) throw Object.assign(new Error('Not found'), { status: 404 });
 
-      const moduleKey=({MREQ:'mreq',PR:'pr',PO:'po',RFQ:'rfq',COUNT:'counts',GRN:'grn',SI:'po'} as Record<string,string>)[approval.docType];
+      const moduleKey=({MREQ:'mreq',PR:'pr',PO:'po',RFQ:'rfq',COUNT:'counts',ADJ:'adjustments',GRN:'grn',SI:'po'} as Record<string,string>)[approval.docType];
       if(!moduleKey||!tenantContext().modules.includes(moduleKey))throw Object.assign(Error('Module unavailable'),{status:403})
+
+      // Approving an adjustment moves stock, so it also needs stock authority.
+      if (approval.docType === 'ADJ') requirePermission(user, 'stock-management', 'approve');
 
       // Supplier invoices must pass the 3-way match before a normal approval.
       let invoiceForApproval: RowDataPacket | undefined;
@@ -74,6 +78,8 @@ async function runPOST(request: NextRequest, context: RouteContext) {
       const target = DOC_TARGETS[approval.docType];
       if (approval.docType === 'SI' && outcome.status === 'APPROVED' && invoiceForApproval && invoiceMatch) {
         await finalizeSupplierInvoiceApproval(conn, user.companyId, invoiceForApproval, user, invoiceMatch);
+      } else if (approval.docType === 'ADJ' && (outcome.status === 'APPROVED' || outcome.status === 'REJECTED')) {
+        await settleAdjustment(conn, { companyId: user.companyId, adjustmentId: approval.docId, outcome: outcome.status, actor: user, snapshot: approval.snapshotJson });
       } else if (target && (outcome.status === 'APPROVED' || outcome.status === 'REJECTED')) {
         const newStatus = outcome.status === 'APPROVED' ? target.approved : target.rejected;
         if (outcome.status === 'APPROVED') {
@@ -94,6 +100,8 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status) return NextResponse.json({ error: (err as Error).message }, { status });
     return handleApiError(err);
   }
 }

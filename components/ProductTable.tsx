@@ -95,7 +95,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEdit, onDelete }) 
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        <select
+        <select aria-label="Filter category"
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
           className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -131,13 +131,13 @@ export const ProductTable: React.FC<ProductTableProps> = ({ onEdit, onDelete }) 
                 <td className="px-6 py-4 text-sm text-gray-600">{product.minQuantity}</td>
                 <td className="px-6 py-4 text-sm">
                   <div className="flex gap-2">
-                    <button
+                    <button aria-label="Edit"
                       onClick={() => onEdit?.(product)}
                       className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
                     >
                       <FiEdit2 className="w-4 h-4" />
                     </button>
-                    <button
+                    <button aria-label="Delete"
                       onClick={() => handleDelete(product.id)}
                       className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
                     >

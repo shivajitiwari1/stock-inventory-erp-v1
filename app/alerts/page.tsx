@@ -41,7 +41,7 @@ function MinQtyEdit({ item, onUpdated }: { item: AlertItem; onUpdated: (productI
     return (
       <div className="flex items-center justify-end gap-1">
         <span>{item.minQuantity}</span>
-        <button onClick={() => { setEditing(true); setTimeout(() => inputRef.current?.focus(), 50); }}
+        <button aria-label="Edit" onClick={() => { setEditing(true); setTimeout(() => inputRef.current?.focus(), 50); }}
           className="text-gray-400 hover:text-blue-600 ml-1">
           <FiEdit2 className="w-3 h-3" />
         </button>
@@ -58,7 +58,7 @@ function MinQtyEdit({ item, onUpdated }: { item: AlertItem; onUpdated: (productI
       <button onClick={save} disabled={saving} className="text-green-600 hover:text-green-800 disabled:opacity-40">
         <FiCheck className="w-3.5 h-3.5" />
       </button>
-      <button onClick={() => { setEditing(false); setValue(item.minQuantity.toString()); }} className="text-gray-400 hover:text-red-600">
+      <button aria-label="Close" onClick={() => { setEditing(false); setValue(item.minQuantity.toString()); }} className="text-gray-400 hover:text-red-600">
         <FiX className="w-3.5 h-3.5" />
       </button>
     </div>

@@ -1,4 +1,5 @@
 'use client';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -133,19 +134,20 @@ export default function OcrPage() {
   };
 
   const upload = async (files: FileList | File[] | null) => {
-    const file = files?.[0];
-    if (!file) return;
+    const picked = files?.[0];
+    if (!picked) return;
     setUploading(true); setMessage('');
     try {
+      const file = await prepareUpload(picked);
       const fd = new FormData();
       fd.append('file', file);
       fd.append('docType', docType);
       const res = await fetch('/api/ocr/documents', { method: 'POST', body: fd });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) { setMessage(data.error ?? 'Upload failed'); return; }
-      setMessage(`${file.name} queued for OCR - the local worker will process it.`);
+      setMessage(`${file.name} uploaded. Reading it now; the result appears here in about a minute.`);
       load();
-    } finally { setUploading(false); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Upload failed'); } finally { setUploading(false); }
   };
 
   const openDetail = async (id: string) => {
@@ -293,7 +295,7 @@ export default function OcrPage() {
                     <FiRefreshCw className={processing ? 'animate-spin' : ''} /> {detail.status === 'FAILED' ? 'Retry OCR' : 'Process now'}
                   </button>
                 )}
-                <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+                <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
               </div>
             </div>
 
@@ -370,7 +372,7 @@ export default function OcrPage() {
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value === '' ? null : Number(e.target.value) } : x))} className={`${input} py-1`} />
                             <input type="number" step="any" value={l.amount ?? ''} placeholder="Amount"
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, amount: e.target.value === '' ? null : Number(e.target.value) } : x))} className={`${input} py-1`} />
-                            <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1 text-gray-400 hover:text-red-500"><FiX /></button>
+                            <button aria-label="Remove line" onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1 text-gray-400 hover:text-red-500"><FiX /></button>
                           </div>
                         ))}
                       </div>

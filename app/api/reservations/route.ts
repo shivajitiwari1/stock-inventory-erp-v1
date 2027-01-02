@@ -44,6 +44,18 @@ async function runPOST(request: NextRequest) {
     requirePermission(user, 'stock-issues', 'add');
 
     const body = await request.json();
+    // Store UTC wall time, as used by the rest of the tenant database.
+    // Accept both existing date-only callers and the reservation date/time picker.
+    let expiresAt: string | null = null;
+    if (body.expiresAt != null && body.expiresAt !== '') {
+      const value = body.expiresAt;
+      const date = typeof value === 'string' && asDateString(value.slice(0, 10));
+      if (!date || !/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?Z?)?$/.test(value)
+        || date.startsWith('0000') || new Date(date).toISOString().slice(0, 10) !== date) {
+        return NextResponse.json({ error: 'Enter a valid expiry date and time.' }, { status: 400 });
+      }
+      expiresAt = value.replace('T', ' ').replace(/Z$/, '');
+    }
     const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
     if (!rawItems.length || rawItems.length > 50) {
       return NextResponse.json({ error: 'Provide 1-50 line items' }, { status: 400 });
@@ -58,6 +70,9 @@ async function runPOST(request: NextRequest) {
       const quantity = asPositiveNumber(r.quantity);
       if (!productId || !warehouseId || !quantity) {
         return NextResponse.json({ error: 'Each item needs productId, warehouseId and positive quantity' }, { status: 400 });
+      }
+      if (!Number.isInteger(quantity) || quantity > 2147483647) {
+        return NextResponse.json({ error: 'Reserve a whole number of units per line.' }, { status: 400 });
       }
       lines.push({ productId, warehouseId, quantity, binId: asId(r.binId) });
     }
@@ -85,7 +100,7 @@ async function runPOST(request: NextRequest) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
          [reservationId, user.companyId, docNo, asString(body.referenceType, 30), asId(body.referenceId),
           asString(body.referenceNo, 100), asString(body.projectSite, 100),
-          body.expiresAt ? asDateString(body.expiresAt) : null,
+          expiresAt,
           asString(body.remarks, 500), user.id, user.name]
       );
 

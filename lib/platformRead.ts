@@ -2,6 +2,12 @@ import {audit,query,check,poolCount} from './controlDb'
 import {entitlements,activeSQL} from './session'
 import {dependencies,core,submoduleGroups} from './modules'
 import {refresh} from './metrics'
+import {registrationProjectName} from './registrationMeta'
+
+type RegistrationRow={companyName:string;notes?:unknown;[key:string]:unknown}
+function registrationRow({notes,companyName,...rest}:RegistrationRow){
+ return {companyName,projectName:registrationProjectName(notes,companyName),...rest}
+}
 
 
 const registry=" from companies c join registry r on r.companyId=c.id left join subscriptions s on s.companyId=c.id and s.status not in ('REPLACED','CANCELLED') "
@@ -77,7 +83,7 @@ export async function platformRead(page:string,id:string,tab:string,params:URLSe
    revenueTrend(),
    query('select id,name,code,status,createdAt from companies order by createdAt desc limit 5'),
    query('select c.id,c.name,s.plan,s.expiresAt'+registry+'where '+activeSQL+' and s.expiresAt is not null order by s.expiresAt limit 5'),
-   query("select companyName,planKey,createdAt from registrations where status='PENDING' order by createdAt limit 5"),
+   query<RegistrationRow>("select companyName,notes,planKey,createdAt from registrations where status='PENDING' order by createdAt limit 5").then(rows=>rows.map(registrationRow)),
    query('select subject,status,updatedAt from support_tickets order by updatedAt desc limit 5'),
    query("select c.name,r.measured,json_value(r.metrics,'$.storageBytes') storageBytes,json_value(r.metrics,'$.ocrPages') ocrPages,json_value(r.metrics,'$.queuedOCR') queuedOCR from registry r join companies c on c.id=r.companyId limit 20"),
   ])
@@ -103,7 +109,7 @@ export async function platformRead(page:string,id:string,tab:string,params:URLSe
   })
   return {rows}
  }
- if(page==='registrations')return {rows:await query('select id,companyName,companyCode,adminName,email,industry,mobile,planKey,status,consentAt,reviewedAt,createdAt from registrations order by createdAt desc limit 20 offset ?',[offset])}
+ if(page==='registrations')return {rows:(await query<RegistrationRow>('select id,companyName,notes,companyCode,adminName,email,industry,mobile,planKey,status,consentAt,reviewedAt,createdAt from registrations order by createdAt desc limit 20 offset ?',[offset])).map(({notes,companyName,...rest})=>({...rest,companyName,projectName:registrationProjectName(notes,companyName)}))}
  if(page==='plans')return {rows:await query(plans)}
  if(page==='billing'){
   const rawFrom=params.get('from')||''

@@ -60,7 +60,7 @@ async function runGET(request: NextRequest) {
 
     // Committed: live PO line value.
     const cParams: unknown[] = [user.companyId];
-    let cWhere = `WHERE po.companyId = ? AND po.status NOT IN ('DRAFT','CANCELLED','REJECTED','CLOSED')`;
+    let cWhere = `WHERE po.companyId = ? AND po.status NOT IN ('DRAFT','SUBMITTED','CANCELLED','REJECTED','CLOSED')`;
     if (projectId) { cWhere += ' AND po.projectId = ?'; cParams.push(projectId); }
     const committed = await d1Query(
       `SELECT COALESCE(po.projectId, 'UNCLASSIFIED') AS projectId,

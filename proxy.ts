@@ -18,6 +18,7 @@ const tenantAliases:Record<string,string>={
  '/materialissues':'/stock-issues',
  '/stockissue':'/stock-issues',
  '/stockissues':'/stock-issues',
+ '/upload-receipt':'/grn',
  '/goodsreceipt':'/grn',
  '/goodsreceiptnote':'/grn',
 }

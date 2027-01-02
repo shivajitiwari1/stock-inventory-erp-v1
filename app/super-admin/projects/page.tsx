@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FiAlertTriangle, FiCheckCircle, FiRefreshCw, FiX } from 'react-icons/fi';
+import Link from 'next/link';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiRefreshCw, FiX } from 'react-icons/fi';
 
 interface Company { id: string; name: string; code: string; status: string }
 interface Req {
@@ -88,9 +89,12 @@ export default function SuperAdminProjectsPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
+            <Link href="/super-admin/dashboard" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-500 hover:text-blue-600">
+              <FiArrowLeft className="h-3.5 w-3.5" /> Back to Platform Dashboard
+            </Link>
             <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-blue-500">Platform Administration</p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Project Management</h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Manage additional project requests, pricing, payments and activation inside an existing company.</p>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Project Requests</h1>
+            <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Select a company to review its new project requests, send a quotation, verify payment and activate the project.</p>
           </div>
           <button onClick={() => loadCompany(companyId)} disabled={!companyId} className="inline-flex items-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
             <FiRefreshCw /> Refresh

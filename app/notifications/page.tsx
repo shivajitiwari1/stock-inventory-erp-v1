@@ -211,7 +211,7 @@ export default function NotificationsPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="w-4 h-4" />
           </button>
         </div>
@@ -364,7 +364,7 @@ export default function NotificationsPage() {
                         <span className="text-gray-400 text-xs"> / {n.recipientCount || totalTargets}</span>
                       </td>
                       <td className="px-5 py-4 flex items-center gap-3">
-                        <button
+                        <button aria-label="Edit"
                           onClick={() => setEditingNotification(n)}
                           disabled={!!deletingId}
                           className="text-blue-600 hover:text-blue-800 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -422,7 +422,7 @@ export default function NotificationsPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Preview</h2>
-              <button onClick={() => setSelectedNotification(null)} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setSelectedNotification(null)} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
             <div className="p-4 rounded-lg mb-4" style={{
               background: selectedNotification.type === 'info' ? 'bg-blue-50' :
@@ -533,7 +533,7 @@ function SendModal({ users, currentUser, onClose, onSend }: {
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg p-6">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Send Notification</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -571,7 +571,7 @@ function SendModal({ users, currentUser, onClose, onSend }: {
             {form.targetType === 'specific' && (
               <div className="mt-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-0.5">Select User</label>
-                <select value={form.targetUserId} onChange={e => setForm({ ...form, targetUserId: e.target.value, targetUserName: '' })} className={inputCls}>
+                <select aria-label="Target user" value={form.targetUserId} onChange={e => setForm({ ...form, targetUserId: e.target.value, targetUserName: '' })} className={inputCls}>
                   <option value="">-- Select User --</option>
                   {users.filter(u => u.id !== currentUser?.id).map(u => (
                     <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
@@ -585,7 +585,7 @@ function SendModal({ users, currentUser, onClose, onSend }: {
             {form.targetType === 'role' && (
               <div className="mt-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-0.5">Select Role</label>
-                <select value={form.targetRole} onChange={e => setForm({ ...form, targetRole: e.target.value, targetUserName: '' })} className={inputCls}>
+                <select aria-label="Target role" value={form.targetRole} onChange={e => setForm({ ...form, targetRole: e.target.value, targetUserName: '' })} className={inputCls}>
                   <option value="">-- Select Role --</option>
                   {/* Roles would come from the system - using common roles for now */}
                   <option value="ADMIN">Admin</option>
@@ -657,7 +657,7 @@ function SendModal({ users, currentUser, onClose, onSend }: {
           {/* Show Banner */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Show as top page banner</label>
-            <select value={String(form.showBanner)} onChange={e => setForm({ ...form, showBanner: e.target.value === 'true' })} className={inputCls}>
+            <select aria-label="Show banner" value={String(form.showBanner)} onChange={e => setForm({ ...form, showBanner: e.target.value === 'true' })} className={inputCls}>
               <option value="true">Enabled</option>
               <option value="false">Disabled</option>
             </select>
@@ -666,7 +666,7 @@ function SendModal({ users, currentUser, onClose, onSend }: {
           {/* Require Acknowledgment */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Require acknowledgement</label>
-            <select value={String(form.requiresAcknowledgement)} onChange={e => setForm({ ...form, requiresAcknowledgement: e.target.value === 'true' })} className={inputCls}>
+            <select aria-label="Requires acknowledgement" value={String(form.requiresAcknowledgement)} onChange={e => setForm({ ...form, requiresAcknowledgement: e.target.value === 'true' })} className={inputCls}>
               <option value="false">No</option>
               <option value="true">Yes - user must acknowledge</option>
             </select>
@@ -755,7 +755,7 @@ function EditNotificationModal({ notification, onClose, onSaved }: {
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg p-6">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Edit Notification</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>

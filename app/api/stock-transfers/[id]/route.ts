@@ -115,7 +115,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       const toWhId = String(body.toWarehouseId ?? existing.toWarehouseId);
       const productName = body.productName ?? existing.productName;
       const qty = Number(body.quantity ?? existing.quantity);
-      if (!Number.isFinite(qty) || qty <= 0) throw Object.assign(new Error('Invalid quantity'), { status: 400 });
+      if (!Number.isInteger(qty) || qty <= 0 || qty > 2147483647) throw Object.assign(new Error('Transfer quantity must be a positive whole number.'), { status: 400 });
 
       // Physical attributes are locked once the transfer is approved: the
       // stock ledger entries already posted depend on them.
@@ -163,8 +163,8 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         const requested = body.receiveQty === undefined || body.receiveQty === null || body.receiveQty === ''
           ? remaining
           : Number(body.receiveQty);
-        if (!Number.isFinite(requested) || requested <= 0) {
-          throw Object.assign(new Error('receiveQty must be a positive number'), { status: 400 });
+        if (!Number.isInteger(requested) || requested <= 0) {
+          throw Object.assign(new Error('Received quantity must be a positive whole number.'), { status: 400 });
         }
         if (requested > remaining) {
           throw Object.assign(new Error(`Cannot receive more than the remaining ${remaining}`), { status: 400 });

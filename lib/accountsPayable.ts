@@ -41,6 +41,12 @@ export function outstandingOf(p: Pick<PayableAmounts, 'netPayable' | 'paidAmount
   return formatPaise(outstanding < BigInt(0) ? BigInt(0) : outstanding);
 }
 
+/** Paid above the bill after a supplier credit: the supplier owes this back. */
+export function refundDueOf(p: Pick<PayableAmounts, 'netPayable' | 'paidAmount'>): string {
+  const over = toPaise(p.paidAmount) - toPaise(p.netPayable);
+  return formatPaise(over > BigInt(0) ? over : BigInt(0));
+}
+
 export function statusOf(p: PayableAmounts, asOf?: string): PayableStatus {
   if (Number(p.cancelledFlag ?? 0) === 1) return 'CANCELLED';
   if (Number(p.holdFlag ?? 0) === 1) return 'ON_HOLD';

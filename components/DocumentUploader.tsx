@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_UPLOAD_MB, prepareUpload } from '@/lib/prepareUpload';
 import { FiUpload, FiCamera, FiPaperclip, FiTrash2, FiX, FiRefreshCw, FiCheck, FiDownload, FiEye, FiChevronLeft, FiChevronRight, FiZoomIn, FiZoomOut, FiRotateCw, FiFileText } from 'react-icons/fi';
 
 export interface DocItem {
@@ -33,30 +34,6 @@ type Props = {
 
 const DEFAULT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf';
 
-async function compressImage(file: File, maxBytes: number): Promise<File> {
-  if (!file.type.startsWith('image/') || file.size <= maxBytes * 0.7) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const maxDim = 2000;
-    const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bmp.width * scale));
-    canvas.height = Math.max(1, Math.round(bmp.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    for (const q of [0.82, 0.72, 0.62, 0.52]) {
-      const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q));
-      if (!blob) break;
-      if (blob.size <= maxBytes || q === 0.52) {
-        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-        return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() });
-      }
-    }
-    return file;
-  } catch { return file; }
-}
-
 function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
@@ -65,7 +42,7 @@ function formatBytes(n: number) {
 function isImage(mime: string, name: string) { return mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(name); }
 
 export default function DocumentUploader({
-  title = 'Supporting Documents', documents, canEdit = false, canDelete, accept = DEFAULT_ACCEPT, maxSizeMb = 15,
+  title = 'Supporting Documents', documents, canEdit = false, canDelete, accept = DEFAULT_ACCEPT, maxSizeMb = MAX_UPLOAD_MB,
   categories, category, onCategoryChange, onUpload, onDelete, uploading = false, busyId, fileUrl = (p) => `/api/files/${p}`,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -78,7 +55,6 @@ export default function DocumentUploader({
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState<DocItem | null>(null);
-  const maxBytes = maxSizeMb * 1024 * 1024;
   const allowDelete = canDelete ?? canEdit;
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -96,8 +72,8 @@ export default function DocumentUploader({
     if (!files.length) return;
     const prepared: File[] = [];
     for (const f of files) {
-      const cf = await compressImage(f, maxBytes);
-      if (cf.size > maxBytes) { setError(`"${f.name}" exceeds ${maxSizeMb}MB limit.`); continue; }
+      let cf: File;
+      try { cf = await prepareUpload(f, maxSizeMb); } catch (e) { setError((e as Error).message); continue; }
       // duplicate name+size guard in pending/selected batch
       if (pending.some((p) => p.name === cf.name && p.size === cf.size) || prepared.some((p) => p.name === cf.name && p.size === cf.size)) { setError(`"${cf.name}" is already selected.`); continue; }
       prepared.push(cf);
@@ -133,7 +109,7 @@ export default function DocumentUploader({
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap">
             {categories && categories.length > 0 && (
-              <select value={category} onChange={(e) => onCategoryChange(e.target.value)} className="px-2 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
+              <select aria-label="Category" value={category} onChange={(e) => onCategoryChange(e.target.value)} className="px-2 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
                 {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             )}
@@ -149,7 +125,7 @@ export default function DocumentUploader({
         )}
       </div>
       <p className="text-[11px] text-gray-400 mb-2">JPG, PNG, WEBP, PDF. Max {maxSizeMb}MB each. Images are compressed before upload. Duplicates are blocked.</p>
-      {error && <div className="mb-2 text-xs text-red-600 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2"><span>{error}</span><button type="button" onClick={() => setError('')} className="text-red-500"><FiX /></button></div>}
+      {error && <div className="mb-2 text-xs text-red-600 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2"><span>{error}</span><button aria-label="Dismiss message" type="button" onClick={() => setError('')} className="text-red-500"><FiX /></button></div>}
       {progress && <div className="mb-2 text-xs text-blue-700 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">{progress}</div>}
 
       {pending.length > 0 && (
@@ -225,11 +201,11 @@ export default function DocumentUploader({
             </div>
           </div>
           <div className="flex-1 flex items-center justify-center gap-3 p-4 overflow-auto" onClick={(e) => e.stopPropagation()}>
-            <button disabled={viewerIndex === 0} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.max(0, i - 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronLeft className="w-6 h-6" /></button>
+            <button aria-label="Previous page" disabled={viewerIndex === 0} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.max(0, i - 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronLeft className="w-6 h-6" /></button>
             <div className="flex-1 flex items-center justify-center min-w-0">
               {currentIsImage ? <img src={currentUrl} alt={current.fileName} style={{ transform: `rotate(${rotation}deg) scale(${zoom})`, transition: 'transform 150ms' }} className="max-h-[75vh] max-w-full object-contain" /> : <iframe src={currentUrl} title={current.fileName} className="w-full max-w-5xl h-[75vh] bg-white rounded" />}
             </div>
-            <button disabled={viewerIndex === documents.length - 1} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.min(documents.length - 1, i + 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronRight className="w-6 h-6" /></button>
+            <button aria-label="Next page" disabled={viewerIndex === documents.length - 1} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.min(documents.length - 1, i + 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronRight className="w-6 h-6" /></button>
           </div>
           <div className="px-4 py-2 text-center text-xs text-white/70" onClick={(e) => e.stopPropagation()}>{(viewerIndex ?? 0) + 1} / {documents.length} · Only attachments for this record are shown</div>
         </div>

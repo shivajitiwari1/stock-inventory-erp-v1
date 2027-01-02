@@ -176,8 +176,8 @@ export default function ApprovalsPage() {
         <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
           <span>Page {page} of {pages} · {total} total</span>
           <div className="flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40"><FiChevronLeft /></button>
-            <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40"><FiChevronRight /></button>
+            <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40"><FiChevronLeft /></button>
+            <button aria-label="Next page" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40"><FiChevronRight /></button>
           </div>
         </div>
       </div>

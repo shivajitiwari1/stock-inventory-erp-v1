@@ -98,7 +98,7 @@ export default function WorkOrdersPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0"><FiX className="w-4 h-4" /></button>
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0"><FiX className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -227,7 +227,7 @@ function NewWoModal({ contractors, onClose, onSaved }: { contractors: { id: stri
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">New Work Order</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
         </div>
         {error && <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
         <form onSubmit={submit} className="space-y-4">
@@ -298,7 +298,7 @@ function MeasureModal({ wo, onClose, onSaved }: { wo: Wo; onClose: () => void; o
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Measurement — {wo.woNo}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
         </div>
         {error && <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
         <form onSubmit={submit} className="space-y-3">
@@ -351,7 +351,7 @@ function GenerateBillModal({ wo, onClose, onSaved }: { wo: Wo; onClose: () => vo
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Generate RA Bill — {wo.woNo}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
+          <button aria-label="Close" onClick={onClose} className="text-gray-400 hover:text-gray-600"><FiX className="w-5 h-5" /></button>
         </div>
         <p className="text-sm text-gray-500 mb-3">Uses verified, unbilled measurements. Approval creates an Accounts Payable entry.</p>
         {error && <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}

@@ -27,7 +27,7 @@ async function runGET(request: NextRequest) {
               currency, baseAmount, discountAmount, taxAmount, totalPayable, paymentStatus, quotationNotes,
               validUntil, subscriptionStart, subscriptionEnd, createdProjectId, rejectionReason,
               requestedByName, createdAt
-       FROM project_requests WHERE companyId = ? ORDER BY createdAt DESC LIMIT 100`,
+       FROM project_requests WHERE companyId = ? AND status <> 'CANCELLED' ORDER BY createdAt DESC LIMIT 100`,
       [user.companyId]
     );
     const terms = tenantContext().terms;
@@ -118,6 +118,39 @@ async function runPATCH(request: NextRequest) {
   }
 }
 
+/** Company Admin withdraws/deletes one of its own additional-project requests. */
+const DELETABLE = ['REQUESTED', 'UNDER_REVIEW', 'QUOTATION_SENT', 'AWAITING_CUSTOMER_ACCEPTANCE', 'AWAITING_PAYMENT', 'REJECTED'];
+
+async function runDELETE(request: NextRequest) {
+  try {
+    const user = await getAuthUser(request);
+    requirePermission(user, 'settings', 'delete');
+    const id = String(request.nextUrl.searchParams.get('id') ?? '');
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+
+    await withTransaction(async (conn) => {
+      const [rows] = await conn.query<RowDataPacket[]>(
+        'SELECT id, status FROM project_requests WHERE id = ? AND companyId = ? FOR UPDATE',
+        [id, user.companyId]
+      );
+      const req = rows[0];
+      if (!req) throw Object.assign(new Error('Request not found'), { status: 404 });
+      if (!DELETABLE.includes(String(req.status))) {
+        throw Object.assign(new Error('This project request can no longer be deleted'), { status: 409 });
+      }
+      // Soft-cancel so billing/audit history and the service administrator's
+      // visibility are preserved while the request disappears for the company.
+      await conn.query(`UPDATE project_requests SET status = 'CANCELLED' WHERE id = ? AND companyId = ?`, [id, user.companyId]);
+    });
+    return NextResponse.json({ ok: true, id, status: 'CANCELLED' });
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    if (status) return NextResponse.json({ error: (err as Error).message }, { status });
+    return handleApiError(err);
+  }
+}
+
 export const GET = tenantHandler(runGET);
 export const POST = tenantHandler(runPOST);
 export const PATCH = tenantHandler(runPATCH);
+export const DELETE = tenantHandler(runDELETE);

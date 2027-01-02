@@ -36,7 +36,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex items-center justify-center p-4">
+    <div className="relative overflow-hidden min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex items-center justify-center p-4 pb-20">
       <div className="absolute top-20 left-20 w-72 h-72 bg-blue-500 rounded-full opacity-10 blur-3xl pointer-events-none" />
       <div className="absolute bottom-20 right-20 w-96 h-96 bg-purple-500 rounded-full opacity-10 blur-3xl pointer-events-none" />
 
@@ -117,9 +117,9 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <div className="px-6 pb-6 pt-1 text-center text-xs leading-relaxed text-gray-400 dark:text-slate-500 space-y-2">
+          <div className="px-6 pb-6 pt-1 text-center text-xs leading-relaxed text-gray-600 dark:text-slate-400 space-y-2">
             <p>
-              <Link href="/forgot-password" className="text-blue-500 hover:underline">Forgot password?</Link>
+              <Link href="/forgot-password" className="text-blue-700 dark:text-blue-300 underline">Forgot password?</Link>
               {' '} Contact your administrator if you still need help.
             </p>
             <p>
