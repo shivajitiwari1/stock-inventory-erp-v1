@@ -58,12 +58,12 @@ export default function RegisterReport({ kind, title, subtitle, columns, totalCo
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2 print:hidden">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h1 className="erp-page-title">{title}</h1>
           {subtitle && <p className="text-sm text-gray-500 dark:text-slate-400">{subtitle}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 print:hidden">
           <button onClick={load} className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">
             <FiRefreshCw /> Refresh
           </button>

@@ -74,7 +74,7 @@ export default function PoInvoicePage() {
   const company = po.company;
 
   return (
-    <div className="min-h-screen bg-gray-200 dark:bg-slate-900 print:bg-white">
+    <div className="min-h-screen bg-gray-200 dark:bg-slate-900 print:min-h-0 print:bg-white">
       {/* Toolbar (never printed) */}
       <div className="print:hidden sticky top-0 z-10 bg-white dark:bg-slate-800 border-b border-gray-300 dark:border-slate-700 px-4 py-3 flex items-center justify-between">
         <a href="/po" className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-300 hover:text-blue-600"><FiArrowLeft /> Back to Purchase Orders</a>
@@ -84,7 +84,7 @@ export default function PoInvoicePage() {
       </div>
 
       {/* A4 sheet */}
-      <div className="mx-auto my-6 bg-white text-gray-900 shadow-xl print:shadow-none print:my-0 w-[210mm] max-w-full min-h-[297mm] p-[12mm] print:p-[10mm]">
+      <div className="mx-auto my-6 bg-white text-gray-900 shadow-xl print:shadow-none print:my-0 w-[210mm] max-w-full min-h-[297mm] p-[12mm] erp-print-doc print:w-full print:min-h-0 print:p-0">
         {/* Header */}
         <div className="flex justify-between items-start border-b-2 border-gray-800 pb-3">
           <div>
