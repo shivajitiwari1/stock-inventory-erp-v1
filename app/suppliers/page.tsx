@@ -87,11 +87,11 @@ export default function SuppliersPage() {
     writeCache(updated);
     try {
       const res = await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(`${res.status}`);
-    } catch {
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Failed to delete. Please try again.');
+    } catch (err) {
       setSuppliers(previous);
       writeCache(previous);
-      setError('Failed to delete. Please try again.');
+      setError(err instanceof Error ? err.message : 'Failed to delete. Please try again.');
     } finally {
       setDeletingId(null);
     }

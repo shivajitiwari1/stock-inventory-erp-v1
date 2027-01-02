@@ -1,3 +1,4 @@
+import { usedBy } from '@/lib/inUse';
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run } from '@/lib/d1';
@@ -77,6 +78,8 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
     if (!existing) {
       return NextResponse.json({ error: 'Supplier not found' }, { status: 404 });
     }
+    const used = await usedBy('supplierId', id);
+    if (used) return NextResponse.json({ error: `${existing.name} is used by ${used} and cannot be deleted. Set the status to Inactive instead.` }, { status: 409 });
 
     const { userId, userName } = await getAuditUser(request);
     const ipAddress = getClientIp(request);
