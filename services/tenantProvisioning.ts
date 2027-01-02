@@ -33,6 +33,7 @@ export type TenantBootstrapInput = {
   companyId: string;
   companyCode: string;
   companyName: string;
+  projectName?: string | null;
   adminName: string;
   adminEmail: string;
   passwordHash: string;
@@ -44,7 +45,7 @@ export type TenantBootstrapInput = {
   country?: string | null;
 };
 
-/** Creates the first admin user, warehouse, roles and module rows inside the new tenant schema. */
+/** Creates the first admin user, project, warehouse, roles and module rows inside the new tenant schema. */
 export async function bootstrapTenant(conn: PoolConnection, companyId: string, namespace: string, input: TenantBootstrapInput): Promise<void> {
   const tenantConn = conn.withSchema('erp_tenant_' + namespace);
   const [marker] = await query<{ tenant: string; namespace: string; schemaVersion: number }>(
@@ -66,6 +67,15 @@ export async function bootstrapTenant(conn: PoolConnection, companyId: string, n
     modules: input.modules,
     ocrEnabled: true,
   });
+  // Every company starts with the project named during registration. Legacy
+  // registrations without a project name fall back to the company name.
+  const projectName = (input.projectName ?? '').trim() || input.companyName;
+  const projectCode = projectName.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'PROJECT';
+  await tenantConn.query(
+    `INSERT INTO projects (id, companyId, code, name, status, isDefault, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, 'ACTIVE', 1, utc_timestamp(), utc_timestamp())`,
+    [`prj_${Date.now()}_${randomBytes(4).toString('hex')}`, input.companyId, projectCode, projectName]
+  );
   for (const role of ['ADMIN', 'STAFF']) {
     await tenantConn.query(
       `INSERT INTO roles (id, companyId, name, key, isAdmin, isSystem, createdAt, updatedAt)

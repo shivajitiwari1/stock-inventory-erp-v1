@@ -38,6 +38,7 @@ function fixture() {
     INSERT INTO stock_ledger VALUES ('history','co','w1'),('empty','other','foreign');
   `);
   const deps = {
+    '@/lib/controlDb': { context: () => assert.fail('Bin operations should use the tenant fixture') },
     '@/lib/tenantHandler': { tenantHandler: fn => fn },
     'next/server': { NextResponse: { json: (data, init) => Response.json(data, init) } },
     '@/lib/d1': {

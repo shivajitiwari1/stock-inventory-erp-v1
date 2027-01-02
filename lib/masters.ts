@@ -1,4 +1,4 @@
-import {asString} from './validation';
+import {asString, asDateString} from './validation';
 export type EntityConfig = {
   table: string;
   required: string[];
@@ -88,7 +88,7 @@ export const MASTER_ENTITIES: Record<string, EntityConfig> = {
   projects: {
     table: 'projects',
     required: ['code', 'name'],
-    defaults: { siteAddress: null, city: null, state: null, status: 'ACTIVE' },
+    defaults: { siteAddress: null, city: null, state: null, projectType: null, managerName: null, startDate: null, endDate: null, status: 'ACTIVE' },
     duplicateCheck: (f) => ({ sql: 'SELECT id FROM projects WHERE companyId = ? AND code = ?', params: [f.companyId, f.code] }),
   },
   branches: {
@@ -128,7 +128,7 @@ export const MASTER_ALLOWED_FIELDS: Record<string, string[]> = {
   uoms: ['code', 'name', 'baseUomId', 'conversion', 'status'],
   brands: ['name', 'status'],
   departments: ['code', 'name', 'headName', 'description', 'projectId', 'status'],
-  projects: ['code', 'name', 'siteAddress', 'city', 'state', 'status'],
+  projects: ['code', 'name', 'siteAddress', 'city', 'state', 'projectType', 'managerName', 'startDate', 'endDate', 'status'],
   branches: ['code', 'name', 'address', 'city', 'state', 'pincode', 'gstin', 'status'],
   taxes: ['code', 'name', 'ratePercent', 'cgstPercent', 'sgstPercent', 'igstPercent', 'effectiveFrom', 'effectiveTo', 'taxCategory', 'status'],
   'payment-terms': ['code', 'name', 'days', 'termType', 'dueDateBasis', 'advancePercent', 'graceDays', 'reminderDays', 'milestones', 'status'],
@@ -150,6 +150,12 @@ export function parseMasterField(
   }
   if (field === 'status') {
     return { ok: true, value: raw === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE' };
+  }
+  if (field === 'startDate' || field === 'endDate') {
+    if (raw === '' || raw === null || raw === undefined) return { ok: true, value: null };
+    const d = asDateString(raw);
+    if (!d) return { ok: false, error: `${field} must be a valid date (YYYY-MM-DD)` };
+    return { ok: true, value: d };
   }
   if (MASTER_NUMERIC_FIELDS.has(field)) {
     if ((raw === '' || raw === null || raw === undefined) && MASTER_NULLABLE_NUMERIC.has(field)) {

@@ -1,6 +1,6 @@
 import { tenantHandler } from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
-import { d1Query, d1Run } from '@/lib/d1';
+import { d1Query } from '@/lib/d1';
 import { getAuthUser, requirePermission, handleApiError } from '@/lib/rbac';
 
 /**
@@ -18,23 +18,10 @@ async function runGET(request: NextRequest) {
 
     switch (type) {
       case 'projects': {
-        let rows = await d1Query(
+        const rows = await d1Query(
           'SELECT id, code, name, siteAddress, city, state, isDefault FROM projects WHERE companyId = ? ORDER BY isDefault DESC, name ASC LIMIT 500',
           [user.companyId],
         ).catch(() => []);
-        if (!rows.length) {
-          // Provision the one included default project (same contract as
-          // /api/projects/context) so the dropdown is never empty.
-          const pid = `prj_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-          await d1Run(
-            `INSERT INTO projects (id, companyId, code, name, status, isDefault) VALUES (?, ?, 'DEFAULT', 'Main Project', 'ACTIVE', 1) ON CONFLICT (companyId, code) DO NOTHING`,
-            [pid, user.companyId],
-          ).catch(() => {});
-          rows = await d1Query(
-            'SELECT id, code, name, siteAddress, city, state, isDefault FROM projects WHERE companyId = ? ORDER BY isDefault DESC, name ASC LIMIT 500',
-            [user.companyId],
-          ).catch(() => []);
-        }
         return NextResponse.json(rows);
       }
       case 'warehouses': {

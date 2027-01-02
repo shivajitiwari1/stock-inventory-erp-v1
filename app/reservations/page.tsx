@@ -7,12 +7,12 @@ import { useAuth } from '@/components/AuthContext';
 
 interface RsvRow {
   id: string; docNo: string; status: string; projectSite: string | null;
-  itemCount: number; remainingQty: string; createdByName: string | null; createdAt: string;
+  expiresAt: string | null; itemCount: number; remainingQty: string; createdByName: string | null; createdAt: string;
 }
 interface Option { id: string; name: string }
 interface Line { productId: string; warehouseId: string; quantity: string }
 
-const input = 'px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
+const input = 'min-w-0 w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100';
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
@@ -30,6 +30,7 @@ export default function ReservationsPage() {
   const initialLoading = useInitialPageLoading(loading);
   const [pageLoadError, setPageLoadError] = useState(false);
   const [message, setMessage] = useState('');
+  const [createError, setCreateError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [products, setProducts] = useState<Option[]>([]);
   const [warehouses, setWarehouses] = useState<Option[]>([]);
@@ -54,6 +55,7 @@ export default function ReservationsPage() {
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = async () => {
+    setCreateError('');
     setShowCreate(true);
     if (!products.length) {
       const data = await fetch('/api/products').then((r) => r.json()).catch(() => []);
@@ -66,23 +68,31 @@ export default function ReservationsPage() {
   };
 
   const create = async () => {
+    setCreateError('');
+    if (!lines.length || lines.some(l => !l.productId || !l.warehouseId || !(Number(l.quantity) > 0) || !Number.isInteger(Number(l.quantity)))) {
+      setCreateError('Choose a product, warehouse and positive whole quantity on each line.');
+      return;
+    }
     setSaving(true); setMessage('');
     try {
       const res = await fetch('/api/reservations', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          expiresAt: form.expiresAt || undefined,
+          expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : undefined,
           items: lines.filter((l) => l.productId && l.warehouseId && Number(l.quantity) > 0)
             .map((l) => ({ productId: l.productId, warehouseId: l.warehouseId, quantity: Number(l.quantity) })),
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
+      if (!res.ok) { setCreateError(data.error || 'Could not reserve stock.'); return; }
+      setForm({ projectSite: '', remarks: '', expiresAt: '' });
       setMessage(`Created ${data.docNo}`);
       setShowCreate(false);
       setLines([{ productId: '', warehouseId: '', quantity: '' }]);
       fetchRows();
+    } catch {
+      setCreateError('Could not confirm the save. Check the list before retrying.');
     } finally { setSaving(false); }
   };
 
@@ -142,7 +152,9 @@ export default function ReservationsPage() {
                 : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No reservations yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
+                    <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}
+                      {r.expiresAt && <div className="mt-1 whitespace-nowrap text-xs font-normal text-gray-500 dark:text-slate-400">Expires {new Date(r.expiresAt.replace(' ', 'T') + 'Z').toLocaleString()}</div>}
+                    </td>
                     <td className="px-4 py-2.5 text-gray-600 dark:text-slate-300">{r.projectSite ?? '—'}</td>
                     <td className="px-4 py-2.5 text-center">{r.itemCount}</td>
                     <td className="px-4 py-2.5 text-center">{Number(r.remainingQty)}</td>
@@ -171,15 +183,17 @@ export default function ReservationsPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="New Reservation" className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Reservation</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
-            <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="px-5 py-4 space-y-3" onChange={() => setCreateError('')}>
+              <div className="grid grid-cols-1 md:grid-cols-3 items-end gap-3">
                 <input placeholder="Project / site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
-                <input type="datetime-local" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className={input} />
+                <label className="min-w-0 text-xs font-medium text-gray-600 dark:text-slate-300">Expires at (local time)
+                  <input type="datetime-local" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className={input + ' mt-1'} />
+                </label>
                 <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
               </div>
               <div className="space-y-2">
@@ -189,23 +203,24 @@ export default function ReservationsPage() {
                     className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
                 </div>
                 {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_1fr_90px_32px] gap-2 items-center">
-                    <select value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input}>
+                  <div key={idx} className="grid grid-cols-[minmax(0,1fr)_36px] sm:grid-cols-[1fr_1fr_90px_32px] gap-2 items-center rounded-lg border border-gray-200 dark:border-slate-700 p-2 sm:border-0 sm:p-0">
+                    <select aria-label="Product" value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input + ' col-span-2 sm:col-span-1'}>
                       <option value="">Product…</option>
                       {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <select value={l.warehouseId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, warehouseId: e.target.value } : x))} className={input}>
+                    <select aria-label="Warehouse" value={l.warehouseId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, warehouseId: e.target.value } : x))} className={input + ' col-span-2 sm:col-span-1'}>
                       <option value="">Warehouse…</option>
                       {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                     </select>
-                    <input type="number" min="0" step="any" placeholder="Qty" value={l.quantity}
+                    <input type="number" min="1" step="1" placeholder="Qty" value={l.quantity}
                       onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
-                    <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
+                    <button aria-label={`Remove line ${idx + 1}`} onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
                   </div>
                 ))}
               </div>
             </div>
-            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-end gap-2">
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex flex-wrap justify-end gap-2">
+              {createError && <p role="alert" className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{createError}</p>}
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
               <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Reserve'}</button>
             </div>

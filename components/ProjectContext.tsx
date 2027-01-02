@@ -33,22 +33,28 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading || !user) return;
     let cancelled = false;
-    fetch('/api/projects/context', { headers: { Accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : { projects: [] }))
-      .then((d) => {
-        if (cancelled) return;
-        const list: ProjectOption[] = Array.isArray(d) ? d : (d?.projects ?? []);
-        setProjects(list);
-        let saved = '';
-        try { saved = localStorage.getItem(STORAGE_KEY) ?? ''; } catch { saved = ''; }
-        // Legacy 'central' (removed virtual option) normalizes to "all projects".
-        const normalized = saved === 'central' ? '' : saved;
-        const valid = normalized === '' || list.some((p) => p.id === normalized);
-        setSelected(valid ? (normalized || (list.length === 1 ? list[0].id : '')) : '');
-      })
-      .catch(() => { /* the selector simply stays empty */ })
-      .finally(() => { if (!cancelled) setLoadedUserId(user.id); });
-    return () => { cancelled = true; };
+    const apply = (d: ProjectOption[] | { projects?: ProjectOption[] }) => {
+      if (cancelled) return;
+      const raw: ProjectOption[] = Array.isArray(d) ? d : (d?.projects ?? []);
+      const list = raw.filter((p) => !p.status || p.status === 'ACTIVE');
+      setProjects(list);
+      let saved = '';
+      try { saved = localStorage.getItem(STORAGE_KEY) ?? ''; } catch { saved = ''; }
+      // Legacy 'central' (removed virtual option) normalizes to "all projects".
+      const normalized = saved === 'central' ? '' : saved;
+      const valid = normalized === '' || list.some((p) => p.id === normalized);
+      setSelected(valid ? (normalized || (list.length === 1 ? list[0].id : '')) : '');
+    };
+    const load = () => {
+      fetch('/api/projects/context', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : { projects: [] }))
+        .then(apply)
+        .catch(() => { /* the selector simply stays empty */ })
+        .finally(() => { if (!cancelled) setLoadedUserId(user.id); });
+    };
+    load();
+    window.addEventListener('erp:projects-changed', load);
+    return () => { cancelled = true; window.removeEventListener('erp:projects-changed', load); };
   }, [user, authLoading]);
 
   const setSelectedProjectId = (id: string) => {

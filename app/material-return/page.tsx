@@ -1,7 +1,7 @@
 'use client';
 import PageLoader, { PageLoadError, useInitialPageLoading } from '@/components/PageLoader';
 
-import { useCallback, useState } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/components/AuthContext';
 
@@ -44,10 +44,10 @@ export default function MaterialReturnPage() {
     } catch { setPageLoadError(true); } finally { setLoading(false); }
   }, [page]);
 
-  // fetchRows called on mount via initial loading; page changes handled by
-  // the parent navigation / route reload pattern. Effect kept minimal to
-  // avoid setState-in-effect lint violation.
-  // useEffect(() => { fetchRows(); }, [page]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on mount and page change
+    void fetchRows();
+  }, [fetchRows]);
 
   const openCreate = async () => {
     setShowCreate(true);
@@ -169,18 +169,18 @@ export default function MaterialReturnPage() {
               <button onClick={() => setShowCreate(false)} aria-label="Close" className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 [&>*]:w-full [&>*]:min-w-0">
                 <select aria-label="Link stock issue" value={form.issueId} onChange={(e) => pickIssue(e.target.value)} className={input}>
                   <option value="">Link stock issue (optional)…</option>
                   {issues.map((i) => (
                     <option key={i.id} value={i.id}>{i.productName} · {i.contractorName} · issued {i.quantity} · remaining {Math.max(0, Number(i.quantity) - Number(i.returnedQty ?? 0))}</option>
                   ))}
                 </select>
-                <input placeholder="Project / site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
-                <input type="date" value={form.returnDate} onChange={(e) => setForm({ ...form, returnDate: e.target.value })} className={input} />
-                <input placeholder="Returned by" value={form.returnedBy} onChange={(e) => setForm({ ...form, returnedBy: e.target.value })} className={input} />
-                <input placeholder="Received by (store)" value={form.receivedBy} onChange={(e) => setForm({ ...form, receivedBy: e.target.value })} className={input} />
-                <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
+                <input aria-label="Project or site" placeholder="Project / site" value={form.projectSite} onChange={(e) => setForm({ ...form, projectSite: e.target.value })} className={input} />
+                <input type="date" aria-label="Return date" value={form.returnDate} onChange={(e) => setForm({ ...form, returnDate: e.target.value })} className={input} />
+                <input aria-label="Returned by" placeholder="Returned by" value={form.returnedBy} onChange={(e) => setForm({ ...form, returnedBy: e.target.value })} className={input} />
+                <input aria-label="Received by" placeholder="Received by (store)" value={form.receivedBy} onChange={(e) => setForm({ ...form, receivedBy: e.target.value })} className={input} />
+                <input aria-label="Remarks" placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className={input} />
               </div>
 
               <div className="space-y-2">
@@ -190,7 +190,7 @@ export default function MaterialReturnPage() {
                     className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">+ Add line</button>
                 </div>
                 {lines.map((l, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_1fr_80px_110px_32px] gap-2 items-center">
+                  <div key={idx} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_80px_110px_32px] gap-2 items-center rounded-lg border border-gray-200 dark:border-slate-700 p-3 sm:border-0 sm:p-0 [&>select]:w-full [&>select]:min-w-0 [&>input]:w-full [&>input]:min-w-0">
                     <select aria-label="Product" value={l.productId} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value } : x))} className={input} disabled={!!form.issueId}>
                       <option value="">Product…</option>
                       {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -199,14 +199,14 @@ export default function MaterialReturnPage() {
                       <option value="">Warehouse…</option>
                       {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                     </select>
-                    <input type="number" min="0" step="any" placeholder="Qty" value={l.quantity}
+                    <input type="number" min="0" step="any" aria-label="Quantity" placeholder="Qty" value={l.quantity}
                       onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, quantity: e.target.value } : x))} className={input} />
                     <select aria-label="Condition" value={l.conditionState} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, conditionState: e.target.value } : x))} className={input}>
                       <option value="USABLE">Usable</option>
                       <option value="DAMAGED">Damaged</option>
                       <option value="SCRAP">Scrap</option>
                     </select>
-                    <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
+                    <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} aria-label="Remove line" className="p-1.5 text-gray-400 hover:text-red-500 rounded"><FiX /></button>
                   </div>
                 ))}
                 <p className="text-[11px] text-gray-400">Usable → available stock · Damaged → damaged bucket · Scrap → lost bucket. Linked returns cannot exceed the issued quantity.</p>

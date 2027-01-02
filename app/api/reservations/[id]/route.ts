@@ -61,7 +61,7 @@ async function runPOST(request: NextRequest, context: RouteContext) {
 
       // Opportunistic expiry guard: do not fulfill an expired reservation.
       if (doc.expiresAt) {
-        const exp = new Date(String(doc.expiresAt));
+        const exp = new Date(String(doc.expiresAt).replace(' ', 'T') + 'Z');
         if (!Number.isNaN(exp.getTime()) && exp.getTime() < Date.now() && action === 'fulfill') {
           throw Object.assign(new Error('Reservation has expired and cannot be fulfilled'), { status: 409 });
         }

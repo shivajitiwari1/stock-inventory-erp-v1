@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import {query,transaction,check,failure} from '@/lib/controlDb';
 import { rateLimit } from '@/lib/rateLimit';
 import { asString } from '@/lib/validation';
+import { encodeRegistrationMeta } from '@/lib/registrationMeta';
 
 
 function validEmail(email: string): boolean {
@@ -26,6 +27,7 @@ export async function POST(request: NextRequest) {
     if (body.website) return NextResponse.json({ error: 'Registration rejected' }, { status: 400 });
 
     const companyName = asString(body.companyName, 255);
+    const projectName = asString(body.projectName, 255);
     const adminName = asString(body.adminName, 255);
     const email = asString(body.email, 255)?.toLowerCase();
     const password = typeof body.password === 'string' ? body.password : '';
@@ -35,6 +37,7 @@ export async function POST(request: NextRequest) {
     const terms = body.terms === true;
 
     if (!companyName || companyName.length < 2) return NextResponse.json({ error: 'Company name is required' }, { status: 400 });
+    if (!projectName || projectName.length < 2) return NextResponse.json({ error: 'Project name is required' }, { status: 400 });
     if (!adminName) return NextResponse.json({ error: 'Administrator name is required' }, { status: 400 });
     if (!email || !validEmail(email)) return NextResponse.json({ error: 'A valid business email is required' }, { status: 400 });
     if (password.length < 8 || password.length > 200) return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest) {
       check(count.n<20,'Registration queue full',429)
       const duplicate=await query("select id from companies where code=? or name=? union select companyId from registry where adminEmail=? union select id from principals where email=? union select id from registrations where status in ('PENDING','CLARIFY') and (email=? or companyCode=? or companyName=?)",[code,companyName,email,email,email,code,companyName],db)
       if(duplicate.length)return
-      await query("insert into registrations (id,companyName,companyCode,companyType,industry,gstin,country,address,adminName,email,mobile,planKey,passwordHash,versionId,consentAt) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,utc_timestamp())",[crypto.randomUUID(),companyName,code,asString(body.companyType,100),asString(body.industry,100),gstin,country,asString(body.address,1000),adminName,email,asString(body.mobile,30),planKey,passwordHash,plan.versionId],db)
+      await query("insert into registrations (id,companyName,companyCode,companyType,industry,gstin,country,address,adminName,email,mobile,planKey,passwordHash,versionId,notes,consentAt) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,utc_timestamp())",[crypto.randomUUID(),companyName,code,asString(body.companyType,100),asString(body.industry,100),gstin,country,asString(body.address,1000),adminName,email,asString(body.mobile,30),planKey,passwordHash,plan.versionId,encodeRegistrationMeta(projectName)],db)
     })
     return NextResponse.json({status:'PENDING'},{status:201})
    } catch(e){

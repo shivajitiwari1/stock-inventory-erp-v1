@@ -197,6 +197,8 @@ export default function GrnPage() {
       setSelectedPo('');
       fetchRows();
       openDetail(data.id);
+    } catch {
+      setModalError('Could not confirm the save. Check the list before retrying.');
     } finally { setSaving(false); }
   };
 
@@ -215,7 +217,7 @@ export default function GrnPage() {
           <p className="text-sm text-gray-500 dark:text-slate-400">Receive against PO, inspect quantities, then post stock</p>
         </div>
         {canDo('grn', 'add') && (
-          <button onClick={() => { setLookupState('loading'); setShowCreate(true); }} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
+          <button onClick={() => { setLookupState('loading'); setModalError(''); setShowCreate(true); }} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg">
             <FiPlus /> New GRN
           </button>
         )}
@@ -277,10 +279,10 @@ export default function GrnPage() {
 
       {showCreate && (
         <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowCreate(false)}>
-          <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label="New Goods Receipt Note" aria-modal="true" ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Goods Receipt Note</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
@@ -316,18 +318,26 @@ export default function GrnPage() {
                 <p className="text-sm text-gray-400 py-6 text-center">Select a purchase order first - line items will load automatically.</p>
               ) : (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-[1fr_70px_70px_70px_70px_70px_60px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+                  <div className="hidden md:grid grid-cols-[1fr_repeat(6,80px)] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
                     <span>Product</span><span>Ordered</span><span>Prev recd</span><span>Received</span><span>Accepted</span><span>Rejected</span><span>Damaged</span>
                   </div>
                   {draftLines.map((l, idx) => (
-                    <div key={l.poItemId} className="grid grid-cols-[1fr_70px_70px_70px_70px_70px_60px] gap-2 items-center">
-                      <span className="text-sm text-gray-700 dark:text-slate-300 truncate">{l.productName} <span className="text-gray-400">({l.unit})</span></span>
-                      <span className="text-sm text-gray-500 text-right">{l.orderedQty}</span>
-                      <span className="text-sm text-gray-500 text-right">{l.prevReceived}</span>
-                      <input aria-label={`Received quantity for ${l.productName}`} type="number" min="0" step="any" value={l.receivedQty} onChange={(e) => setLine(idx, 'receivedQty', e.target.value)} className={input} />
-                      <input aria-label={`Accepted quantity for ${l.productName}`} type="number" min="0" step="any" value={l.acceptedQty} onChange={(e) => setLine(idx, 'acceptedQty', e.target.value)} className={input} />
-                      <input aria-label={`Rejected quantity for ${l.productName}`} type="number" min="0" step="any" value={l.rejectedQty} onChange={(e) => setLine(idx, 'rejectedQty', e.target.value)} className={input} />
-                      <input aria-label={`Damaged quantity for ${l.productName}`} type="number" min="0" step="any" value={l.damagedQty} onChange={(e) => setLine(idx, 'damagedQty', e.target.value)} className={input} />
+                    <div key={l.poItemId} className="grid grid-cols-2 md:grid-cols-[1fr_repeat(6,80px)] gap-2 items-center rounded-lg border p-3 md:p-0 md:border-0 border-gray-200 dark:border-slate-700">
+                      <span className="col-span-2 md:col-span-1 text-sm text-gray-700 dark:text-slate-300 truncate">{l.productName} <span className="text-gray-400">({l.unit})</span></span>
+                      <span className="text-sm text-gray-500 dark:text-slate-400 md:text-right"><span className="md:hidden">Ordered </span>{l.orderedQty}</span>
+                      <span className="text-sm text-gray-500 dark:text-slate-400 md:text-right"><span className="md:hidden">Previous </span>{l.prevReceived}</span>
+                      <label className="min-w-0"><span className="block md:hidden text-xs mb-1 text-gray-600 dark:text-slate-300">Received</span>
+                        <input aria-label={`Received quantity for ${l.productName}`} type="number" min="0" step="any" value={l.receivedQty} onChange={(e) => setLine(idx, 'receivedQty', e.target.value)} className={input + ' w-full min-w-0'} />
+                      </label>
+                      <label className="min-w-0"><span className="block md:hidden text-xs mb-1 text-gray-600 dark:text-slate-300">Accepted</span>
+                        <input aria-label={`Accepted quantity for ${l.productName}`} type="number" min="0" step="any" value={l.acceptedQty} onChange={(e) => setLine(idx, 'acceptedQty', e.target.value)} className={input + ' w-full min-w-0'} />
+                      </label>
+                      <label className="min-w-0"><span className="block md:hidden text-xs mb-1 text-gray-600 dark:text-slate-300">Rejected</span>
+                        <input aria-label={`Rejected quantity for ${l.productName}`} type="number" min="0" step="any" value={l.rejectedQty} onChange={(e) => setLine(idx, 'rejectedQty', e.target.value)} className={input + ' w-full min-w-0'} />
+                      </label>
+                      <label className="min-w-0"><span className="block md:hidden text-xs mb-1 text-gray-600 dark:text-slate-300">Damaged</span>
+                        <input aria-label={`Damaged quantity for ${l.productName}`} type="number" min="0" step="any" value={l.damagedQty} onChange={(e) => setLine(idx, 'damagedQty', e.target.value)} className={input + ' w-full min-w-0'} />
+                      </label>
                     </div>
                   ))}
                 </div>
@@ -335,7 +345,7 @@ export default function GrnPage() {
             </div>
             <div className="px-5 py-3 border-t border-gray-200 dark:border-slate-700 space-y-3">
               {modalError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{modalError}</div>
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{modalError}</div>
               )}
               <div className="flex justify-end gap-2">
                 <button onClick={() => { setShowCreate(false); setModalError(''); }} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>

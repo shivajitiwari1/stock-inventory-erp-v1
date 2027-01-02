@@ -139,13 +139,6 @@ async function runSave(request: NextRequest, editing: boolean) {
         ? (existing.supplierId === supplierId ? asString(existing.supplierGstin, 30) : null)
         : asString(body.supplierGstin, 30);
       let supplierState: string | null = existing ? null : asString(body.supplierState, 100);
-      if (supplierId) {
-        const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name, gstNo, state FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
-        if (!supRows[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
-        supplierName = supRows[0].name;
-        supplierGstin = supplierGstin || (supRows[0].gstNo ? String(supRows[0].gstNo) : null);
-        supplierState = supplierState || (supRows[0].state ? String(supRows[0].state) : null);
-      }
 
       // Resolve the PO and project through the linked GRN so the invoice always
       // references the correct approved PO (never an unrelated one).
@@ -201,6 +194,14 @@ async function runSave(request: NextRequest, editing: boolean) {
         if (!departmentId && po.departmentId) departmentId = String(po.departmentId);
         if (!workLocationId && po.workLocationId) workLocationId = String(po.workLocationId);
         if (!costCentreId && po.costCentreId) costCentreId = String(po.costCentreId);
+      }
+      // Direct invoices and suppliers inherited from a GRN or PO need the same tax lookup.
+      if (supplierId) {
+        const [supRows] = await conn.query<RowDataPacket[]>('SELECT id, name, gstNo, state FROM suppliers WHERE id = ? AND companyId = ?', [supplierId, user.companyId]);
+        if (!supRows[0]) throw Object.assign(new Error('Unknown supplier'), { status: 400 });
+        supplierName = supRows[0].name;
+        supplierGstin = supplierGstin || (supRows[0].gstNo ? String(supRows[0].gstNo) : null);
+        supplierState = supplierState || (supRows[0].state ? String(supRows[0].state) : null);
       }
       if (projectId) {
         const [projRows] = await conn.query<RowDataPacket[]>('SELECT id FROM projects WHERE id = ? AND companyId = ?', [projectId, user.companyId]);

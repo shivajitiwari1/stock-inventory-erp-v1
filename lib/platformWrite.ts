@@ -7,6 +7,7 @@ import {sections} from './platformRead'
 import {hashPassword,verifyPassword} from './auth'
 import {rateLimit} from './rateLimit'
 import {newNamespace,provisionTenantSchema,bootstrapTenant} from '@/services/tenantProvisioning'
+import {encodeRegistrationMeta,registrationProjectName} from './registrationMeta'
 
 type Input=Record<string,string>
 function text(value:unknown,max=200){
@@ -101,6 +102,7 @@ async function approval(b:Input,actor:string,db:PoolConnection){
  await query("select value from policies where name='registration' for update",[],db)
  const [reg]=await query("select * from registrations where id=? and status in ('PENDING','CLARIFY') for update",[b.target],db)
  check(reg,'Application already reviewed',409)
+ const projectName=registrationProjectName(reg.notes,reg.companyName)
  const approval=b.action==='approve'
  let id=null
  if(approval){
@@ -117,6 +119,7 @@ async function approval(b:Input,actor:string,db:PoolConnection){
   await provisionTenantSchema(db,id,namespace)
   await bootstrapTenant(db,id,namespace,{
     companyId:id,companyCode:reg.companyCode,companyName:reg.companyName,
+    projectName,
     adminName:reg.adminName,adminEmail:reg.email,passwordHash:reg.passwordHash,plan:v.planKey,
     modules: JSON.parse(terms.modulesJson), gstin: reg.gstin, address: reg.address, country: reg.country ?? undefined,
   })
@@ -124,7 +127,7 @@ async function approval(b:Input,actor:string,db:PoolConnection){
   check(admin,'Tenant administrator missing',500)
   await query("update registry set provisioning='READY',schemaVersion=23,migrated=utc_timestamp(),adminId=? where companyId=?",[admin.id,id],db)
  }
- await query("update registrations set companyId=?,status=?,notes=?,reviewedBy=?,reviewedAt=utc_timestamp() where id=?",[id,approval?'APPROVED':b.action==='reject'?'REJECTED':'CLARIFY',b.reason,actor,reg.id],db)
+ await query("update registrations set companyId=?,status=?,notes=?,reviewedBy=?,reviewedAt=utc_timestamp() where id=?",[id,approval?'APPROVED':b.action==='reject'?'REJECTED':'CLARIFY',encodeRegistrationMeta(projectName,b.reason),actor,reg.id],db)
 }
 export async function platformWrite(page:string,id:string,b:Input,actor:string){
  const action=b.action
