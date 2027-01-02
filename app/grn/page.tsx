@@ -97,13 +97,15 @@ export default function GrnPage() {
     setDraftLines([]);
     if (!poId) return;
     const res = await fetch(`/api/po/${poId}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    const items = (data.items ?? []).map((i: { productId: string; productName: string; unit: string; quantity: string; rate: string }) => ({
-      productId: i.productId, productName: i.productName, unit: i.unit,
-      qtyOrdered: i.quantity, qtyReceived: i.quantity, qtyAccepted: i.quantity, qtyRejected: '0', qtyDamaged: '0', rate: i.rate,
+    if (!res.ok) { setModalError('Could not load the purchase order lines. Select the order again.'); return; }
+    const data: PoDetail = await res.json();
+    // Offer what is still to come on each order line; lines already received in full start at 0.
+    setDraftLines((data.items ?? []).map((i): DraftLine => {
+      const ordered = Number(i.orderedQty), received = Number(i.receivedQty) || 0;
+      const due = String(Math.max(0, Math.round((ordered - received) * 10000) / 10000));
+      return { poItemId: i.id, productId: i.productId, productName: i.productName, unit: i.unit, orderedQty: ordered, prevReceived: received, rate: Number(i.rate), receivedQty: due, acceptedQty: due, rejectedQty: '0', damagedQty: '0' };
     }));
-    setDraftLines(items);
+    if (data.warehouseId) setHeader((h) => ({ ...h, warehouseId: data.warehouseId as string }));
   };
 
   const loadAttachments = async (id: string) => {
@@ -354,64 +356,6 @@ export default function GrnPage() {
             </div>
         </div>
           </div>
-      )}
-
-      {detail && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiPackage /> {detail.docNo}</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''}{detail.vehicleNo ? ` · ${detail.vehicleNo}` : ''}</p>
-              </div>
-              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.DRAFT}`}>{detail.status.replace(/_/g, ' ')}</span>
-                <a href={`/grn/${detail.id}/mrn`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800/60">
-                  MRN Print
-                </a>
-                {detail.status === 'DRAFT' && canDo('grn', 'approve') && (
-                  <button onClick={() => post(detail.id)} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg">
-                    <FiCheckCircle /> Post to Stock
-                  </button>
-                )}
-              </div>
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500 dark:text-slate-400">
-                  <tr><th className="py-1.5">Product</th><th className="py-1.5 text-center">Received</th><th className="py-1.5 text-center">Accepted</th><th className="py-1.5 text-center">Rejected</th><th className="py-1.5 text-center">Damaged</th><th className="py-1.5 text-center">Rate</th></tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-                  {detail.items.map((i) => (
-                    <tr key={i.id}>
-                      <td className="py-1.5 text-gray-700 dark:text-slate-300">{i.productName} <span className="text-gray-400">({i.unit})</span></td>
-                      <td className="py-1.5 text-center">{Number(i.receivedQty)}</td>
-                      <td className="py-1.5 text-center text-green-600">{Number(i.acceptedQty)}</td>
-                      <td className="py-1.5 text-center text-red-500">{Number(i.rejectedQty)}</td>
-                      <td className="py-1.5 text-center text-yellow-600">{Number(i.damagedQty)}</td>
-                      <td className="py-1.5 text-center">{Number(i.rate).toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <DocumentUploader
-                title="Supporting Documents"
-                documents={attachments}
-                canEdit={canDo('grn', 'edit') && detail.status === 'DRAFT'}
-                canDelete={canDo('grn', 'delete') && detail.status === 'DRAFT'}
-                category={uploadCategory}
-                onCategoryChange={setUploadCategory}
-                categories={[{value:'ORIGINAL_MRN',label:'Original MRN'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'GATE_ENTRY',label:'Gate Entry'},{value:'MATERIAL_PHOTO',label:'Material Photograph'},{value:'QUALITY_REPORT',label:'Quality Inspection Report'}]}
-                onUpload={uploadAttachment}
-                onDelete={removeAttachment}
-                uploading={uploading}
-                busyId={docBusyId}
-              />
-            </div>
-          </div>
-        </div>
       )}
 
       {detail && (

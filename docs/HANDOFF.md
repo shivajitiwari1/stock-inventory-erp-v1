@@ -4,8 +4,8 @@
 
 ## Live state
 
-- Site: https://erp.ssgrouptech.com, deployment `dpl_DeHr7GvBbft36T86pajxCkBXxaPJ` from `feature/erp-qa-20270102`.
-- Source: pull request 7 is merged. The backup, print and Project Requests work is in a second pull request from the same branch; until it is merged, a deployment from `main` removes it.
+- Site: https://erp.ssgrouptech.com, deployed from `feature/erp-qa-20270102` (third pull request).
+- Source: pull requests 7 and 8 are merged. The screen fixes below are on the branch only; until it is merged, a deployment from `main` removes them.
 - Rollback: `vercel rollback dpl_BKw8CiMebhiuP2kWvK1VKr1Nf8cG` returns to the version live before this work (`7e82349`).
 
 ## Fixed and checked live
@@ -72,6 +72,23 @@ From 12:47 to 13:16 UTC some live requests failed with "read-only transaction". 
 
 **Never run `SET` through port 6543.** Use `BEGIN READ ONLY` or `SET LOCAL` inside a transaction.
 
+## Recorded screen test (ACME, live)
+
+Every module was added to, edited and deleted or cancelled through the real screens, with a second user approving. Earlier workflow tests called the API, so they missed faults in the forms themselves. Found and fixed:
+
+- **New GRN could not be saved at all**: the form filled its lines under old field names, so the order link and quantities were lost.
+- Supplier edits and transfer edits were refused (403); a transfer whose product was changed kept the old product.
+- The first work location or cost centre could not be created (Parent was compulsory); tax rates needed an end date.
+- A new payable bill was refused unless every optional amount was typed.
+- Gate Entry hid its document upload behind an older copy of the same window, and its list columns were shifted.
+- Completed transfers could be deleted. Only transfers that moved no stock can be; others are reversed.
+- Suppliers and contractors named on documents could be deleted, orphaning them. Now refused (409).
+- Wide windows slid under the menu; the Administrator role was offered for new users although the server refuses it.
+
+**Test mistake.** The first live recording pressed a second Delete after its own and removed two ACME test suppliers ("QA Test Supplier 20261230", "QA-RESET-20261228-Supplier"). Both were restored with their original IDs, name, status and city or state. Any email, phone, address or GST number they held is lost. No other company was touched. The recorder now refuses changes to records it did not create.
+
+ACME had no state on file, so no supplier invoice could be saved there; it is now set to Delhi. Check the state and GSTIN of every real company before use.
+
 ## Not tested
 
 - Live: plan publishing (it would change the public price page), billing and company deletion (switched off in production). All three pass locally in `platform.mjs`
@@ -79,7 +96,6 @@ From 12:47 to 13:16 UTC some live requests failed with "read-only transaction". 
 - GRN and gate entry attachments live (the test company has no such records); scanned PDFs, which the OCR engine does not support
 - The DMR entry printout; the older MySQL scripts in `tests/integration`
 - Notification emails; load from many users at once; speed on slow phones
-- Creating transactions on the live site: workflows were run on an isolated local database
 
 ## Rerun
 

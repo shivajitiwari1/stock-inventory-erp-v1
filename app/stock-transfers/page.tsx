@@ -189,11 +189,11 @@ export default function StockTransfersPage() {
     try {
       const res = await fetch(`/api/stock-transfers/${id}`, { method: 'DELETE' });
       // 404 means already deleted — treat as success, keep removed from UI
-      if (!res.ok && res.status !== 404) throw new Error(`${res.status}`);
-    } catch {
+      if (!res.ok && res.status !== 404) throw new Error((await res.json().catch(() => null))?.error ?? 'Failed to delete. Please try again.');
+    } catch (err) {
       setTransfers(previous);
       writeCache(previous);
-      setError('Failed to delete. Please try again.');
+      setError(err instanceof Error ? err.message : 'Failed to delete. Please try again.');
     } finally {
       setDeletingId(null);
     }
@@ -372,7 +372,7 @@ export default function StockTransfersPage() {
                         <FiEdit className="w-4 h-4" />
                       </button>
                     )}
-                    {canDo('stock-transfers', 'delete') && (
+                    {['DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'CANCELLED'].includes(transfer.status) && canDo('stock-transfers', 'delete') && (
                       <button
                         aria-label="Delete"
                         onClick={() => handleDelete(transfer.id)}
@@ -502,6 +502,7 @@ function TransferModal({ transfer, warehouses, projects, products, onClose, onSa
   const [inventory, setInventory] = useState<any[]>([]);
   const [loadingInventory, setLoadingInventory] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (!formData.fromWarehouseId) { setInventory([]); return; }
@@ -549,6 +550,7 @@ function TransferModal({ transfer, warehouses, projects, products, onClose, onSa
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitDisabled) return;
+    setSaveError('');
     setSaving(true);
     try {
       const url = transfer ? `/api/stock-transfers/${transfer.id}` : '/api/stock-transfers';
@@ -556,14 +558,19 @@ function TransferModal({ transfer, warehouses, projects, products, onClose, onSa
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        // The server takes the company from the session and refuses a request that names one.
+        body: JSON.stringify({ ...formData, companyId: undefined, productId: undefined }),
       });
       if (response.ok) {
         const saved = await response.json();
         onSave(saved);
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setSaveError(data.error || 'The transfer could not be saved. Please try again.');
       }
     } catch (error) {
       console.error('Failed to save transfer:', error);
+      setSaveError('The transfer could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -579,6 +586,7 @@ function TransferModal({ transfer, warehouses, projects, products, onClose, onSa
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {saveError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{saveError}</p>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">From Project</label>

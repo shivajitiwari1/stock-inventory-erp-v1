@@ -120,11 +120,11 @@ export default function ContractorsPage() {
     writeCache(updated);
     try {
       const res = await fetch(`/api/contractors/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(`${res.status}`);
-    } catch {
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Failed to delete. Please try again.');
+    } catch (err) {
       setContractors(previous);
       writeCache(previous);
-      setError('Failed to delete. Please try again.');
+      setError(err instanceof Error ? err.message : 'Failed to delete. Please try again.');
     } finally {
       setDeletingId(null);
     }
@@ -222,6 +222,7 @@ export default function ContractorsPage() {
                     )}
                     {canDo('contractors', 'delete') && (
                     <button
+                      aria-label="Delete"
                       onClick={() => handleDelete(c.id)}
                       disabled={!!deletingId}
                       className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed inline-block"

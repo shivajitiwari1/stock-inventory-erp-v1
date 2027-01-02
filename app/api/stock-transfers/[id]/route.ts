@@ -121,6 +121,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       // stock ledger entries already posted depend on them.
       const changedPhysical = fromWhId !== existing.fromWarehouseId || toWhId !== existing.toWarehouseId
         || qty !== Number(existing.quantity)
+        || productName !== existing.productName
         || (body.productId && existing.productId && body.productId !== existing.productId);
       if (changedPhysical && LOCKED_STATUSES.has(existing.status)) {
         throw Object.assign(new Error('Warehouses, product and quantity cannot be changed after approval'), { status: 409 });
@@ -131,10 +132,13 @@ async function runPUT(request: NextRequest, context: RouteContext) {
       if (warehouses.length !== 2) throw Object.assign(new Error('Unknown source or destination warehouse'), { status: 400 });
       const projectOf = (whId: string) => warehouses.find((w) => w.id === whId)?.projectId ?? null;
 
-      let productId = body.productId || existing.productId || '';
+      // A new product name needs its own id, or stock would move for the old product.
+      const renamed = productName !== existing.productName;
+      let productId = body.productId || (renamed ? '' : existing.productId) || '';
       if (!productId && productName) {
         const [prod] = await conn.query<RowDataPacket[]>('SELECT id FROM products WHERE name = ? AND companyId = ? LIMIT 1', [productName, user.companyId]);
         productId = prod[0]?.id ?? '';
+        if (renamed && !productId) throw Object.assign(new Error('Unknown product'), { status: 400 });
       }
 
       const state = await postedTransferState(conn, user.companyId, id);
@@ -220,6 +224,10 @@ async function runPUT(request: NextRequest, context: RouteContext) {
         `UPDATE stock_transfers SET fromWarehouseId = ?, toWarehouseId = ?, fromProjectId = ?, toProjectId = ?, productName = ?, productId = ?, quantity = ?, status = ?, receivedQty = ? WHERE id = ? AND companyId = ?`,
         [fromWhId, toWhId, projectOf(fromWhId), projectOf(toWhId), productName, productId, qty, statusToWrite, nextReceivedQty, id, user.companyId]
       );
+      if (!LOCKED_STATUSES.has(existing.status) && newStatus === existing.status) {
+        await conn.query('UPDATE stock_transfers SET expectedReceiptDate = ?, reason = ?, remarks = ? WHERE id = ?',
+          [(body.expectedReceiptDate ?? existing.expectedReceiptDate) || null, body.reason ?? existing.reason, body.remarks ?? existing.remarks, id]);
+      }
       if (statusToWrite === 'APPROVED') await conn.query('UPDATE stock_transfers SET approvedBy = ? WHERE id = ?', [user.id, id]);
       if (statusToWrite === 'DISPATCHED') await conn.query('UPDATE stock_transfers SET dispatchedAt = NOW(), dispatchedBy = ? WHERE id = ?', [user.id, id]);
       if (statusToWrite === 'IN_TRANSIT') await conn.query('UPDATE stock_transfers SET dispatchedAt = COALESCE(dispatchedAt, NOW()), dispatchedBy = COALESCE(dispatchedBy, ?) WHERE id = ?', [user.id, id]);
@@ -247,17 +255,10 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
       const existing = rows[0];
       if (!existing) throw Object.assign(new Error('Transfer not found'), { status: 404 });
 
-      // Restore any stock that was posted through the ledger (dispatch, partial
-      // receipts or completed movements) before removing the document.
+      // Once stock has moved the document is history: Reverse returns the stock and keeps the record.
       const state = await postedTransferState(conn, user.companyId, id);
-      if (state.outPosted > 0 || state.inPosted > 0) {
-        await reverseTransferPosting(conn, {
-          companyId: user.companyId, actorId: user.id, actorName: user.name,
-          productId: existing.productId || '',
-          fromWhId: existing.fromWarehouseId, toWhId: existing.toWarehouseId,
-          qty: Number(existing.quantity), ref: id, reverseSeq: `${Date.now()}-d`,
-          binId: existing.binId ?? null, toBinId: existing.toBinId ?? null,
-        });
+      if (!['DRAFT', 'SUBMITTED', 'REJECTED', 'APPROVED', 'CANCELLED'].includes(String(existing.status)) || state.outPosted > 0 || state.inPosted > 0) {
+        throw Object.assign(new Error('This transfer has moved stock and cannot be deleted. Use Reverse instead.'), { status: 409 });
       }
 
       await conn.query('DELETE FROM stock_transfers WHERE id = ? AND companyId = ?', [id, user.companyId]);

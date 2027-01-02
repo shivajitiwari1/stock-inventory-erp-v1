@@ -1,3 +1,4 @@
+import { usedBy } from '@/lib/inUse';
 import {tenantHandler} from '@/lib/tenantHandler';
 import { NextRequest, NextResponse } from 'next/server';
 import { d1Query, d1Run } from '@/lib/d1';
@@ -27,6 +28,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
     const body = await request.json();
+    if (body.name !== undefined && !String(body.name ?? '').trim()) return NextResponse.json({ error: 'Contractor name is required' }, { status: 400 });
 
     const [existing] = await d1Query<Record<string, unknown>>('SELECT * FROM contractors WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!existing) {
@@ -102,6 +104,8 @@ async function runDELETE(request: NextRequest, context: RouteContext) {
     if (!existing) {
       return NextResponse.json({ error: 'Contractor not found' }, { status: 404 });
     }
+    const used = await usedBy('contractorId', id);
+    if (used) return NextResponse.json({ error: `${existing.name} is used by ${used} and cannot be deleted. Set the status to Inactive instead.` }, { status: 409 });
 
     const { userId, userName } = await getAuditUser(request);
     const ipAddress = getClientIp(request);

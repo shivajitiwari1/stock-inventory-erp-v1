@@ -151,7 +151,7 @@ export function parseMasterField(
   if (field === 'status') {
     return { ok: true, value: raw === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE' };
   }
-  if (field === 'startDate' || field === 'endDate') {
+  if (['startDate', 'endDate', 'effectiveFrom', 'effectiveTo'].includes(field)) {
     if (raw === '' || raw === null || raw === undefined) return { ok: true, value: null };
     const d = asDateString(raw);
     if (!d) return { ok: false, error: `${field} must be a valid date (YYYY-MM-DD)` };

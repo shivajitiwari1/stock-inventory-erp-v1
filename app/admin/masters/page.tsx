@@ -1,5 +1,6 @@
 import MasterCrud from '@/components/MasterCrud'
 import {notFound} from 'next/navigation'
+import {MASTER_ENTITIES} from '@/lib/masters'
 const screens:Record<string,[string,...string[]]>={
  categories:['Material Categories','name'],brands:['Brands','name'],uoms:['Units of Measure','code','name','conversion'],
  departments:['Departments','code','name'],projects:['Projects','code','name','siteAddress','city','state'],
@@ -25,12 +26,11 @@ const selects:Record<string,string[]>={
  termType:['ADVANCE','ON_DELIVERY','NET','MILESTONE','INSTALLMENT'],
  dueDateBasis:['INVOICE_DATE','BILL_RECEIPT_DATE','WORK_CERTIFICATION_DATE','CONTRACTUAL_DATE'],
 }
-const optionalByEntity:Record<string,string[]>={
- bins:['locationId','binType'],
- 'warehouse-locations':['locationType'],
-}
+// The form asks for what the server requires, plus these; demanding more made a first work location impossible (it needed a parent).
+const alsoRequired:Record<string,string[]>={bins:['warehouseId'],taxes:['ratePercent'],'payment-terms':['days']}
 const extraColumns:Record<string,string[]>={bins:['currentUsage']}
-const humanize=(s:string)=>s.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase())
+const humanize=(key:string)=>key.replace(/Id$/, '').replace(/_+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b(cgst|sgst|igst|gst)\b/gi, (w) => w.toUpperCase()).replace(/\bPercent$/, '%').replace(/^./, (c) => c.toUpperCase())
+const choice=(v:string)=>{const s=v.replace(/_/g,' ').toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1)}
 export default async function Masters({searchParams}:{searchParams:Promise<{entity?:string}>}){
  const entity=((await searchParams).entity??'categories')
  if(typeof entity!=='string'||!Object.hasOwn(screens,entity))notFound()
@@ -38,9 +38,9 @@ export default async function Masters({searchParams}:{searchParams:Promise<{enti
  return <MasterCrud key={entity} title={title} entity={entity} columns={[...keys,...(extraColumns[entity]??[]),'status']} fields={keys.map(key=>({
    key,
    label:key==='warehouseId'?'Warehouse':key==='locationId'?'Location':humanize(key),
-   type:/Percent$|days|conversion/.test(key)?'number':selects[key]?'select':'text',
+   type:/Percent$|^days$|^graceDays$|conversion/.test(key)?'number':/^effective/.test(key)?'date':selects[key]?'select':'text',
    relation:relationsByEntity[entity]?.[key],
-   options:selects[key]?.map(v=>({value:v,label:humanize(v)})),
-   optional:optionalByEntity[entity]?.includes(key),
+   options:selects[key]?.map(v=>({value:v,label:choice(v)})),
+   optional:![...MASTER_ENTITIES[entity].required,...(alsoRequired[entity]??[])].includes(key),
  }))}/>
 }

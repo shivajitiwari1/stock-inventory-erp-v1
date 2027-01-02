@@ -42,7 +42,7 @@
 | No-permission staff | Reads only own session, modules and project list; writes refused |
 | Cross-tenant record access | 24 requests, all refused |
 | Live data integrity (4 tenant schemas) | No negative stock, ledger mismatches, overpayments or duplicate invoices |
-| Unit tests, typecheck, production build | 241 of 241, pass, pass |
+| Unit tests, typecheck, production build | 258 of 258, pass, pass |
 | Accessibility (axe, 20 pages) | No serious or critical violations |
 | Firefox and WebKit, live | 16 of 16 page checks pass |
 | Live API time | Typically 340 to 620 ms from India |

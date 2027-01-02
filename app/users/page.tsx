@@ -652,7 +652,7 @@ function UserModal({ user, roles, onClose, onSave }: { user: User | null; roles:
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Role *</label>
               <select aria-label="Role" value={form.role} onChange={e => handleRoleChange(e.target.value)} className={inputCls}>
-                {roles.map(r => <option key={r.key} value={r.key}>{r.name}</option>)}
+                {roles.filter(r => r.key === user?.role || !/ADMIN|PLATFORM/i.test(r.key)).map(r => <option key={r.key} value={r.key}>{r.name}</option>)}
               </select>
               {isAdmin && <p className="text-xs text-red-500 mt-1">Admin role has full access to everything</p>}
             </div>

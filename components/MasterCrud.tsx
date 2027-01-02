@@ -11,7 +11,7 @@ import { Input, Select } from '@/components/ui/form';
 export interface MasterField {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'select';
+  type?: 'text' | 'number' | 'select' | 'date';
   placeholder?: string;
   width?: string;
   optional?: boolean;
@@ -28,7 +28,7 @@ interface Props {
   columns: string[];
 }
 
-const humanize = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+const humanize = (key: string) => key.replace(/Id$/, '').replace(/_+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b(cgst|sgst|igst|gst)\b/gi, (w) => w.toUpperCase()).replace(/\bPercent$/, '%').replace(/^./, (c) => c.toUpperCase());
 
 export default function MasterCrud({ entity, title, subtitle, fields, columns }: Props) {
   const { canDo } = useAuth();
@@ -105,7 +105,9 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
   const create = async () => {
     setMessage('');
     const res = await fetch(`/api/masters/${entity}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      // Blank optional fields are left out so the server applies its defaults.
+      body: JSON.stringify(Object.fromEntries(Object.entries(form).filter(([, v]) => String(v ?? '').trim() !== ''))),
     });
     const data = await res.json();
     if (!res.ok) { setMessage(data.error ?? 'Create failed'); return; }
@@ -209,6 +211,7 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                   <Select
                     key={f.key}
                     label={f.label}
+                    required={!f.optional}
                     value={form[f.key] ?? ''}
                     onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                   >
@@ -219,7 +222,8 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                   <Input
                     key={f.key}
                     label={f.label}
-                    type={f.type === 'number' ? 'number' : 'text'}
+                    required={!f.optional}
+                    type={f.type === 'number' || f.type === 'date' ? f.type : 'text'}
                     step={f.type === 'number' ? 'any' : undefined}
                     min={f.type === 'number' ? 0 : undefined}
                     value={form[f.key] ?? ''}
@@ -317,9 +321,10 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
                             </Select>
                           ) : (
                             <Input
-                              type={fields.find((f) => f.key === key)?.type === 'number' ? 'number' : 'text'}
-                              step="any" min={0}
-                              value={editValues[key] ?? ''}
+                              aria-label={fields.find((f) => f.key === key)?.label}
+                              type={fields.find((f) => f.key === key)?.type ?? 'text'}
+                              {...(fields.find((f) => f.key === key)?.type === 'number' ? { step: 'any', min: 0 } : {})}
+                              value={fields.find((f) => f.key === key)?.type === 'date' ? (editValues[key] ?? '').slice(0, 10) : editValues[key] ?? ''}
                               onChange={(e) => setEditValues({ ...editValues, [key]: e.target.value })}
                               className="w-full py-1"
                             />
