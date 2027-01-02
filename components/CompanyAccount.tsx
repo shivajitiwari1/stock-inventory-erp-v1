@@ -1,5 +1,6 @@
 'use client'
 import PageLoader from './PageLoader'
+import CompanyGstForm from './CompanyGstForm'
 import {useAuth} from './AuthContext'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
@@ -131,6 +132,8 @@ export default function CompanyAccount({tab}:{tab:string}){
      </div>}
     </div>
    </div>
+
+   {tab==='company'&&user?.role==='ADMIN'&&details&&<CompanyGstForm profile={details} onSaved={()=>setNonce(n=>n+1)}/>}
 
    {tab==='subscription'&&<div className="erp-panel">
     <div className="erp-panel-head">

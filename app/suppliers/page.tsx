@@ -1,4 +1,5 @@
 'use client';
+import { INDIAN_STATES, stateOfGstin } from '@/lib/states';
 import PageLoader from '@/components/PageLoader';
 
 import { useEffect, useState } from 'react';
@@ -413,8 +414,12 @@ function SupplierModal({ supplier, onClose, onSave }: any) {
             <input type="tel" placeholder="Phone" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="City" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="Country" value={formData.country} onChange={(e) => setFormData({ ...formData, country: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            <input type="text" placeholder="State" value={formData.state ?? ''} onChange={(e) => setFormData({ ...formData, state: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
-            <input type="text" placeholder="GST No (e.g. 27AAAAA0000A1Z5)" maxLength={15} value={formData.gstNo ?? ''} onChange={(e) => setFormData({ ...formData, gstNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
+            <select aria-label="State" value={formData.state ?? ''} onChange={(e) => setFormData({ ...formData, state: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+              <option value="">State (needed for GST)</option>
+              {formData.state && !INDIAN_STATES.some(([, name]) => name === formData.state) && <option value={formData.state}>{formData.state}</option>}
+              {INDIAN_STATES.map(([code, name]) => <option key={code} value={name}>{name}</option>)}
+            </select>
+            <input type="text" placeholder="GST No (e.g. 27AAAAA0000A1Z5)" maxLength={15} value={formData.gstNo ?? ''} onChange={(e) => { const gstNo = e.target.value.toUpperCase(); setFormData({ ...formData, gstNo, state: stateOfGstin(gstNo) ?? formData.state }); }} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <input type="text" placeholder="PAN No (e.g. ABCDE1234F)" maxLength={10} value={formData.panNo ?? ''} onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" />
             <select aria-label="Company type" value={formData.companyType ?? ''} onChange={(e) => setFormData({ ...formData, companyType: e.target.value })} className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
               <option value="">Company Type</option>
