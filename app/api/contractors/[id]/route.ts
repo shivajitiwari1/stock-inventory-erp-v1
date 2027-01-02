@@ -27,6 +27,7 @@ async function runPUT(request: NextRequest, context: RouteContext) {
   try {
     const user = await getAuthUser(request);
     const body = await request.json();
+    if (body.name !== undefined && !String(body.name ?? '').trim()) return NextResponse.json({ error: 'Contractor name is required' }, { status: 400 });
 
     const [existing] = await d1Query<Record<string, unknown>>('SELECT * FROM contractors WHERE id = ? AND companyId = ?', [id, user.companyId]);
     if (!existing) {

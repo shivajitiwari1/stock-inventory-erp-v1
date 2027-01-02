@@ -43,6 +43,12 @@ async function runPOST(request: NextRequest) {
     if (!partyName) return NextResponse.json({ error: 'Party name is required' }, { status: 400 });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate)) return NextResponse.json({ error: 'Bill date is required (YYYY-MM-DD)' }, { status: 400 });
 
+    // The form sends untouched optional amounts as blanks; blank means none.
+    for (const key of ['taxAmount', 'retentionAmount', 'advanceRecovery', 'deductions']) {
+      if (String(body[key] ?? '').trim() === '') body[key] = '0';
+    }
+    if (String(body.billAmount ?? '').trim() === '') return NextResponse.json({ error: 'Bill amount is required' }, { status: 400 });
+
     let netPayable: string;
     try {
       netPayable = netPayableOf(body);

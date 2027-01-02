@@ -20,6 +20,7 @@ async function runPOST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     const body = await request.json();
+    if (!String(body.name ?? '').trim()) return NextResponse.json({ error: 'Contractor name is required' }, { status: 400 });
     const id = `${Date.now()}${Math.random().toString(36).slice(2)}`;
     const now = new Date().toISOString();
 

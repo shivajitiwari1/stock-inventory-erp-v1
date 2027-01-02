@@ -222,6 +222,7 @@ export default function ContractorsPage() {
                     )}
                     {canDo('contractors', 'delete') && (
                     <button
+                      aria-label="Delete"
                       onClick={() => handleDelete(c.id)}
                       disabled={!!deletingId}
                       className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed inline-block"

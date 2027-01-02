@@ -184,14 +184,13 @@ export default function GateEntryPage() {
                 <th className="px-4 py-2.5">Supplier</th>
                 <th className="px-4 py-2.5">Vehicle</th>
                 <th className="px-4 py-2.5">Challan</th>
-                <th className="px-4 py-2.5">Docs</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
-              {loading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
-                : rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No gate entries yet</td></tr>
+              {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+                : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No gate entries yet</td></tr>
                 : rows.map((r) => (
                   <tr key={r.id} onClick={() => openDetail(r.id)} className="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50">
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-slate-200">{r.docNo}</td>
@@ -316,173 +315,6 @@ export default function GateEntryPage() {
                 uploading={uploading}
                 busyId={docBusyId}
               />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
-              </div>
-              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
-                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
-                  <>
-                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
-                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
-                  </>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                {([
-                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
-                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
-                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
-                  ['PO', detail.poId], ['Created by', detail.createdByName],
-                ] as Array<[string, string | null]>).map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
-                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
-                  </div>
-                ))}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
-                </div>
-              </div>
-
-              <DocumentUploader
-                title="Supporting Documents"
-                documents={attachments}
-                canEdit={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
-                canDelete={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
-                category={uploadCategory}
-                onCategoryChange={setUploadCategory}
-                categories={[{value:'GATE_ENTRY',label:'Gate Entry'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'MATERIAL_PHOTO',label:'Material Photo'},{value:'OTHER',label:'Other'}]}
-                onUpload={uploadAttachment}
-                onDelete={removeAttachment}
-                uploading={uploading}
-                busyId={docBusyId}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
-              </div>
-              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
-                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
-                  <>
-                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
-                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
-                  </>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                {([
-                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
-                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
-                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
-                  ['PO', detail.poId], ['Created by', detail.createdByName],
-                ] as Array<[string, string | null]>).map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
-                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
-                  </div>
-                ))}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
-                </div>
-              </div>
-
-              <DocumentUploader
-                title="Supporting Documents"
-                documents={attachments}
-                canEdit={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
-                canDelete={canDo('gate-entry', 'edit') && detail.status === 'ENTERED'}
-                category={uploadCategory}
-                onCategoryChange={setUploadCategory}
-                categories={[{value:'GATE_ENTRY',label:'Gate Entry'},{value:'DELIVERY_CHALLAN',label:'Delivery Challan'},{value:'SUPPLIER_INVOICE',label:'Supplier Invoice'},{value:'MATERIAL_PHOTO',label:'Material Photo'},{value:'OTHER',label:'Other'}]}
-                onUpload={uploadAttachment}
-                onDelete={removeAttachment}
-                uploading={uploading}
-                busyId={docBusyId}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
-              </div>
-              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[detail.status] ?? STATUS_STYLES.CANCELLED}`}>{detail.status.replace(/_/g, ' ')}</span>
-                {detail.status === 'ENTERED' && canDo('gate-entry', 'edit') && (
-                  <>
-                    <button onClick={() => act(detail.id, 'exit')} className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg"><FiLogOut /> Record Exit</button>
-                    <button onClick={() => act(detail.id, 'cancel')} className="px-3 py-1.5 text-xs font-semibold border border-gray-300 dark:border-slate-600 rounded-lg text-gray-600 dark:text-slate-300">Cancel</button>
-                  </>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                {([
-                  ['Entry date', detail.entryDate], ['Exit at', detail.exitAt],
-                  ['Driver', detail.driverName], ['Transporter', detail.transporterName],
-                  ['Challan', detail.challanNo], ['Bill No', detail.billNo],
-                  ['PO', detail.poId], ['Created by', detail.createdByName],
-                ] as Array<[string, string | null]>).map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">{label}</p>
-                    <p className="text-gray-800 dark:text-slate-200 break-words">{value || '—'}</p>
-                  </div>
-                ))}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Material</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.materialSummary || '—'}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500">Remarks</p>
-                  <p className="text-gray-800 dark:text-slate-200">{detail.remarks || '—'}</p>
-                </div>
-              </div>
-
             </div>
           </div>
         </div>
