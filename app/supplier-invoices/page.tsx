@@ -10,6 +10,7 @@ import { useSidebar } from '@/components/SidebarContext';
 import DocumentUploader, { type DocItem } from '@/components/DocumentUploader';
 import { FormDatePicker, FormFileUpload, FormInput, FormSection, FormSelect } from '@/components/ui/form';
 import { useProject } from '@/components/ProjectContext';
+import { loadInvoiceOptionList } from '@/lib/supplier-invoice-option-list';
 
 interface InvRow {
   id: string; docNo: string; supplierName: string | null; invoiceNo: string | null; status: string;
@@ -166,6 +167,10 @@ export default function SupplierInvoicesPage() {
     } finally { setDocBusyId(null); }
   };
   const [showCreate, setShowCreate] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
+  const [unavailableOptions, setUnavailableOptions] = useState<string[]>([]);
+  const optionsRequest = useRef(0);
   const [editing, setEditing] = useState<InvDetail | null>(null);
   const createDateScope = useRef<HTMLDivElement>(null);
   const [suppliers, setSuppliers] = useState<Option[]>([]);
@@ -221,39 +226,55 @@ export default function SupplierInvoicesPage() {
     setGrnLinesInfo(null);
     setFormErrors({});
     setShowCreate(true);
-    try { await loadOptions(); } catch { setMessage('Could not load all invoice options. Please retry.'); }
+    await loadOptions();
   };
 
-  const loadOptions = async () => {
-    if (!suppliers.length) {
-      const data = await fetch('/api/suppliers').then((r) => r.json()).catch(() => []);
-      setSuppliers(Array.isArray(data) ? data : data.rows ?? []);
-    }
-    if (!products.length) {
-      const data = await fetch('/api/products').then((r) => r.json()).catch(() => []);
-      setProducts(Array.isArray(data) ? data : data.rows ?? []);
-    }
-    if (!grns.length) {
-      const data = await (await fetch('/api/grn?status=POSTED&pageSize=100')).json();
-      setGrns(data.rows ?? []);
-    }
-    if (!pos.length) {
-      const data = await (await fetch('/api/po?pageSize=100')).json();
-      setPos((data.rows ?? []).filter((p: { status: string }) => ['APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED'].includes(p.status)));
-    }
-    if (!taxRates.length || !terms.length || !departments.length || !workLocations.length || !costCentres.length) {
-      const [tr, pt, dp, wl, cc] = await Promise.allSettled([
-        fetch('/api/tax-rates').then((r) => r.ok ? r.json() : []),
-        fetch('/api/masters/payment-terms').then((r) => r.ok ? r.json() : []),
-        fetch('/api/masters/departments').then((r) => r.ok ? r.json() : []),
-        fetch('/api/masters/work-locations').then((r) => r.ok ? r.json() : []),
-        fetch('/api/masters/cost_centres').then((r) => r.ok ? r.json() : []),
+  const closeCreate = () => {
+    if (saving) return;
+    optionsRequest.current++;
+    setShowCreate(false);
+  };
+
+  const loadOptions = async (invoice?: InvDetail) => {
+    const request = ++optionsRequest.current;
+    setLoadingOptions(true);
+    setOptionsError('');
+    setUnavailableOptions([]);
+    try {
+      // Load independent lookups concurrently within their two existing groups.
+      // Always refresh the master lists, including empty, newly added, or archived terms.
+      const available = <T,>(rows: T[]) => ({ rows, unavailable: null });
+      const [sp, pr, gr, po] = await Promise.all([
+        suppliers.length ? available(suppliers) : loadInvoiceOptionList<Option>('/api/suppliers', 'Suppliers', 'array-or-rows'),
+        products.length ? available(products) : loadInvoiceOptionList<Option>('/api/products', 'Products', 'array-or-rows'),
+        grns.length ? available(grns) : loadInvoiceOptionList<GrnOption>('/api/grn?status=POSTED&pageSize=100', 'GRNs', 'rows', true),
+        pos.length ? available(pos) : loadInvoiceOptionList<(typeof pos)[number]>('/api/po?pageSize=100', 'Purchase orders', 'rows', true),
       ]);
-      if (tr.status === 'fulfilled' && Array.isArray(tr.value)) setTaxRates(tr.value);
-      if (pt.status === 'fulfilled' && Array.isArray(pt.value)) setTerms(pt.value);
-      if (dp.status === 'fulfilled' && Array.isArray(dp.value)) setDepartments(dp.value);
-      if (wl.status === 'fulfilled' && Array.isArray(wl.value)) setWorkLocations(wl.value);
-      if (cc.status === 'fulfilled' && Array.isArray(cc.value)) setCostCentres(cc.value);
+      const [tr, pt, dp, wl, cc] = await Promise.all([
+        loadInvoiceOptionList<TaxRateOption>('/api/tax-rates', 'GST slabs', 'array', true),
+        loadInvoiceOptionList<Option>('/api/masters/payment-terms', 'Payment terms', 'array', true),
+        loadInvoiceOptionList<Option>('/api/masters/departments', 'Departments', 'array', true),
+        loadInvoiceOptionList<Option>('/api/masters/work-locations', 'Work locations', 'array', true),
+        loadInvoiceOptionList<Option>('/api/masters/cost_centres', 'Cost centres', 'array', true),
+      ]);
+      if (request !== optionsRequest.current) return;
+      setSuppliers(sp.rows);
+      setProducts(pr.rows);
+      setGrns(gr.rows);
+      setPos(po.rows.filter((p) => ['APPROVED', 'ISSUED', 'PARTIAL_RECEIVED', 'RECEIVED'].includes(p.status)));
+      setTaxRates(tr.rows);
+      setTerms(pt.rows);
+      setDepartments(dp.rows);
+      setWorkLocations(wl.rows);
+      setCostCentres(cc.rows);
+      setUnavailableOptions([sp, pr, gr, po, tr, pt, dp, wl, cc].flatMap((result) => result.unavailable ? [result.unavailable] : []));
+      if (invoice?.grnId && !await loadGrnLines(invoice.grnId, invoice.poId ?? undefined, invoice.id, request)) {
+        if (request === optionsRequest.current) setMessage('Could not load current GRN quantities. Reopen the draft to retry; the server still validates quantities.');
+      }
+    } catch (error) {
+      if (request === optionsRequest.current) setOptionsError(error instanceof Error ? error.message : 'Could not load all invoice options.');
+    } finally {
+      if (request === optionsRequest.current) setLoadingOptions(false);
     }
   };
 
@@ -337,7 +358,7 @@ export default function SupplierInvoicesPage() {
     } finally { setActing(null); }
   };
 
-  const loadGrnLines = async (grnId: string, poId?: string, invoiceId?: string): Promise<GrnLinesInfo | null> => {
+  const loadGrnLines = async (grnId: string, poId?: string, invoiceId?: string, optionRequest?: number): Promise<GrnLinesInfo | null> => {
     setGrnLinesInfo(null);
     if (!grnId) return null;
     const qs = new URLSearchParams({ grnId });
@@ -346,7 +367,7 @@ export default function SupplierInvoicesPage() {
     const res = await fetch(`/api/supplier-invoices/grn-lines?${qs}`);
     if (!res.ok) return null;
     const data: GrnLinesInfo = await res.json();
-    setGrnLinesInfo(data);
+    if (optionRequest === undefined || optionRequest === optionsRequest.current) setGrnLinesInfo(data);
     return data;
   };
   const openEdit = async (invoice: InvDetail) => {
@@ -370,13 +391,9 @@ export default function SupplierInvoicesPage() {
     setGrnLinesInfo(null);
     setDetail(null);
     setShowCreate(true);
-    try {
-      await loadOptions();
-      if (invoice.grnId && !await loadGrnLines(invoice.grnId, invoice.poId ?? undefined, invoice.id)) {
-        setMessage('Could not load current GRN quantities. Reopen the draft to retry; the server still validates quantities.');
-      }
-    } catch { setMessage('Could not load all invoice options. Please retry.'); }
+    await loadOptions(invoice);
   };
+  const editSelectedDraft = () => detail ? openEdit(detail) : undefined;
   const applyGrnLines = (info: GrnLinesInfo) => {
     const billable = info.lines.filter((l) => l.remainingBillableQty > 0);
     if (!billable.length) return;
@@ -440,6 +457,7 @@ export default function SupplierInvoicesPage() {
   };
 
   const create = async () => {
+    if (loadingOptions || optionsError || saving) return;
     if (!reportDateInputs(createDateScope.current)) return;
     if (!validateCreate()) return;
     setSaving(true); setMessage('');
@@ -612,13 +630,26 @@ export default function SupplierInvoicesPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={() => { if (!saving) setShowCreate(false); }}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" style={overlayStyle} onClick={closeCreate}>
           <div ref={createDateScope} className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">{editing ? `Edit Draft ${editing.docNo}` : 'New Supplier Invoice'}</h2>
-              <button onClick={() => setShowCreate(false)} disabled={saving} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
+              <button onClick={closeCreate} disabled={saving} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close"><FiX /></button>
             </div>
+            {loadingOptions ? (
+              <div role="status" aria-live="polite" className="px-5 py-10 text-center text-sm text-gray-600 dark:text-slate-300">
+                Loading invoice options…
+              </div>
+            ) : optionsError ? (
+              <div className="px-5 py-6 space-y-3">
+                <p role="alert" className="text-sm text-red-600 dark:text-red-300">{optionsError} The invoice has not been saved.</p>
+                <button type="button" onClick={() => loadOptions(editing ?? undefined)} className="px-3 py-2 text-sm font-semibold rounded-lg border border-gray-300 dark:border-slate-600">Retry loading options</button>
+              </div>
+            ) : (
             <div className="px-5 py-4 space-y-4">
+              {unavailableOptions.length > 0 && (
+                <p role="status" className="text-sm text-amber-800 dark:text-amber-200">Some option lists are not available to your role: {unavailableOptions.join(', ')}. Saved selections are retained.</p>
+              )}
               <FormSection title="Invoice details">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <FormSelect label="Supplier" required disabled={Boolean(editing?.grnId)} value={form.supplierId} error={form.supplierId ? undefined : formErrors.supplierId}
@@ -764,10 +795,11 @@ export default function SupplierInvoicesPage() {
                 </div>
               </FormSection>
             </div>
+            )}
             <div className="sticky bottom-0 bg-white dark:bg-slate-800 px-5 py-3 border-t border-gray-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-2">
               {message && <p role="alert" className="mr-auto min-w-0 text-sm text-red-600 dark:text-red-300">{message}</p>}
-              <button onClick={() => setShowCreate(false)} disabled={saving} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
-              <button onClick={create} disabled={saving} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : editing ? 'Save changes' : 'Create Invoice'}</button>
+              <button onClick={closeCreate} disabled={saving} className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Cancel</button>
+              <button onClick={create} disabled={saving || loadingOptions || Boolean(optionsError)} className="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : editing ? 'Save changes' : 'Create Invoice'}</button>
             </div>
           </div>
         </div>
@@ -796,7 +828,7 @@ export default function SupplierInvoicesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {detail.status === 'DRAFT' && canDo('po', 'edit') && (
                     <>
-                    {detail.createdBy === user?.id && detail.draftVersion && <button type="button" onClick={() => openEdit(detail)} disabled={acting !== null || cancelOpen}
+                    {detail.createdBy === user?.id && detail.draftVersion && <button type="button" onClick={editSelectedDraft} disabled={acting !== null || cancelOpen}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-blue-300 text-blue-700 dark:border-blue-400/50 dark:text-blue-200 rounded-lg disabled:opacity-50">
                       Edit draft
                     </button>}

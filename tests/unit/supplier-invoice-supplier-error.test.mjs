@@ -12,6 +12,13 @@ const code = ts.transpileModule(source, { compilerOptions: {
   jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
 } }).outputText;
 
+const optionsCode = ts.transpileModule(
+  readFileSync(new URL('../../lib/supplier-invoice-option-list.ts', import.meta.url), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+).outputText;
+const optionsModule = { exports: {} };
+new Function('module', 'exports', optionsCode)(optionsModule, optionsModule.exports);
+
 function find(node, predicate) {
   if (Array.isArray(node)) return node.map(n => find(n, predicate)).find(Boolean);
   if (!React.isValidElement(node)) return undefined;
@@ -33,6 +40,7 @@ function mount() {
   };
   const deps = name => {
     if (name === 'react') return mockReact;
+    if (name === '@/lib/supplier-invoice-option-list') return optionsModule.exports;
     if (name === '@/components/ui/DateInput') return { reportDateInputs: () => true };
     if (name === '@/components/PageLoader') return { __esModule: true, default: () => null, PageLoadError: () => null, useInitialPageLoading: () => false };
     if (name === '@/components/AuthContext') return { useAuth: () => ({ canDo: () => true, canView: () => true, user: { id: 'qa' } }) };
