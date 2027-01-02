@@ -88,7 +88,7 @@ export default function PoInvoicePage() {
         {/* Header */}
         <div className="flex justify-between items-start border-b-2 border-gray-800 pb-3">
           <div>
-            <h1 className="text-xl font-bold">{company?.legalName || company?.name || 'SSB Group'}</h1>
+            <h1 className="text-xl font-bold">{company?.legalName || company?.name}</h1>
             {company?.address && <p className="text-xs text-gray-600 max-w-64">{company.address}</p>}
             <p className="text-xs text-gray-600">
               {[company?.city, company?.state, company?.pincode].filter(Boolean).join(', ')}

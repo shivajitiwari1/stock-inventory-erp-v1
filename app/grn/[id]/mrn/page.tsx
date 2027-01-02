@@ -93,7 +93,7 @@ export default function MrnPrintPage() {
       <div className="mx-auto my-6 bg-white text-gray-900 shadow-xl print:shadow-none print:my-0 w-[210mm] max-w-full min-h-[297mm] p-[12mm] erp-print-doc print:w-full print:min-h-0 print:p-0">
         <div className="flex justify-between items-start border-b-2 border-gray-800 pb-3">
           <div>
-            <h1 className="text-xl font-bold">{company?.legalName || company?.name || 'SSB Group'}</h1>
+            <h1 className="text-xl font-bold">{company?.legalName || company?.name}</h1>
             {company?.address && <p className="text-xs text-gray-600 max-w-64">{company.address}</p>}
             <p className="text-xs text-gray-600">{[company?.city, company?.state, company?.pincode].filter(Boolean).join(', ')}</p>
             <p className="text-xs text-gray-600">
