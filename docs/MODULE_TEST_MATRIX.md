@@ -31,8 +31,8 @@
 | Dashboard | PASS | PASS live, figures and card links | FIXED — VERIFIED |
 | Notifications, alerts, audit logs, support | PASS | NOT TESTED | IN PROGRESS |
 | OCR | PASS | PASS live, image and PDF | FIXED — VERIFIED |
-| Backup and restore | PASS | NOT TESTED | IN PROGRESS |
-| Super Admin | PASS, 22 pages and 6 company tabs | Access control and module switch PASS live; suspend, archive, delete, restore, plans and billing NOT TESTED | IN PROGRESS |
+| Backup and restore | PASS live on QA20261220 | Backup, archive, restore check PASS; rebuilding lost data NOT AVAILABLE | IN PROGRESS |
+| Super Admin | PASS, 22 pages and 6 company tabs | Access control, modules, suspend, hold, archive, restore PASS live; plans, billing, delete PASS locally only | PASS |
 
 ## Cross-cutting checks
 
