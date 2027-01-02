@@ -203,7 +203,7 @@ export default function PrPage() {
             <div className="px-5 py-4 space-y-3">
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 [&>*]:w-full [&>*]:min-w-0">
                 <select aria-label="Project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, departmentId: '', workLocationId: '', costCentreId: '' })} className={input}>
                   <option value="">Select project…</option>
                   {lookups.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -222,24 +222,24 @@ export default function PrPage() {
                     .filter((cc) => (!form.projectId || !cc.projectId || cc.projectId === form.projectId) && (!form.departmentId || !cc.departmentId || cc.departmentId === form.departmentId))
                     .map((cc) => <option key={String(cc.id)} value={String(cc.id)}>{String(cc.name)}</option>)}
                 </select>
-                <input type="date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
+                <input type="date" aria-label="Required date" value={form.requiredDate} onChange={(e) => setForm({ ...form, requiredDate: e.target.value })} className={input} />
                 <select aria-label="Priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
                   <option value="NORMAL">Normal</option>
                   <option value="HIGH">High</option>
                   <option value="URGENT">Urgent</option>
                 </select>
-                <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={`${input} col-span-2`} />
+                <input aria-label="Purpose" placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={`${input} min-[360px]:col-span-2`} />
               </div>
               <div className="space-y-2">
                 {lines.map((line, idx) => (
-                  <div key={idx} className="flex gap-2">
+                  <div key={idx} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_96px_112px_32px] gap-2 items-end [&>select]:col-span-2 sm:[&>select]:col-span-1 rounded-lg border border-gray-200 dark:border-slate-700 p-3 sm:border-0 sm:p-0 [&>*]:w-full [&>*]:min-w-0 [&_select]:w-full [&_select]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
                     <select aria-label="Product" value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={`${input} flex-1`}>
                       <option value="">Select product…</option>
                       {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <input type="number" min="0.0001" step="any" placeholder="Qty" value={line.requestedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, requestedQty: e.target.value } : l))} className={`${input} w-24`} />
-                    <input type="number" min="0" step="any" placeholder="Est. rate" value={line.estimatedRate} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, estimatedRate: e.target.value } : l))} className={`${input} w-28`} />
-                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
+                    <label className="min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 sm:sr-only">Qty</span><input type="number" min="0.0001" step="any" placeholder="Qty" value={line.requestedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, requestedQty: e.target.value } : l))} className={`${input} w-24`} /></label>
+                    <label className="min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 sm:sr-only">Est. rate</span><input type="number" min="0" step="any" placeholder="Est. rate" value={line.estimatedRate} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, estimatedRate: e.target.value } : l))} className={`${input} w-28`} /></label>
+                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} aria-label="Remove line" className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
                   </div>
                 ))}
                 <button onClick={() => setLines([...lines, { productId: '', requestedQty: '', estimatedRate: '' }])} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><FiPlus /> Add line</button>

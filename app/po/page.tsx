@@ -262,7 +262,7 @@ export default function PoPage() {
             <div className="px-5 py-4 space-y-3">
               {lookupState === 'loading' && <p role="status" className="text-sm text-blue-600 dark:text-blue-300">Loading form options…</p>}
               {lookupState === 'error' && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not load form options. <button type="button" className="underline" onClick={() => { setLookupState('loading'); setLookupRetry(n => n + 1); }}>Retry</button></p>}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 gap-3 items-end [&>*]:w-full [&>*]:min-w-0 [&_select]:w-full [&_select]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
                 <select aria-label="Supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} className={input}>
                   <option value="">Select supplier…</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -305,19 +305,19 @@ export default function PoPage() {
                 </select>
               </div>
               <div className="space-y-2">
-                <div className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_90px_90px_80px_32px] gap-2 text-[11px] uppercase tracking-wide text-gray-400 px-1">
                   <span>Product</span><span>Qty</span><span>Rate</span><span>GST %</span><span />
                 </div>
                 {lines.map((line, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_90px_90px_80px_32px] gap-2">
+                  <div key={idx} className="grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_90px_90px_80px_32px] gap-2 items-end [&>select]:col-span-3 sm:[&>select]:col-span-1 rounded-lg border border-gray-200 dark:border-slate-700 p-3 sm:border-0 sm:p-0 [&>*]:w-full [&>*]:min-w-0 [&_select]:w-full [&_select]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
                     <select aria-label="Product" value={line.productId} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, productId: e.target.value } : l))} className={input}>
                       <option value="">Select…</option>
                       {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <input type="number" min="0.0001" step="any" value={line.orderedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, orderedQty: e.target.value } : l))} className={input} />
-                    <input type="number" min="0" step="any" value={line.rate} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, rate: e.target.value } : l))} className={input} />
-                    <input type="number" min="0" step="any" value={line.taxPercent} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, taxPercent: e.target.value } : l))} className={input} />
-                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
+                    <label className="min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 sm:sr-only">Qty</span><input type="number" min="0.0001" step="any" value={line.orderedQty} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, orderedQty: e.target.value } : l))} className={input} /></label>
+                    <label className="min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 sm:sr-only">Rate</span><input type="number" min="0" step="any" value={line.rate} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, rate: e.target.value } : l))} className={input} /></label>
+                    <label className="min-w-0"><span className="mb-1 block text-[11px] text-gray-500 dark:text-slate-400 sm:sr-only">GST %</span><input type="number" min="0" step="any" value={line.taxPercent} onChange={(e) => setLines(lines.map((l, i) => i === idx ? { ...l, taxPercent: e.target.value } : l))} className={input} /></label>
+                    <button onClick={() => setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)} aria-label="Remove line" className="p-2 text-gray-400 hover:text-red-500"><FiTrash2 /></button>
                   </div>
                 ))}
                 <button onClick={() => setLines([...lines, { productId: '', orderedQty: '', rate: '', taxPercent: '18' }])} className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><FiPlus /> Add line</button>

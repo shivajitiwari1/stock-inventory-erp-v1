@@ -1,0 +1,46 @@
+# Module test matrix, 2 January 2027
+
+**Live page** = loads on the live site without errors or sideways scrolling at 1366, 390 and 320px. **Workflow** = create, approve and guard rules run on an isolated local database with ledger checks.
+
+| Module | Live page | Workflow | Status |
+|---|---|---|---|
+| Material requisition | PASS | PASS | PASS |
+| Purchase requisition | PASS | PASS | PASS |
+| RFQ, quotations, comparison | PASS | PASS | PASS |
+| Purchase order | PASS | PASS | PASS |
+| Gate entry | PASS | PASS | PASS |
+| GRN | PASS | PASS | PASS |
+| Quality inspection | PASS | PASS | PASS |
+| Supplier invoices | PASS | PASS | PASS |
+| Payables and payments | PASS | PASS | PASS |
+| Purchase return | PASS | Stock PASS, supplier balance FAIL | FAIL, owner decision |
+| Stock issue | PASS | PASS | PASS |
+| Material return | PASS | PASS | FIXED, VERIFIED |
+| Reservations | PASS | PASS | PASS |
+| Stock transfers | PASS | PASS | PASS |
+| Stock adjustment | PASS | PASS, no approval step | Owner decision |
+| Physical verification | PASS | PASS | PASS |
+| Work orders, contractor bills | PASS | PASS | PASS |
+| Labour billing | PASS | PASS | PASS |
+| Projects | PASS | PASS | PASS |
+| MRN, bin transfer, scrap, consumption, supply receipts | PASS | NOT TESTED | IN PROGRESS |
+| DMR register, mapping, import, reports | PASS | NOT TESTED | IN PROGRESS |
+| Products, suppliers, contractors, departments, units, warehouses, other masters | PASS | NOT TESTED | IN PROGRESS |
+| Users, roles, sequences, approval settings, company settings | PASS | NOT TESTED | IN PROGRESS |
+| Reports (stock, purchase, supplier, GST, project, payment) | PASS | NOT TESTED | IN PROGRESS |
+| Dashboard, notifications, alerts, audit logs, support | PASS | NOT TESTED | IN PROGRESS |
+| OCR, backup and restore | PASS | NOT TESTED | IN PROGRESS |
+| Super Admin | Sign-in page only | BLOCKED, emailed code | BLOCKED |
+
+## Cross-cutting checks
+
+| Check | Result |
+|---|---|
+| Signed-out access | 239 requests, none exposed data |
+| No-permission staff | Reads only own session, modules and project list; writes refused |
+| Cross-tenant record access | 24 requests, all refused |
+| Live data integrity (4 tenant schemas) | No negative stock, ledger mismatches, overpayments or duplicate invoices |
+| Unit tests, typecheck, production build | 241 of 241, pass, pass |
+| Accessibility (axe, 20 pages) | No serious or critical violations |
+| Firefox and WebKit, live | 16 of 16 page checks pass |
+| Live API time | Typically 340 to 620 ms from India |
