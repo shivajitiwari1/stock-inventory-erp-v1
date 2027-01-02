@@ -168,7 +168,7 @@ export default function ProductsPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="h-4 w-4" />
           </button>
         </div>
@@ -176,7 +176,7 @@ export default function ProductsPage() {
       {success && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300">
           <span>{success}</span>
-          <button onClick={() => setSuccess(null)} className="shrink-0 text-green-600 hover:text-green-800">
+          <button aria-label="Close" onClick={() => setSuccess(null)} className="shrink-0 text-green-600 hover:text-green-800">
             <FiX className="h-4 w-4" />
           </button>
         </div>
@@ -420,7 +420,7 @@ function ProductModal({ product, warehouses, suppliers, categories, uoms, onClos
       <div className="relative w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{product ? 'Edit Product' : 'Add Product'}</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -433,7 +433,7 @@ function ProductModal({ product, warehouses, suppliers, categories, uoms, onClos
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Category *</label>
-              <select
+              <select aria-label="Category"
                 value={formData.categoryId}
                 onChange={e => setCategory(e.target.value)}
                 className={inputCls}
@@ -460,7 +460,7 @@ function ProductModal({ product, warehouses, suppliers, categories, uoms, onClos
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Supplier</label>
-              <select value={formData.supplierId} onChange={e => setSupplier(e.target.value)} className={inputCls}>
+              <select aria-label="Supplier" value={formData.supplierId} onChange={e => setSupplier(e.target.value)} className={inputCls}>
                 <option value="">Select Supplier (optional)</option>
                 {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
@@ -469,7 +469,7 @@ function ProductModal({ product, warehouses, suppliers, categories, uoms, onClos
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Unit Type</label>
-                <select value={formData.unitType} onChange={e => setFormData({ ...formData, unitType: e.target.value })}
+                <select aria-label="Unit type" value={formData.unitType} onChange={e => setFormData({ ...formData, unitType: e.target.value })}
                   className={inputCls}>
                   <option value="">Select Unit</option>
                   {formData.unitType && !uoms.some(u => (u.code || u.name) === formData.unitType) && (
@@ -514,7 +514,7 @@ function ProductModal({ product, warehouses, suppliers, categories, uoms, onClos
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Warehouse</label>
-                  <select value={warehouseId} onChange={e => setWarehouseId(e.target.value)} className={inputCls}>
+                  <select aria-label="Warehouse" value={warehouseId} onChange={e => setWarehouseId(e.target.value)} className={inputCls}>
                     <option value="">All Warehouses</option>
                     {warehouses.map(w => <option key={w.id} value={w.id}>{w.projectName ? `${w.projectName} — ${w.name}` : w.name}</option>)}
                   </select>

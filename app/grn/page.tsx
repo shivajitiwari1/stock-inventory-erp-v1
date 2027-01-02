@@ -230,7 +230,7 @@ export default function GrnPage() {
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search GRN no, supplier, bill, challan..." className={`${input} w-full pl-9`} />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           <option value="DRAFT">DRAFT</option>
           <option value="POSTED">POSTED</option>
@@ -364,7 +364,7 @@ export default function GrnPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiPackage /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''}{detail.vehicleNo ? ` · ${detail.vehicleNo}` : ''}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
@@ -422,7 +422,7 @@ export default function GrnPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiPackage /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''}{detail.vehicleNo ? ` · ${detail.vehicleNo}` : ''}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">

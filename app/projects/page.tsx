@@ -466,7 +466,7 @@ export default function MyProjectsPage() {
               </div>
               <div className="erp-field">
                 <span>Project Type</span>
-                <select value={projectForm.projectType} onChange={(e) => setProjectForm({ ...projectForm, projectType: e.target.value })} className={inputCls}>
+                <select aria-label="Project type" value={projectForm.projectType} onChange={(e) => setProjectForm({ ...projectForm, projectType: e.target.value })} className={inputCls}>
                   <option value="">Select type…</option>
                   {projectTypeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>

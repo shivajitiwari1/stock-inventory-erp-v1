@@ -293,7 +293,7 @@ export default function OcrPage() {
                     <FiRefreshCw className={processing ? 'animate-spin' : ''} /> {detail.status === 'FAILED' ? 'Retry OCR' : 'Process now'}
                   </button>
                 )}
-                <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+                <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
               </div>
             </div>
 
@@ -370,7 +370,7 @@ export default function OcrPage() {
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, rate: e.target.value === '' ? null : Number(e.target.value) } : x))} className={`${input} py-1`} />
                             <input type="number" step="any" value={l.amount ?? ''} placeholder="Amount"
                               onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, amount: e.target.value === '' ? null : Number(e.target.value) } : x))} className={`${input} py-1`} />
-                            <button onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1 text-gray-400 hover:text-red-500"><FiX /></button>
+                            <button aria-label="Remove line" onClick={() => setLines(lines.filter((_, i) => i !== idx))} className="p-1 text-gray-400 hover:text-red-500"><FiX /></button>
                           </div>
                         ))}
                       </div>

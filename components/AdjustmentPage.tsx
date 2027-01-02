@@ -261,7 +261,7 @@ export default function AdjustmentPage({ type }: { type: 'ADJUSTMENT' | 'SCRAP' 
                             <option value="LOST">To Lost</option>
                           </select>
                         ) : (
-                          <select value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
+                          <select aria-label="Bucket" value={l.bucket} onChange={(e) => setLines(lines.map((x, i) => i === idx ? { ...x, bucket: e.target.value } : x))} className={input}>
                             {['AVAILABLE', 'RESERVED', 'DAMAGED', 'LOST'].map((b) => <option key={b} value={b}>{b}</option>)}
                           </select>
                         )}

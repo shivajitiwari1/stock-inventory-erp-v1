@@ -189,7 +189,7 @@ export default function MasterCrud({ entity, title, subtitle, fields, columns }:
       {message && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-300">
           <span>{message}</span>
-          <button onClick={() => setMessage('')} className="shrink-0 opacity-70 hover:opacity-100"><FiX className="h-4 w-4" /></button>
+          <button aria-label="Dismiss message" onClick={() => setMessage('')} className="shrink-0 opacity-70 hover:opacity-100"><FiX className="h-4 w-4" /></button>
         </div>
       )}
 

@@ -568,7 +568,7 @@ export default function SupplierInvoicesPage() {
             className={`${input} w-full pl-9`}
           />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'REJECTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>

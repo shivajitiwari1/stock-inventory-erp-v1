@@ -304,7 +304,7 @@ export function SupportTicketPanel() {
         <h3 className="font-semibold text-gray-800 dark:text-slate-200">Raise a support ticket</h3>
         <input required maxLength={200} placeholder="Subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className={input} />
         <textarea required rows={4} maxLength={4000} placeholder="Describe the issue" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={input} />
-        <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
+        <select aria-label="Priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
           {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <Status ok={state.ok} message={state.message} />

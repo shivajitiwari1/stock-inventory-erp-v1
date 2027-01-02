@@ -231,7 +231,7 @@ export default function DmrImportPage() {
         </div>
       </div>
 
-      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span className="flex items-center gap-2"><FiAlertTriangle /> {error}</span><button onClick={() => setError('')} className="shrink-0"><FiX /></button></div>}
+      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span className="flex items-center gap-2"><FiAlertTriangle /> {error}</span><button aria-label="Dismiss message" onClick={() => setError('')} className="shrink-0"><FiX /></button></div>}
 
       {busy && <div className="erp-panel"><div className="erp-panel-body text-sm text-gray-500 dark:text-slate-400">Reading workbook…</div></div>}
 

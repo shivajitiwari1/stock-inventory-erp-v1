@@ -129,11 +129,11 @@ export default function BinTransferPage() {
             <fieldset className="border border-gray-200 dark:border-slate-600 rounded-lg p-4">
               <legend className="px-2 text-sm font-semibold text-gray-700 dark:text-slate-300">From</legend>
               <div className="space-y-3">
-                <select className={selectCls} value={fromLocationId} onChange={e => { setFromLocationId(e.target.value); setFromBinId(''); }}>
+                <select aria-label="From location" className={selectCls} value={fromLocationId} onChange={e => { setFromLocationId(e.target.value); setFromBinId(''); }}>
                   <option value="">Location (optional)</option>
                   {whLocations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
-                <select className={selectCls} value={fromBinId} onChange={e => setFromBinId(e.target.value)} required>
+                <select aria-label="From bin" className={selectCls} value={fromBinId} onChange={e => setFromBinId(e.target.value)} required>
                   <option value="">Select Source Bin</option>
                   {binsFor(fromLocationId).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
@@ -148,11 +148,11 @@ export default function BinTransferPage() {
             <fieldset className="border border-gray-200 dark:border-slate-600 rounded-lg p-4">
               <legend className="px-2 text-sm font-semibold text-gray-700 dark:text-slate-300">To</legend>
               <div className="space-y-3">
-                <select className={selectCls} value={toLocationId} onChange={e => { setToLocationId(e.target.value); setToBinId(''); }}>
+                <select aria-label="To location" className={selectCls} value={toLocationId} onChange={e => { setToLocationId(e.target.value); setToBinId(''); }}>
                   <option value="">Location (optional)</option>
                   {whLocations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
-                <select className={selectCls} value={toBinId} onChange={e => setToBinId(e.target.value)} required>
+                <select aria-label="To bin" className={selectCls} value={toBinId} onChange={e => setToBinId(e.target.value)} required>
                   <option value="">Select Destination Bin</option>
                   {binsFor(toLocationId).filter(b => b.id !== fromBinId).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>

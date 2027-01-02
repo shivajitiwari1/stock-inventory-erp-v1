@@ -151,7 +151,7 @@ export default function QualityInspectionPage() {
       {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -200,11 +200,11 @@ export default function QualityInspectionPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Quality Inspection</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <select value={grnId} onChange={(e) => pickGrn(e.target.value)} className={input}>
+                <select aria-label="GRN" value={grnId} onChange={(e) => pickGrn(e.target.value)} className={input}>
                   <option value="">Select posted GRN…</option>
                   {grns.map((g) => <option key={g.id} value={g.id}>{g.mrnNo ?? g.docNo} · {g.supplierName ?? 'No supplier'}</option>)}
                 </select>
@@ -251,7 +251,7 @@ export default function QualityInspectionPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100">{detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">GRN {detail.mrnNo ?? detail.grnDocNo ?? '—'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">

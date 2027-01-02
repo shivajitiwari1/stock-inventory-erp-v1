@@ -117,9 +117,9 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <div className="px-6 pb-6 pt-1 text-center text-xs leading-relaxed text-gray-400 dark:text-slate-500 space-y-2">
+          <div className="px-6 pb-6 pt-1 text-center text-xs leading-relaxed text-gray-600 dark:text-slate-400 space-y-2">
             <p>
-              <Link href="/forgot-password" className="text-blue-500 hover:underline">Forgot password?</Link>
+              <Link href="/forgot-password" className="text-blue-700 dark:text-blue-300 underline">Forgot password?</Link>
               {' '} Contact your administrator if you still need help.
             </p>
             <p>

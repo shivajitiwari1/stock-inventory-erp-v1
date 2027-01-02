@@ -128,7 +128,7 @@ export default function ReservationsPage() {
       {message && <p className="text-sm text-gray-600 dark:text-slate-300">{message}</p>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           {['ACTIVE', 'RELEASED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>

@@ -167,7 +167,7 @@ export default function GateEntryPage() {
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search gate no, vehicle, supplier, challan..." className={`${input} w-full pl-9`} />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           <option value="ENTERED">Entered</option>
           <option value="EXITED">Exited</option>
@@ -219,7 +219,7 @@ export default function GateEntryPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">New Gate Entry</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 grid grid-cols-2 md:grid-cols-3 gap-3">
               <label className="erp-field col-span-2 md:col-span-3"><span>Purchase Order (optional)</span>
@@ -269,7 +269,7 @@ export default function GateEntryPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
@@ -329,7 +329,7 @@ export default function GateEntryPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
@@ -389,7 +389,7 @@ export default function GateEntryPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
@@ -449,7 +449,7 @@ export default function GateEntryPage() {
                 <h2 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><FiTruck /> {detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? 'No supplier'} · {detail.vehicleNo ?? 'no vehicle'}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX /></button>
             </div>
             <div className="px-5 py-4 space-y-4">
               <div className="flex items-center gap-2 flex-wrap">

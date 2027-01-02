@@ -242,7 +242,7 @@ export const Sidebar: React.FC = () => {
                   <p className="text-xs text-gray-500 dark:text-slate-400">Use at least 10 characters.</p>
                 </div>
               </div>
-              <button onClick={() => setShowChangePassword(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setShowChangePassword(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"><FiX className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleChangePassword} className="space-y-3.5">
               <div><label className="block text-[12.5px] font-medium text-gray-700 dark:text-slate-300 mb-1.5">Current Password</label><PasswordInput value={cpCurrentPassword} onChange={e => setCpCurrentPassword(e.target.value)} required autoComplete="current-password" className={inputCls} /></div>

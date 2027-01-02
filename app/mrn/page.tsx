@@ -79,7 +79,7 @@ export default function MrnRegisterPage() {
             placeholder="Search MRN / GRN no, supplier, bill, challan..."
             className={`${input} w-full pl-9`} />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={input}>
           <option value="">All statuses</option>
           <option value="DRAFT">DRAFT</option>
           <option value="POSTED">POSTED</option>

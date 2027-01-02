@@ -1,4 +1,4 @@
-﻿// Read-only browser checks. Only the tenant sign-in may send a POST.
+// Read-only browser checks. Only the tenant sign-in may send a POST.
 import {chromium} from 'playwright';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {parseEnv} from 'node:util';
@@ -7,13 +7,14 @@ const baseURL='https://erp.ssgrouptech.com';
 const browser=await chromium.launch({channel:'chrome'});
 const context=await browser.newContext({baseURL,viewport:{width:1366,height:860},serviceWorkers:'block'});
 const mode=process.argv[2]||'public';
-const dest='docs/audit/resume-20270102/online-'+mode;
+const [shard,shards]=(process.argv[3]||'0/1').split('/').map(Number);
+const dest='docs/audit/resume-20270102/online-'+mode+(shards>1?'-'+shard:'');
 const results=[];
 const forms={
  '/supplier-invoices':'New Invoice','/quotations':'New Quotation','/rfq':'New RFQ','/grn':'New GRN','/reservations':'New Reservation',
  '/stock-transfers':'New Transfer','/stock-issues':'Issue Material','/material-return':'New Return','/work-orders':'New Work Order',
  '/labour-billing':'New Labour Bill','/warehouses':'Add Warehouse','/products':'Add Product','/users':'Add User','/contractors':'Add Contractor',
- '/projects':'New Project','/pr':'New PR','/po':'New PO','/gate-entry':'New Gate Entry','/dmr':'New Entry'
+ '/projects':'Request New Project','/pr':'New Requisition','/po':'New Purchase Order','/gate-entry':'New Gate Entry','/dmr':'New DMR Entry'
 };
 const guest=mode==='public'||mode==='guest';
 const extra=['/support','/legal/retention','/reset-password','/register','/login','/forgot-password'];
@@ -41,7 +42,7 @@ try{
    await login.waitForURL('**/dashboard',{timeout:30000});
    await login.close();
  }
- for(const path of mode==='public'?pages:mode==='guest'?extra:mode==='forms'?Object.keys(forms):company){
+ for(const path of mode==='public'?pages:mode==='guest'?extra:mode==='forms'?Object.keys(forms).filter((_,i)=>i%shards===shard):company.filter((_,i)=>i%shards===shard)){
    const page=await context.newPage();const errors=new Set();
    const row={path,errors:[],widths:{}};
    page.on('pageerror',()=>errors.add('runtime exception'));

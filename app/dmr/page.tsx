@@ -763,7 +763,7 @@ export default function DmrRegisterPage() {
       </div>
 
       {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"><span>{error}</span><button onClick={() => { setError(''); void fetchEntries(); }} className="shrink-0 font-semibold underline">Retry</button></div>}
-      {notice && <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300"><span>{notice}</span><button onClick={() => setNotice('')} className="shrink-0"><FiX /></button></div>}
+      {notice && <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-400/25 dark:bg-green-500/10 dark:text-green-300"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')} className="shrink-0"><FiX /></button></div>}
 
       <div className="flex gap-2">
         <button onClick={() => setTab('entries')} className={`px-4 py-2 rounded-xl text-sm font-semibold ${tab === 'entries' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200'}`}>DMR Entries</button>
@@ -782,37 +782,37 @@ export default function DmrRegisterPage() {
             </div>
             <div>
               <label className={labelCls}>Project</label>
-              <select value={projectId} onChange={withPageReset(setProjectId)} className={inputCls}>
+              <select aria-label="Project" value={projectId} onChange={withPageReset(setProjectId)} className={inputCls}>
                 <option value="">All projects</option>
                 {projects.map((p) => <option key={p.id} value={p.id}>{String(p.name)}</option>)}
               </select>
             </div>
             <div>
               <label className={labelCls}>Warehouse</label>
-              <select value={warehouseId} onChange={withPageReset(setWarehouseId)} className={inputCls}>
+              <select aria-label="Warehouse" value={warehouseId} onChange={withPageReset(setWarehouseId)} className={inputCls}>
                 <option value="">All warehouses</option>
                 {warehouses.filter((w) => !projectId || !w.projectId || String(w.projectId) === projectId || Number(w.shared ?? 0) === 1).map((w) => <option key={w.id} value={w.id}>{String(w.name)}</option>)}
               </select>
             </div>
             <div>
               <label className={labelCls}>Supplier</label>
-              <input value={supplierFilter} onChange={withPageReset(setSupplierFilter)} placeholder="Supplier name" className={inputCls} />
+              <input aria-label="Supplier filter" value={supplierFilter} onChange={withPageReset(setSupplierFilter)} placeholder="Supplier name" className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Material</label>
-              <input value={materialFilter} onChange={withPageReset(setMaterialFilter)} placeholder="Material / code" className={inputCls} />
+              <input aria-label="Material filter" value={materialFilter} onChange={withPageReset(setMaterialFilter)} placeholder="Material / code" className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Date from</label>
-              <input type="date" value={dateFrom} onChange={withPageReset(setDateFrom)} className={inputCls} />
+              <input type="date" aria-label="Date from" value={dateFrom} onChange={withPageReset(setDateFrom)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Date to</label>
-              <input type="date" value={dateTo} onChange={withPageReset(setDateTo)} className={inputCls} />
+              <input type="date" aria-label="Date to" value={dateTo} onChange={withPageReset(setDateTo)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Entry Source</label>
-              <select value={source} onChange={withPageReset(setSource)} className={inputCls}>
+              <select aria-label="Source" value={source} onChange={withPageReset(setSource)} className={inputCls}>
                 <option value="">All sources</option>
                 <option value="MANUAL">Manual</option>
                 <option value="GRN_MRN_LINKED">GRN/MRN Linked</option>
@@ -821,7 +821,7 @@ export default function DmrRegisterPage() {
             </div>
             <div>
               <label className={labelCls}>Status</label>
-              <select value={status} onChange={withPageReset(setStatus)} className={inputCls}>
+              <select aria-label="Status" value={status} onChange={withPageReset(setStatus)} className={inputCls}>
                 <option value="">All</option>
                 <option value="DRAFT">Draft</option>
                 <option value="SUBMITTED">Submitted</option>
@@ -893,8 +893,8 @@ export default function DmrRegisterPage() {
             <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
               <span>Page {page} of {pages}</span>
               <div className="flex gap-2">
-                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
-                <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
+                <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
+                <button aria-label="Next page" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
           </div>
@@ -942,8 +942,8 @@ export default function DmrRegisterPage() {
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-slate-700 text-sm text-gray-600 dark:text-slate-300">
             <span>{importedTotal.toLocaleString()} imported lines · Page {importedPage} of {importedPages}</span>
             <div className="flex gap-2">
-              <button disabled={importedPage <= 1} onClick={() => setImportedPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
-              <button disabled={importedPage >= importedPages} onClick={() => setImportedPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
+              <button aria-label="Previous page" disabled={importedPage <= 1} onClick={() => setImportedPage((p) => p - 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronLeft className="w-4 h-4" /></button>
+              <button aria-label="Next page" disabled={importedPage >= importedPages} onClick={() => setImportedPage((p) => p + 1)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-slate-700"><FiChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         </div>
@@ -958,7 +958,7 @@ export default function DmrRegisterPage() {
                 <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">{editingId ? 'Edit DMR Entry' : 'New DMR Entry'}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">Manual entry — no Excel import required. Stock is not posted from DMR.</p>
               </div>
-              <button onClick={() => !saving && setShowForm(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => !saving && setShowForm(false)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
 
             <div className="p-6 space-y-6">
@@ -969,7 +969,7 @@ export default function DmrRegisterPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <label className={labelCls}>Project Name *</label>
-                    <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, warehouseId: '' })} className={inputCls}>
+                    <select aria-label="Project" value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, warehouseId: '' })} className={inputCls}>
                       <option value="">Select project</option>
                       {projects.map((p) => <option key={p.id} value={p.id}>{String(p.name)}</option>)}
                     </select>
@@ -977,7 +977,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Warehouse Name *</label>
-                    <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={inputCls}>
+                    <select aria-label="Warehouse" value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className={inputCls}>
                       <option value="">Select warehouse</option>
                       {filteredWarehouses.map((w) => <option key={w.id} value={w.id}>{String(w.name)}</option>)}
                     </select>
@@ -1005,7 +1005,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Link GRN / MRN</label>
-                    <select value={form.grnId} onChange={(e) => void applyGrn(e.target.value)} className={inputCls}>
+                    <select aria-label="GRN" value={form.grnId} onChange={(e) => void applyGrn(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {grns.map((g) => <option key={g.id} value={g.id}>{String(g.docNo)}{g.mrnNo ? ` · MRN ${String(g.mrnNo)}` : ''} · {String(g.supplierName ?? '')}</option>)}
                     </select>
@@ -1022,7 +1022,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Purchase Order Reference</label>
-                    <select value={form.poId} onChange={(e) => void applyPo(e.target.value)} className={inputCls}>
+                    <select aria-label="Purchase order" value={form.poId} onChange={(e) => void applyPo(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {pos.map((p) => <option key={p.id} value={p.id}>{String(p.docNo)} · {String(p.supplierName ?? '')}</option>)}
                     </select>
@@ -1035,7 +1035,7 @@ export default function DmrRegisterPage() {
                   </div>
                   <div>
                     <label className={labelCls}>Gate Entry Reference</label>
-                    <select value={form.gateEntryId} onChange={(e) => void applyGateEntry(e.target.value)} className={inputCls}>
+                    <select aria-label="Gate entry" value={form.gateEntryId} onChange={(e) => void applyGateEntry(e.target.value)} className={inputCls}>
                       <option value="">Not linked</option>
                       {gateEntries.map((g) => <option key={g.id} value={g.id}>{String(g.docNo)} · {String(g.supplierName ?? '')}</option>)}
                     </select>
@@ -1056,7 +1056,7 @@ export default function DmrRegisterPage() {
                     <datalist id="dmr-suppliers">
                       {suppliers.map((s) => <option key={s.id} value={String(s.name)} />)}
                     </datalist>
-                    <select value={form.supplierId} onChange={(e) => { const s = suppliers.find((x) => String(x.id) === e.target.value); setForm({ ...form, supplierId: e.target.value, supplierName: s ? String(s.name) : form.supplierName }); }} className={`${inputCls} mt-2`}>
+                    <select aria-label="Supplier" value={form.supplierId} onChange={(e) => { const s = suppliers.find((x) => String(x.id) === e.target.value); setForm({ ...form, supplierId: e.target.value, supplierName: s ? String(s.name) : form.supplierName }); }} className={`${inputCls} mt-2`}>
                       <option value="">— or select supplier master —</option>
                       {suppliers.map((s) => <option key={s.id} value={s.id}>{String(s.name)}</option>)}
                     </select>
@@ -1109,7 +1109,7 @@ export default function DmrRegisterPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                           <div>
                             <label className={labelCls}>Product / Material Code</label>
-                            <select value={l.productId} onChange={(e) => {
+                            <select aria-label="Product" value={l.productId} onChange={(e) => {
                               const p = products.find((x) => String(x.id) === e.target.value);
                               setLines(lines.map((x, i) => i === idx ? { ...x, productId: e.target.value, materialName: p ? String(p.name) : x.materialName, category: p && p.category ? String(p.category) : x.category, uom: p && p.unitType ? String(p.unitType) : x.uom } : x));
                             }} className={inputCls}>
@@ -1298,7 +1298,7 @@ export default function DmrRegisterPage() {
                 <h2 className="font-bold text-gray-900 dark:text-slate-100">{detail.docNo}</h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">{detail.supplierName ?? '—'}{detail.billNo ? ` · Bill ${detail.billNo}` : ''} · {detail.entrySource}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
 
             <div className="p-6 space-y-5">
@@ -1447,7 +1447,7 @@ export default function DmrRegisterPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800">
               <h2 className="font-bold text-gray-800 dark:text-slate-100">Imported DMR line #{importedDetail.rowNumber} <span className="text-xs font-semibold text-purple-600 dark:text-purple-300">(EXCEL_IMPORT)</span></h2>
-              <button onClick={() => setImportedDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
+              <button aria-label="Close" onClick={() => setImportedDetail(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"><FiX className="w-5 h-5" /></button>
             </div>
             <div className="px-5 py-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
               {([

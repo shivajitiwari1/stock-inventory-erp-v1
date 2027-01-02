@@ -122,10 +122,10 @@ export default function SequencesPage() {
                         {editingId === s.id ? (
                           <>
                             <button onClick={() => save(s.id)} disabled={saving} className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-slate-700 rounded-lg disabled:opacity-50"><FiCheck /></button>
-                            <button onClick={() => setEditingId('')} className="p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><FiX /></button>
+                            <button aria-label="Close" onClick={() => setEditingId('')} className="p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><FiX /></button>
                           </>
                         ) : canDo('settings', 'edit') && (
-                          <button onClick={() => startEdit(s)} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg"><FiEdit2 /></button>
+                          <button aria-label="Edit" onClick={() => startEdit(s)} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg"><FiEdit2 /></button>
                         )}
                       </div>
                     </td>

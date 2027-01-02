@@ -141,7 +141,7 @@ export default function SupplyReceiptsPage() {
       {error && (
         <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700">
             <FiX className="w-4 h-4" />
           </button>
         </div>
@@ -198,7 +198,7 @@ export default function SupplyReceiptsPage() {
                   </td>
                   <td className="px-4 py-4 text-sm space-x-2">
                     {canDo('supply-receipts', 'edit') && (
-                    <button onClick={() => { setEditing(r); setShowModal(true); }} className="text-blue-600 hover:text-blue-800 inline-block">
+                    <button aria-label="Edit" onClick={() => { setEditing(r); setShowModal(true); }} className="text-blue-600 hover:text-blue-800 inline-block">
                       <FiEdit className="w-4 h-4" />
                     </button>
                     )}
@@ -356,7 +356,7 @@ function ReceiptModal({ receipt, suppliers, warehouses, products, onClose, onSav
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{receipt ? 'Edit' : 'Add'} Supply Receipt</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -365,14 +365,14 @@ function ReceiptModal({ receipt, suppliers, warehouses, products, onClose, onSav
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Supplier *</label>
-              <select value={form.supplierId} onChange={e => setSupplier(e.target.value)} required className={inputCls}>
+              <select aria-label="Supplier" value={form.supplierId} onChange={e => setSupplier(e.target.value)} required className={inputCls}>
                 <option value="">Select Supplier</option>
                 {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Warehouse *</label>
-              <select value={form.warehouseId} onChange={e => setWarehouse(e.target.value)} required className={inputCls}>
+              <select aria-label="Warehouse" value={form.warehouseId} onChange={e => setWarehouse(e.target.value)} required className={inputCls}>
                 <option value="">Select Warehouse</option>
                 {warehouses.filter(w => w.status !== 'ARCHIVED').map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
@@ -431,7 +431,7 @@ function ReceiptModal({ receipt, suppliers, warehouses, products, onClose, onSav
                     {form.items.map((item, i) => (
                       <tr key={i}>
                         <td className="px-1 py-1">
-                          <select value={item.productId} onChange={e => updateItem(i, 'productId', e.target.value)}
+                          <select aria-label="Product" value={item.productId} onChange={e => updateItem(i, 'productId', e.target.value)}
                             className="w-full px-2 py-1 border border-gray-300 dark:border-slate-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 text-xs">
                             <option value="">Select Product</option>
                             {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -444,7 +444,7 @@ function ReceiptModal({ receipt, suppliers, warehouses, products, onClose, onSav
                             className="w-full px-2 py-1 border border-gray-300 dark:border-slate-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 text-xs" />
                         </td>
                         <td className="px-1 py-1">
-                          <select value={item.unit} onChange={e => updateItem(i, 'unit', e.target.value)}
+                          <select aria-label="Unit" value={item.unit} onChange={e => updateItem(i, 'unit', e.target.value)}
                             className="w-full px-2 py-1 border border-gray-300 dark:border-slate-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 text-xs">
                             <option value="">Select Unit</option>
                             {UNIT_OPTIONS.map(u => <option key={u} value={u}>{u}</option>)}

@@ -133,7 +133,7 @@ export default function DocumentUploader({
         {canEdit && (
           <div className="flex items-center gap-2 flex-wrap">
             {categories && categories.length > 0 && (
-              <select value={category} onChange={(e) => onCategoryChange(e.target.value)} className="px-2 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
+              <select aria-label="Category" value={category} onChange={(e) => onCategoryChange(e.target.value)} className="px-2 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-lg bg-gray-50 dark:bg-slate-700 text-gray-900 dark:text-slate-100">
                 {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             )}
@@ -149,7 +149,7 @@ export default function DocumentUploader({
         )}
       </div>
       <p className="text-[11px] text-gray-400 mb-2">JPG, PNG, WEBP, PDF. Max {maxSizeMb}MB each. Images are compressed before upload. Duplicates are blocked.</p>
-      {error && <div className="mb-2 text-xs text-red-600 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2"><span>{error}</span><button type="button" onClick={() => setError('')} className="text-red-500"><FiX /></button></div>}
+      {error && <div className="mb-2 text-xs text-red-600 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2"><span>{error}</span><button aria-label="Dismiss message" type="button" onClick={() => setError('')} className="text-red-500"><FiX /></button></div>}
       {progress && <div className="mb-2 text-xs text-blue-700 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">{progress}</div>}
 
       {pending.length > 0 && (
@@ -225,11 +225,11 @@ export default function DocumentUploader({
             </div>
           </div>
           <div className="flex-1 flex items-center justify-center gap-3 p-4 overflow-auto" onClick={(e) => e.stopPropagation()}>
-            <button disabled={viewerIndex === 0} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.max(0, i - 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronLeft className="w-6 h-6" /></button>
+            <button aria-label="Previous page" disabled={viewerIndex === 0} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.max(0, i - 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronLeft className="w-6 h-6" /></button>
             <div className="flex-1 flex items-center justify-center min-w-0">
               {currentIsImage ? <img src={currentUrl} alt={current.fileName} style={{ transform: `rotate(${rotation}deg) scale(${zoom})`, transition: 'transform 150ms' }} className="max-h-[75vh] max-w-full object-contain" /> : <iframe src={currentUrl} title={current.fileName} className="w-full max-w-5xl h-[75vh] bg-white rounded" />}
             </div>
-            <button disabled={viewerIndex === documents.length - 1} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.min(documents.length - 1, i + 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronRight className="w-6 h-6" /></button>
+            <button aria-label="Next page" disabled={viewerIndex === documents.length - 1} onClick={() => setViewerIndex((i) => (i == null ? 0 : Math.min(documents.length - 1, i + 1)))} className="p-2 rounded bg-white/10 text-white disabled:opacity-30"><FiChevronRight className="w-6 h-6" /></button>
           </div>
           <div className="px-4 py-2 text-center text-xs text-white/70" onClick={(e) => e.stopPropagation()}>{(viewerIndex ?? 0) + 1} / {documents.length} · Only attachments for this record are shown</div>
         </div>

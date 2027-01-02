@@ -61,7 +61,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
                   <p className="text-blue-100 text-sm">Sign in to your account</p>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={onClose}
                 className="p-2 hover:bg-white/20 rounded-lg transition-colors duration-200"
               >

@@ -237,7 +237,7 @@ const UsersPage: React.FC = () => {
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700 dark:hover:text-red-200">
+          <button aria-label="Dismiss message" onClick={() => setError(null)} className="shrink-0 text-red-500 hover:text-red-700 dark:hover:text-red-200">
             <FiX className="h-4 w-4" />
           </button>
         </div>
@@ -635,7 +635,7 @@ function UserModal({ user, roles, onClose, onSave }: { user: User | null; roles:
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{user ? 'Edit User' : 'Add User'}</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -651,14 +651,14 @@ function UserModal({ user, roles, onClose, onSave }: { user: User | null; roles:
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Role *</label>
-              <select value={form.role} onChange={e => handleRoleChange(e.target.value)} className={inputCls}>
+              <select aria-label="Role" value={form.role} onChange={e => handleRoleChange(e.target.value)} className={inputCls}>
                 {roles.map(r => <option key={r.key} value={r.key}>{r.name}</option>)}
               </select>
               {isAdmin && <p className="text-xs text-red-500 mt-1">Admin role has full access to everything</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</label>
-              <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'ACTIVE' | 'INACTIVE' })} className={inputCls}>
+              <select aria-label="Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'ACTIVE' | 'INACTIVE' })} className={inputCls}>
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
               </select>
@@ -767,7 +767,7 @@ function RoleModal({ role, onClose, onSave }: { role: Role | null; onClose: () =
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">{role ? 'Edit Role' : 'Add Custom Role'}</h2>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>
@@ -859,7 +859,7 @@ function ResetPasswordModal({ user, onClose }: { user: User; onClose: () => void
               <p className="text-xs text-gray-500 dark:text-slate-400">{user.name}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
+          <button aria-label="Close" type="button" onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-slate-300 dark:hover:bg-slate-700 transition-colors">
             <FiX className="w-5 h-5" />
           </button>
         </div>

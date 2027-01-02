@@ -64,7 +64,7 @@ export default function SuperAdminCompaniesPage() {
               ) : (
                 <button onClick={() => act({ companyId: c.id, action: 'activate' })} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-green-100 text-green-700">Activate</button>
               )}
-              <select value={c.plan} onChange={(e) => act({ companyId: c.id, action: 'set-plan', plan: e.target.value })} className="px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-300">
+              <select aria-label="Plan" value={c.plan} onChange={(e) => act({ companyId: c.id, action: 'set-plan', plan: e.target.value })} className="px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-300">
                 {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
               <button onClick={() => setSubForm({ companyId: c.id, plan: c.plan, price: '', expiresAt: '', notes: '' })} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-300">Subscription</button>
@@ -94,7 +94,7 @@ export default function SuperAdminCompaniesPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSubForm(null)}>
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-bold text-gray-800 dark:text-slate-100">Record Subscription</h2>
-            <select value={subForm.plan} onChange={(e) => setSubForm({ ...subForm, plan: e.target.value })} className={`${input} w-full`}>{PLANS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+            <select aria-label="Plan" value={subForm.plan} onChange={(e) => setSubForm({ ...subForm, plan: e.target.value })} className={`${input} w-full`}>{PLANS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
             <input type="number" min="0" placeholder="Price per month (₹)" value={subForm.price} onChange={(e) => setSubForm({ ...subForm, price: e.target.value })} className={`${input} w-full`} />
             <input type="date" value={subForm.expiresAt} onChange={(e) => setSubForm({ ...subForm, expiresAt: e.target.value })} className={`${input} w-full`} />
             <input placeholder="Notes (payment reference etc.)" value={subForm.notes} onChange={(e) => setSubForm({ ...subForm, notes: e.target.value })} className={`${input} w-full`} />
