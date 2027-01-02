@@ -97,13 +97,15 @@ export default function GrnPage() {
     setDraftLines([]);
     if (!poId) return;
     const res = await fetch(`/api/po/${poId}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    const items = (data.items ?? []).map((i: { productId: string; productName: string; unit: string; quantity: string; rate: string }) => ({
-      productId: i.productId, productName: i.productName, unit: i.unit,
-      qtyOrdered: i.quantity, qtyReceived: i.quantity, qtyAccepted: i.quantity, qtyRejected: '0', qtyDamaged: '0', rate: i.rate,
+    if (!res.ok) { setModalError('Could not load the purchase order lines. Select the order again.'); return; }
+    const data: PoDetail = await res.json();
+    // Offer what is still to come on each order line; lines already received in full start at 0.
+    setDraftLines((data.items ?? []).map((i): DraftLine => {
+      const ordered = Number(i.orderedQty), received = Number(i.receivedQty) || 0;
+      const due = String(Math.max(0, Math.round((ordered - received) * 10000) / 10000));
+      return { poItemId: i.id, productId: i.productId, productName: i.productName, unit: i.unit, orderedQty: ordered, prevReceived: received, rate: Number(i.rate), receivedQty: due, acceptedQty: due, rejectedQty: '0', damagedQty: '0' };
     }));
-    setDraftLines(items);
+    if (data.warehouseId) setHeader((h) => ({ ...h, warehouseId: data.warehouseId as string }));
   };
 
   const loadAttachments = async (id: string) => {

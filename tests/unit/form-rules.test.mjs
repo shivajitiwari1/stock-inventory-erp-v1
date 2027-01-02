@@ -24,3 +24,7 @@ test('edit forms do not send fields the tenant guard rejects', () => {
 test('a bill with blank optional amounts is accepted', () => {
   assert.match(read('app/api/payables/route.ts'), /\['taxAmount', 'retentionAmount', 'advanceRecovery', 'deductions'\]/);
 });
+test('choosing an order on a new GRN carries the order line and its outstanding quantity', () => {
+  const s = read('app/grn/page.tsx').split('const selectPo')[1].split('const loadAttachments')[0];
+  assert.match(s, /poItemId: i\.id/); assert.match(s, /ordered - received/); assert.doesNotMatch(s, /qtyOrdered/);
+});

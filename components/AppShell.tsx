@@ -39,7 +39,8 @@ function AppLayout({ children }: { children: React.ReactNode }) {
   if (isLoginPage) return <>{children}</>;
   if (!user) return null;
 
-  const mainMargin = isMobile ? 'ml-0' : isOpen ? 'ml-72' : 'ml-[84px]';
+  // The menu sits above page content, so page windows centre in the space beside it instead of sliding under it.
+  const mainMargin = isMobile ? 'ml-0' : isOpen ? 'ml-72 [&_.fixed.inset-0]:left-72 print:[&_.fixed.inset-0]:left-0' : 'ml-[84px] [&_.fixed.inset-0]:left-[84px] print:[&_.fixed.inset-0]:left-0';
   const brand = user.company?.name || 'Stock ERP';
 
   return (
