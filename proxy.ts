@@ -6,7 +6,7 @@ import {submoduleKeyForPage} from '@/lib/modules'
 import {can} from '@/lib/rbac'
 import {rateLimit} from '@/lib/rateLimit'
 
-const publicPaths=['/','/login','/forgot-password','/reset-password','/features','/pricing','/register','/industries','/demo','/about','/support','/contact','/super-admin/login','/robots.txt','/sitemap.xml','/icon.svg','/brand-icon.svg','/apple-icon.png','/favicon.ico','/api/auth/login','/api/auth/forgot-password','/api/auth/reset-password','/api/public/contact','/api/public/demo','/api/public/content','/api/public/register','/api/platform/login','/api/platform/mfa','/api/platform/cron/recovery','/api/ocr/process']
+const publicPaths=['/','/login','/forgot-password','/reset-password','/features','/pricing','/register','/industries','/demo','/about','/support','/contact','/super-admin/login','/robots.txt','/sitemap.xml','/icon.svg','/brand-icon.svg','/apple-icon.png','/favicon.ico','/manifest.webmanifest','/sw.js','/offline.html','/pwa-192.png','/pwa-512.png','/pwa-maskable-512.png','/api/auth/login','/api/auth/forgot-password','/api/auth/reset-password','/api/public/contact','/api/public/demo','/api/public/content','/api/public/register','/api/platform/login','/api/platform/mfa','/api/platform/cron/recovery','/api/ocr/process']
 const aliases:Record<string,string>={overview:'dashboard',admins:'audit',tickets:'support',pricing:'plans',payments:'billing',invoices:'billing',revenue:'billing',databases:'health',usage:'health',retention:'backups',announcements:'branding'}
 const tenantAliases:Record<string,string>={
  '/stockadjustment':'/stock-adjustment',
