@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { useAuth } from '@/components/AuthContext';
 import PasswordInput from '@/components/PasswordInput';
+import InstallApp from '@/components/InstallApp';
 import { FiMail, FiLock, FiLogIn } from 'react-icons/fi';
 
 export default function LoginPage() {
@@ -131,6 +132,7 @@ export default function LoginPage() {
                 Sign in as Super Admin
               </a>
             </p>
+            <InstallApp className="mx-auto flex min-h-11 items-center gap-2 rounded-lg px-4 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700" />
           </div>
         </div>
       </div>

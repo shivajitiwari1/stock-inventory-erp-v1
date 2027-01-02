@@ -33,6 +33,13 @@
 | P3 | Company menu was not in working order | Ordered by workflow; current section stays open after refresh |
 | P3 | Sign-in and registration pages overflowed at 320px; about 170 controls had no accessible name | Fixed |
 
+## Installable app (PWA)
+
+- Files: `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `components/InstallApp.tsx`. The public files are listed in `publicPaths` in `proxy.ts`.
+- The service worker stores only the offline page and one icon. Never cache pages or API replies: devices are shared. A unit test enforces this.
+- There is no offline data entry and no push notification.
+- Tests: `tests/local-qa/pwa.mjs` (set `PWA_URL` for a deployed site) and `pwa-apple.mjs`. Installing on a physical phone is NOT RUN.
+
 ## Approvers
 
 Each active company has an `Approver` user who can approve but not raise or edit documents. All eight approval chains need that role; administrators can also approve, never their own documents. First sign-in: use Forgot password on the approver's address. Setup was tested end to end on ACME; on QA20261220 and SSBGroup only the records were created.

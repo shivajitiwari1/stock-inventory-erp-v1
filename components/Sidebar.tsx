@@ -13,6 +13,7 @@ import {
 import { useAuth } from './AuthContext';
 import { useTheme } from './ThemeContext';
 import { useSidebar } from './SidebarContext';
+import InstallApp from './InstallApp';
 import { PAGE_ROUTE_RULES, matchRule } from '@/lib/routePermissions';
 import { submoduleKeyForPage } from '@/lib/modules';
 import { TENANT_MENU, type IconKey, type MenuItemDef } from '@/lib/menu';
@@ -217,6 +218,7 @@ export const Sidebar: React.FC = () => {
               <button onClick={() => { setShowChangePassword(true); setCpError(''); setCpSuccess(''); }} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.06] rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
                 <FiKey className="w-[17px] h-[17px] shrink-0" />{showLabel && <span className="text-[12.5px] font-medium">Change Password</span>}
               </button>
+              <InstallApp showLabel={showLabel} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 hover:bg-gray-100 dark:hover:bg-white/[0.06] rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`} />
               <button onClick={logout} className={`flex items-center gap-3 px-3 py-2.5 w-full text-left text-gray-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors ${showLabel ? '' : 'justify-center'}`}>
                 <FiLogOut className="w-[17px] h-[17px] shrink-0" />{showLabel && <span className="text-[12.5px] font-medium">Logout</span>}
               </button>
